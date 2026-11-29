@@ -1116,8 +1116,8 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   Nancy Ulla sigan con la versión completa, igual que «Emiliano Soler»; las demás ponen solo capital y cuotas y ven solo el total de gastos.
   En la versión básica, `yo` ya no manda la tasa ni el detalle de los gastos al navegador (publicado el 29/11/2026, versión 40).
 - **Cómo está publicada `agencias`**: un `index.ts` puente de una línea que importa
-  `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `de176cb`).
-  Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`7aa64a6`).
+  `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `66d0b61`, versión 41).
+  Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`de176cb`, SHA completo; la tabla de logos puede quedar).
 
 ### Prenda directa (29/11/2026, pedido de la persona)
 
