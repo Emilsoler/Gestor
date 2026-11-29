@@ -1109,6 +1109,9 @@ la cámara), se leen, se cargan a mano cliente faltante, capital, tasa, gastos y
 - **Función `leer-documentos`**: además de `{id}`, acepta un formulario con campos `archivo` (misma verificación `panel_acceso`; no se
   guardan; PDF/JPG por los primeros bytes, 10 archivos y 14 MB). Del DNI ahora lee también nacionalidad, CUIL y domicilio.
   **Publicar la función** (`index.ts` y `leer.js`, `verify_jwt: true`) además de la app.
+- **Cómo está publicada `leer-documentos`** (29/11/2026, versión 5): igual que `agencias`, un `index.ts` puente de una línea que importa
+  `https://raw.githubusercontent.com/Emilsoler/Gestor/07dd18f38f0a335b1aa98b53e9449c1a8c69398e/supabase/functions/leer-documentos/index.ts`.
+  Para publicar un cambio: subirlo y desplegar el puente con el commit nuevo; para volver atrás, con `f9c72c8` (SHA completo).
 - Prueba: `prenda-directa.test.mjs` (stack y `serve.mjs`; levanta la función de lectura con una API simulada).
 - En el diseño «camiseta» tiene su ícono y color (verde azulado); el menú del panel quedó con nueve teclas (de a tres en el celular,
   de a cinco en la computadora).
