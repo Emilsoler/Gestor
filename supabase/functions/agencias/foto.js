@@ -45,3 +45,15 @@ export function base64(b) {
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
 }
+
+// El logo de una agencia (migración 0058). Se acepta solo un PNG o JPG chico metido en el texto: nada de direcciones de
+// internet ni SVG. Además del formato se miran los primeros bytes, para que no entre otra cosa con el rótulo de imagen.
+export const MAX_LOGO = 200_000;
+export function logoValido(v) {
+  if (typeof v !== 'string' || v.length > 280_000) return false;
+  const m = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/.exec(v);
+  if (!m || m[2].length % 4) return false;
+  let b;
+  try { b = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)); } catch { return false; }
+  return b.length <= MAX_LOGO && tipoImagen(b) === m[1];
+}

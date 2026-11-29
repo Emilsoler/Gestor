@@ -1039,6 +1039,22 @@ fina al bajar (`cabecera.js`), ingreso con el escudo grande, el CUIT como «pate
 y el resultado como ticket. «Elegí el plazo» del crédito con vehículo hace lo mismo que el botón de plazo de siempre: vuelve a cotizar
 (se registra y cuenta para `tope_diario`); en la simulación rápida no registra nada. Sin globitos que titilen (la persona los descartó).
 
+### Logo de cada agencia (migración 0058, pedido y aprobado por la persona el 29/11/2026)
+
+Con la agencia adentro, el encabezado del cotizador es un «perfil» (como Facebook): **de portada, las franjas de la Mutual**; montado
+encima, el logo redondo de la agencia (sin logo: sus iniciales); «Mutual Bell» sutil arriba a la derecha; el nombre, «Salir» y, si
+no es el titular, el vendedor. El ingreso, la franja fina al bajar, la hoja impresa y el panel no cambian. **Las agencias no suben
+nada ni hay foto de portada** (lo descartó): los logos los carga la Mutual en el panel máster → Agencias («Subir logo», con vista
+previa, «Llenar el círculo» o «Logo entero», y «Quitar logo»).
+
+- **Datos**: `public.agencia_logos`, sin políticas ni permisos para la API (solo la función, con la clave de servicio); no toca
+  `gestor_puerta`. Solo `data:image/png|jpeg` de hasta 200 KB; la base y la función (`logoValido` en `foto.js`, que mira los primeros
+  bytes) rechazan lo demás. Aparte de `agencias` para no engordar `gestor.cambios`: no tiene historial.
+- **Función**: `yo` devuelve a cada agencia solo su logo (el id sale de la sesión); `logos`, `logo_guardar` y `logo_quitar`, solo
+  miembros y cuentas máster. El panel redibuja la imagen en 400 × 400 antes de mandarla (`master/logo.js`): no quedan metadatos.
+- **Código**: `docs/agencias/perfil.js` (`esLogo`, `iniciales`), `pintarEncabezado` en `app.js`, estilos `.perfil-*` en `diseno.css`.
+- Prueba sin stack: `node --experimental-transform-types --test tests/agencias-logo-puro.test.mjs` (permisos de la función y formatos).
+
 ### Ajustes del 27/11/2026 (pedido de la persona)
 
 - **Textos sacados** del cotizador (no volver a sumarlos sin que los pida): la leyenda bajo el resultado («No incluye IVA…»; la `leyenda`

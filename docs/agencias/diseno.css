@@ -28,6 +28,23 @@
   .cab .marca small{font-size:13px;margin-top:2px}
   .cab .cab-der:empty,.cab .cab-der[hidden]{display:none}
 
+  /* Perfil de la agencia (29/11/2026): franjas de portada, su logo montado encima y «Mutual Bell» arriba a la derecha. */
+  .cab.con-perfil{padding:0;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.12)}
+  .cab.con-perfil .cab-caja{display:none}
+  .perfil-portada{position:relative;height:calc(176px + env(safe-area-inset-top,0px));background:#000 repeating-linear-gradient(90deg,#000 0 39px,#fff 39px 78px);border-bottom:1px solid #000}
+  .perfil-mutual{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:max(10px,calc(50% - 368px));display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.84);border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:4px 11px 4px 4px;color:#fff;font:600 12px/1 var(--f-body)}
+  .perfil-mutual img{display:block;width:26px;height:26px;border-radius:50%}
+  .perfil-foto{box-sizing:border-box;position:relative;width:148px;height:148px;margin:-80px auto 0;border-radius:50%;background:#fff;padding:5px;box-shadow:0 0 0 3px #111,0 8px 20px rgba(0,0,0,.25)}
+  .perfil-foto img,.perfil-foto span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;object-fit:cover}
+  .perfil-foto span{background:#111;color:#fff;font:italic 800 52px/1 var(--f-titulo)}
+  .perfil-datos{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:12px 16px 16px;color:#000}
+  .perfil-datos b{font:italic 800 29px/1.05 var(--f-titulo);text-transform:uppercase;max-width:100%;overflow-wrap:anywhere}
+  .perfil-datos small{font-size:13.5px;line-height:1.3;color:#54575d}
+  .perfil-datos .btn,.cab .perfil-datos .btn{margin-top:8px;background:#e9eaee;color:#000;border:0;border-radius:10px;padding:8px 28px}
+  .cab .perfil-datos .btn:hover{background:#d9dbe0;color:#000}
+  /* Pantalla muy baja (celular acostado): portada y logo más chicos. */
+  @media (max-height:500px){.perfil-portada{height:calc(92px + env(safe-area-inset-top,0px))}.perfil-foto{width:104px;height:104px;margin-top:-56px}.perfil-foto span{font-size:36px}}
+
   .mini:not([hidden]){display:flex;position:fixed;z-index:20;top:0;left:0;right:0;align-items:center;gap:10px;border:0;margin:0;cursor:pointer;
     background:#000;color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 10px;font-family:var(--f-body);text-align:left}
   .mini::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:repeating-linear-gradient(90deg,#000 0 22px,#fff 22px 44px);border-bottom:1px solid #000}

@@ -148,3 +148,17 @@ label.f{min-width:0}
 .dir-ok input{width:20px;height:20px;flex:none;accent-color:#000}
 #dirPrevia .ag-tabla .tabla td.num{overflow-wrap:break-word}
 #dirPrevia .ag-tabla .tabla td:first-child{width:38%}
+
+/* Logo de cada agencia, en la solapa Agencias. */
+.ag-con-logo{display:flex;align-items:flex-start;gap:10px}
+.ag-con-logo>div{min-width:0;overflow-wrap:anywhere}
+.ag-logo{flex:none;display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;overflow:hidden;background:#111;color:#fff;border:1px solid #111;font-weight:700;font-size:15px}
+.ag-logo img{display:block;width:100%;height:100%;object-fit:cover;background:#fff}
+.ag-logo.grande{width:132px;height:132px;margin:12px auto;box-shadow:0 0 0 4px #fff,0 0 0 7px #111}
+.ag-logo-nuevo .actions{justify-content:center;flex-wrap:wrap}
+.ag-logo-botones{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ag-logo-botones label{position:relative;cursor:pointer}
+.ag-logo-botones input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ag-logo-botones label:focus-within{outline:2px solid #2563eb;outline-offset:2px}
+.ag-tabla .tabla.ag-lista td.num{white-space:nowrap;width:1%;overflow-wrap:normal}
+.ag-tabla .tabla.ag-lista td{padding-left:4px;padding-right:4px}

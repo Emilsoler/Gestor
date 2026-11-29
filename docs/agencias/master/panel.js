@@ -2,12 +2,13 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { icono, rotuloMenu } from '../iconos.js?v=20261129h';
+import { esLogo, iniciales } from '../perfil.js?v=20261129i';
+import { icono, rotuloMenu } from '../iconos.js?v=20261129i';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261129h';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261129h';
-import { faltanAsentimiento } from './asentimiento.js?v=20261129h';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261129i';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261129i';
+import { faltanAsentimiento } from './asentimiento.js?v=20261129i';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -308,6 +309,26 @@ function graficoBarras(filas, series, fmt = (n) => String(n)) {
   return `<div class="gr-ley-fila">${leyenda}</div><svg class="gr" viewBox="0 0 ${W} ${filas.length * hFila}" role="img" aria-label="Gráfico por agencia">${barras}</svg>`;
 }
 
+// ───────────────────────── Logos ─────────────────────────
+const SIN_ID = '00000000-0000-0000-0000-000000000000'; // las ventas de la propia Mutual: no es una agencia con cotizador
+const miniLogo = (x, logo) => `<span class="ag-logo">${esLogo(logo) ? `<img src="${logo}" alt="" width="46" height="46">` : esc(iniciales(x.nombre))}</span>`;
+function botonesLogo(x, est) {
+  if (x.id === SIN_ID || !est.logos) return '';
+  const tiene = esLogo(est.logos[x.id]);
+  const quitar = !tiene ? '' : `<button class="btn small" data-a="ag-logo-quitar" data-id="${esc(x.id)}">${est.logoBorrar === x.id ? 'Confirmar: quitar el logo' : 'Quitar logo'}</button>`;
+  return `<div class="ag-logo-botones"><label class="btn small">${tiene ? 'Cambiar logo' : 'Subir logo'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logofile="${esc(x.id)}" aria-label="Logo de ${esc(x.nombre)}"></label>${quitar}</div>`;
+}
+/** Antes de guardar, cómo va a quedar en el círculo. */
+function htmlLogoNuevo(L) {
+  if (!L || !esLogo(L.url)) return '';
+  const modo = (k, t) => `<button class="btn small${L.modo === k ? ' primary' : ''}" data-a="ag-logo-modo" data-modo="${k}" aria-pressed="${L.modo === k}">${t}</button>`;
+  return `<section class="card ag-logo-nuevo" id="logoNuevo"><div class="card-cab"><h3>Logo de ${esc(L.nombre)}</h3></div>
+    <p class="m0">Así se va a ver en su cotizador. Revisalo antes de guardar.</p>
+    <span class="ag-logo grande"><img src="${L.url}" alt="Vista previa del logo" width="132" height="132"></span>
+    <div class="actions">${modo('llenar', 'Llenar el círculo')}${modo('entero', 'Logo entero')}</div>
+    <div class="actions"><button class="btn primary" data-a="ag-logo-guardar">Guardar logo</button><button class="btn" data-a="ag-logo-cancelar">Cancelar</button></div></section>`;
+}
+
 /** La barra de solapas: siempre arriba y en el mismo lugar, también mientras se cargan los datos. */
 export function htmlPestanas(A, est) {
   return `<nav class="tabs menu" role="tablist" aria-label="Panel máster">${TABS_AGENCIAS.map(([k, l]) => {
@@ -358,7 +379,7 @@ export function htmlAgencias(A, est) {
     </section>`;
   } else if (est.tab === 'agencias') {
     const al = est.alta;
-    const filas = A.agencias.map((x) => `<tr><td><b>${esc(x.nombre)}</b><br><span class="hint">${esc(x.email)}</span>${x.notas ? `<br><span class="hint">${esc(x.notas)}</span>` : ''}</td>
+    const filas = A.agencias.map((x) => `<tr><td><div class="ag-con-logo">${miniLogo(x, est.logos?.[x.id])}<div><b>${esc(x.nombre)}</b><br><span class="hint">${esc(x.email)}</span>${x.notas ? `<br><span class="hint">${esc(x.notas)}</span>` : ''}</div></div>${botonesLogo(x, est)}</td>
       <td>${x.activa ? '<span class="tag t-plan">Activa</span>' : '<span class="tag t-mal">Pausada</span>'}</td>
       <td class="num"><button class="btn small" data-a="ag-activa" data-id="${esc(x.id)}" data-valor="${x.activa ? '0' : '1'}">${x.activa ? 'Pausar' : 'Activar'}</button></td></tr>${
       // Con una sola cuenta (el titular) no se repite nada; con más, cada vendedor en su renglón, para pausarlo por separado.
@@ -371,8 +392,8 @@ export function htmlAgencias(A, est) {
         <p class="hint m0">Cuando entre por primera vez, el cotizador le va a pedir que elija su propia contraseña.</p>
         <div class="actions"><button class="btn primary" data-a="ag-copiar-acceso">Copiar los datos para enviar</button><button class="btn" data-a="ag-listo">Listo, ya los copié</button></div>
       </section>` : '';
-    cuerpo = `${nueva}<section class="card"><div class="card-cab"><h3>Agencias</h3><span class="hint">${A.agencias.filter((x) => x.activa).length} de 20 activas</span></div>
-        ${A.agencias.length ? `<div class="ag-tabla"><table class="tabla"><tbody>${filas}</tbody></table></div>` : '<p class="hint m0">Todavía no hay agencias.</p>'}
+    cuerpo = `${nueva}${htmlLogoNuevo(est.logo)}<section class="card"><div class="card-cab"><h3>Agencias</h3><span class="hint">${A.agencias.filter((x) => x.activa).length} de 20 activas</span></div>
+        ${A.agencias.length ? `<div class="ag-tabla"><table class="tabla ag-lista"><tbody>${filas}</tbody></table></div>` : '<p class="hint m0">Todavía no hay agencias.</p>'}
         ${msg}</section>
       <section class="card"><div class="card-cab"><h3>Agregar una agencia</h3></div>
         <ol class="campos">

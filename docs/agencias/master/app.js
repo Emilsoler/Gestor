@@ -5,13 +5,15 @@
 import {
   D, modoPanel, iniciar, reconectar, entrar, salir, cambiarClave, alCambiar, mensaje,
   leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
+  logosAgencias, guardarLogoAgencia, quitarLogoAgencia,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129h';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261129h';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129h';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129h';
-import { armarAsentimiento } from './asentimiento.js?v=20261129h';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129i';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261129i';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261129i';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129i';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129i';
+import { armarAsentimiento } from './asentimiento.js?v=20261129i';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -19,7 +21,7 @@ const agVacio = () => ({
   rap: nuevaRapida(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
@@ -81,7 +83,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261129h');
+    nuevo ||= import('../app.js?v=20261129i');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -99,6 +101,7 @@ function render() {
   $('#nuevo').hidden = !esNuevo;
   main.hidden = esNuevo;
   main.innerHTML = esNuevo ? '' : vistaAgencias();
+  if (S.ag.tab === 'agencias' && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
   if (!esNuevo) nuevoAbierto = false;
   else if (!nuevoAbierto && S.ag.datos) { nuevoAbierto = true; abrirNuevo(); }
   else if (!S.ag.datos) {
@@ -184,6 +187,29 @@ async function cargarAgencias() {
   G.cargando = false;
   render();
   if (G.tab === 'estadisticas') cargarEstadisticas(); // la solapa se recuerda: si se abrió en esa, se calcula al entrar
+}
+
+/** Los logos se piden solo al abrir la solapa Agencias. Si fallan, el resto de la solapa anda igual. */
+async function cargarLogos() {
+  const G = S.ag;
+  G.logosPidiendo = true;
+  try { G.logos = Object.fromEntries((await logosAgencias()).map((x) => [x.agencia_id, x.logo])); }
+  catch (e) { console.error(e); return; } // `logosPidiendo` queda puesto para no insistir en cada redibujo: «Actualizar» o volver a entrar lo reintenta
+  G.logosPidiendo = false;
+  if (S.ag === G) render();
+}
+
+async function elegirLogo(id, archivo) {
+  const G = S.ag, ag = (G.datos?.agencias || []).find((x) => x.id === id);
+  if (!ag) return;
+  try {
+    const img = await abrirImagen(archivo), modo = modoSugerido(img);
+    if (S.ag !== G) return;
+    G.logo = { id, nombre: ag.nombre, img, modo, url: armarLogo(img, modo) };
+  } catch (e) { toast(e.message); return; }
+  G.logoBorrar = '';
+  render();
+  $('#logoNuevo')?.scrollIntoView({ block: 'start' });
 }
 
 async function cargarEstadisticas() {
@@ -302,7 +328,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129h');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129i');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -387,7 +413,7 @@ async function generarFormularios() {
 
 async function accionAgencias(act, b) {
   const G = S.ag, id = b.dataset.id;
-  if (act === 'ag-recargar') { G.error = ''; await cargarAgencias(); return; }
+  if (act === 'ag-recargar') { G.error = ''; G.logos = null; G.logosPidiendo = false; await cargarAgencias(); return; }
   if (act === 'ag-ir-chats') { G.tab = 'chats'; G.chat.hilo = null; verVista('agencias'); return; }
   if (act === 'ag-chat-abrir') { await abrirHiloAgencia(id); return; }
   if (act === 'ag-chat-volver') { G.chat.hilo = null; G.chat.borrar = false; G.chat.error = ''; await cargarChats(true); render(); return; }
@@ -492,6 +518,27 @@ async function accionAgencias(act, b) {
     toast(estado === 'aprobada' ? 'Solicitud aprobada' : estado === 'rechazada' ? 'Solicitud rechazada' : estado === 'en_analisis' ? 'Solicitud en análisis: la agencia ya lo ve' : 'La solicitud volvió a recibida');
     await cargarAgencias(); return;
   }
+  if (act === 'ag-logo-modo') {
+    if (!G.logo) return;
+    try { G.logo.url = armarLogo(G.logo.img, b.dataset.modo); G.logo.modo = b.dataset.modo; } catch (e) { toast(e.message); }
+    render(); return;
+  }
+  if (act === 'ag-logo-cancelar') { G.logo = null; render(); return; }
+  if (act === 'ag-logo-guardar') {
+    const L = G.logo;
+    if (!L) return;
+    try { await guardarLogoAgencia(L.id, L.url); } catch (e) { toast(mensaje(e)); return; }
+    G.logos = { ...(G.logos || {}), [L.id]: L.url }; G.logo = null;
+    toast('Logo guardado: la agencia lo ve al volver a abrir el cotizador');
+    render(); return;
+  }
+  if (act === 'ag-logo-quitar') {
+    if (G.logoBorrar !== id) { G.logoBorrar = id; render(); return; }
+    try { await quitarLogoAgencia(id); } catch (e) { toast(mensaje(e)); return; }
+    delete G.logos?.[id]; G.logoBorrar = '';
+    toast('Logo quitado');
+    render(); return;
+  }
   if (act === 'ag-activa') {
     const activa = b.dataset.valor === '1';
     try { await activarAgencia(id, activa); } catch (e) { G.msg = mensaje(e); render(); return; }
@@ -572,6 +619,10 @@ for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if (
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset?.dirfile && t.files?.length) { const xs = [...t.files]; t.value = ''; directa.agregar(t.dataset.dirfile, xs); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset?.logofile && t.files?.length) { const x = t.files[0]; t.value = ''; elegirLogo(t.dataset.logofile, x); }
 });
 document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-dirgastos]')) S.ag.dir.gastosAbierto = e.target.open; }, true);
 

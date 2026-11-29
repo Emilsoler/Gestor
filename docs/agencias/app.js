@@ -12,10 +12,11 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { icono, rotuloMenu } from './iconos.js?v=20261129h';
-import { iniciarChat, apagarChat } from './chat.js?v=20261129h';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129h';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129h';
+import { esLogo, iniciales } from './perfil.js?v=20261129i';
+import { icono, rotuloMenu } from './iconos.js?v=20261129i';
+import { iniciarChat, apagarChat } from './chat.js?v=20261129i';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129i';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129i';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -25,7 +26,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129h')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129i')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -1374,16 +1375,29 @@ if (!MOSTRADOR) {
   addEventListener('resize', pintarAvance);
 }
 
+// Con la agencia adentro, el encabezado es su perfil; en el ingreso queda el de la Mutual.
+function pintarEncabezado() {
+  const adentro = S.fase === 'app' || S.fase === 'clave' || S.fase === 'sinacceso';
+  const yo = adentro && S.yo && !S.yo.miembro ? S.yo : null;
+  const salirBtn = '<button class="btn chico" type="button" id="btnSalir">Salir</button>';
+  $('.cab').classList.toggle('con-perfil', !!yo);
+  $('#cabDer').innerHTML = adentro && !yo ? salirBtn : '';
+  const caja = $('#perfil');
+  caja.hidden = !yo;
+  const vendedor = yo?.vendedor && !yo.titular ? `<small>Vendedor: ${esc(yo.vendedor)}</small>` : '';
+  const html = yo ? `<div class="perfil-portada"><span class="perfil-mutual"><img src="logo.svg" alt="" width="26" height="26">Mutual Bell</span></div>
+    <div class="perfil-foto">${esLogo(yo.logo) ? `<img src="${yo.logo}" alt="Logo de ${esc(yo.agencia)}" width="132" height="132">` : `<span aria-hidden="true">${esc(iniciales(yo.agencia))}</span>`}</div>
+    <div class="perfil-datos"><b>${esc(yo.agencia)}</b><small>Cotizador de créditos prendarios · Mutual Bell</small>${vendedor}${salirBtn}</div>` : '';
+  if (caja.dataset.html !== html) { caja.innerHTML = html; caja.dataset.html = html; }
+}
+
 function render() {
   if (MOSTRADOR) { // el encabezado y las solapas son del panel
     $('#nuevo').innerHTML = S.fase === 'app' ? vistaCotizar()
       : S.fase === 'error' ? `<section class="card ingreso"><h2>No se pudo abrir</h2><p class="hint m0">${esc(S.error)}</p></section>` : '<p class="hint">Abriendo…</p>';
     return;
   }
-  const der = $('#cabDer');
-  if (S.fase === 'app' || S.fase === 'clave' || S.fase === 'sinacceso') {
-    der.innerHTML = `${S.yo ? `<span class="quien">${esc(S.yo.agencia)}${S.yo.vendedor && !S.yo.titular ? ` · ${esc(S.yo.vendedor)}` : ''}</span>` : ''}<button class="btn chico" type="button" id="btnSalir">Salir</button>`;
-  } else der.innerHTML = '';
+  pintarEncabezado();
   const m = $('#main');
   if (S.fase === 'cargando') m.innerHTML = '<p class="hint">Abriendo el cotizador…</p>';
   else if (S.fase === 'ingreso') m.innerHTML = vistaIngreso();

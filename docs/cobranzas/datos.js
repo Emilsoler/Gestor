@@ -549,6 +549,10 @@ export const altaAgencia = (email, nombre, notas) =>
 export async function crearAgencia(nombre, email, notas) {
   return invocarBCRA({ accion: 'crear_agencia', nombre, email, notas }, 'agencias');
 }
+/** Los logos de las agencias: los guarda y los entrega solo la función `agencias` (la tabla no se lee por la API). */
+export const logosAgencias = async () => (await invocarBCRA({ accion: 'logos' }, 'agencias'))?.logos || [];
+export const guardarLogoAgencia = (agencia, logo) => invocarBCRA({ accion: 'logo_guardar', agencia, logo }, 'agencias');
+export const quitarLogoAgencia = (agencia) => invocarBCRA({ accion: 'logo_quitar', agencia }, 'agencias');
 /** Un vendedor nuevo para una agencia que ya existe: crea su cuenta con una clave provisoria que se ve una sola vez. */
 export async function crearVendedor(agencia, nombre, email) {
   return invocarBCRA({ accion: 'crear_vendedor', agencia, nombre, email }, 'agencias');

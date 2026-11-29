@@ -16,7 +16,7 @@
 // Pedido: { accion, ... }. Acciones: yo, clave_definida, marcas, modelos {marca}, versiones {marca, grupo},
 // anios {ref}, cotizar {ref, anio, cuotas, monto?, vehiculo?}, bcra {cuit}, solicitar {consulta, ref, anio,
 // cuotas, monto?, vehiculo?, ingresos, ingreso, categoria, datos, consentimiento}, archivo (multipart: id, slot,
-// archivo), enviar {id}, solicitudes, solicitud {id}, rapida {capital, cuotas, tasa, gastos} (solo la agencia con simulacion_rapida); y para la Mutual, archivos {id}, eliminar {id} y crear_agencia {nombre, email, notas}.
+// archivo), enviar {id}, solicitudes, solicitud {id}, rapida {capital, cuotas, tasa, gastos} (solo la agencia con simulacion_rapida); y para la Mutual, archivos {id}, eliminar {id}, logos, logo_guardar {agencia, logo}, logo_quitar {agencia} y crear_agencia {nombre, email, notas}.
 // Chat «M» (migración 0038): de la agencia, chat_leer {desde, leido}, chat_enviar {texto}, chat_audio (multipart: audio, seg; 0040),
 // chat_audio_ver {mensaje}, chat_representante y chat_cerrar;
 // de la Mutual, chats, chat_resumen, chat_ver, chat_responder, chat_audio_ver, chat_cerrar {chat}, chat_eliminar {chat}, chat_iniciar {vendedor, texto}, push_clave, push_suscribir, push_quitar y push_probar.
@@ -36,7 +36,7 @@ const tasaRapida = (a: Record<string, unknown>): number => { const t = Number(a?
 // Copia exacta de ../bcra/bcra.ts (las pruebas lo controlan): el mismo semáforo que Cobranzas.
 import { ErrorBCRA, consultar, cuitValido, resumir, sinCuit, soloDigitos, ultimoPeriodo } from './bcra.ts';
 // Copia exacta de docs/agencias/solicitud.js (las pruebas lo controlan): documentos y controles de la solicitud.
-import { MAX_FOTO, base64, tipoImagen, urlDeFoto } from './foto.js';
+import { MAX_FOTO, base64, logoValido, tipoImagen, urlDeFoto } from './foto.js';
 // Chat de las agencias (botón «M»): el asistente, su hoja de respuestas y los avisos a la Mutual (migración 0038).
 import { MAX_AUDIO_BYTES, RESPUESTA_SEGURA, SIN_ASISTENTE, TEXTO_AUDIO, armarMensajes, instrucciones, limpiarRespuesta, segundosDeAudio, textoDeAgencia, tipoAudio } from './chat.js';
 import { enviarPush, nuevasClaves } from './push.js';
@@ -689,6 +689,17 @@ async function accionChat(accion: string, pedido: any, ctx: { ag: any; a: any; u
   throw new Falla('Pedido desconocido.', 400, 'accion');
 }
 
+/** El logo de una agencia, o ''. Si no se puede leer (o la tabla todavía no está), el cotizador sigue sin logo. */
+async function logoDe(id: unknown): Promise<string> {
+  if (!esUuid(id)) return '';
+  try {
+    const r = await fetch(`${URL_BASE}/rest/v1/agencia_logos?agencia_id=eq.${id}&select=logo`, { headers: servicio });
+    if (!r.ok) return '';
+    const [fila] = await r.json();
+    return logoValido(fila?.logo) ? fila.logo : '';
+  } catch { return ''; }
+}
+
 // ───────────────────────── Pedido ─────────────────────────
 export async function manejar(req: Request): Promise<Response> {
   const cors = cabeceras(req);
@@ -720,7 +731,10 @@ export async function manejar(req: Request): Promise<Response> {
     const accion = String(pedido?.accion || '');
 
     if (accion === 'yo') {
+      // A cada agencia, solo su logo: el id sale de la sesión, nunca del pedido.
+      const logo = ag.miembro ? '' : await logoDe(ag.id);
       return responder({
+        ...(logo ? { logo } : {}),
         agencia: ag.nombre, vendedor: ag.miembro ? '' : String(ag.vendedor || ''), titular: !!ag.titular, miembro: !!ag.miembro, clave_temporal: !!ag.clave_temporal,
         habilitado: !!a.habilitado, plazos: plazosValidos(a), leyenda: String(a.leyenda || ''), contacto: String(a.contacto || ''),
         relacion_max: Number(a.relacion_max) || 45,
@@ -963,6 +977,30 @@ export async function manejar(req: Request): Promise<Response> {
       const g = await rpc('solicitud_eliminar', { p_user: uid, p_id: pedido.id });
       await borrarArchivos(Array.isArray(g?.borrar) ? g.borrar : []);
       if (!g?.ok) throw new Falla('No se pudo eliminar la solicitud. Probá de nuevo.', 502, 'base');
+      return responder({ ok: true }, 200, cors);
+    }
+    if (accion === 'logos') {
+      // Solo para la Mutual: los logos de todas las agencias, para la solapa Agencias del panel.
+      if (!ag.miembro) throw new Falla('Pedido desconocido.', 400, 'accion');
+      const r = await fetch(`${URL_BASE}/rest/v1/agencia_logos?select=agencia_id,logo`, { headers: servicio });
+      if (!r.ok) throw new Falla('No se pudieron leer los logos.', 502, 'base');
+      return responder({ logos: await r.json() }, 200, cors);
+    }
+    if (accion === 'logo_guardar' || accion === 'logo_quitar') {
+      // Solo para la Mutual: las agencias no suben ni cambian su logo (pedido de la persona del 29/11/2026).
+      if (!ag.miembro) throw new Falla('Pedido desconocido.', 400, 'accion');
+      if (!esUuid(pedido.agencia)) throw new Falla('Falta la agencia.', 400, 'pedido');
+      let r: Response;
+      if (accion === 'logo_quitar') {
+        r = await fetch(`${URL_BASE}/rest/v1/agencia_logos?agencia_id=eq.${pedido.agencia}`, { method: 'DELETE', headers: servicio });
+      } else {
+        if (!logoValido(pedido.logo)) throw new Falla('La imagen no sirve como logo. Probá con otro PNG o JPG.', 400, 'logo');
+        r = await fetch(`${URL_BASE}/rest/v1/agencia_logos?on_conflict=agencia_id`, {
+          method: 'POST', headers: { ...servicio, prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ agencia_id: pedido.agencia, logo: pedido.logo, actualizado: new Date().toISOString(), actualizado_por: String(ag.email || '').slice(0, 200) }),
+        });
+      }
+      if (!r.ok) throw new Falla('No se pudo guardar el logo. Probá de nuevo en un momento.', 502, 'base');
       return responder({ ok: true }, 200, cors);
     }
     if (accion === 'crear_agencia') {
