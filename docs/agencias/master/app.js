@@ -7,10 +7,10 @@ import {
   leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261127i';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261127i';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js';
-import { armarAsentimiento } from './asentimiento.js?v=20261127g';
+import { htmlAgencias, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261128a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261128a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261128a';
+import { armarAsentimiento } from './asentimiento.js?v=20261128a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -96,6 +96,7 @@ function mostrar(pantalla) {
   const tab = S.ag.tab;
   $('#main').innerHTML = ''; $('#sub').textContent = '';
   $('#toast').hidden = true; $('#toast').textContent = ''; // el aviso puede nombrar a un cliente
+  cargados.clear();
   S.ag = { ...agVacio(), tab }; // al salir no queda nada de otra sesión
   renderIngreso();
 }
@@ -272,7 +273,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261128a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -283,12 +284,29 @@ async function pdfDeSolicitud(id) {
 
 // ---- Documentación del Registro del Automotor: Formulario 03 y contratos de prenda (solo los datos, sobre papel oficial) ----
 const AJUSTE_PRENDA = 'cb.prendaAjuste';
+// PRENDA y CONTRATOS comparten los datos de cada solicitud (pedido de la persona, 28/11/2026): lo que se completa en una
+// pantalla ya está en la otra. Lo del vehículo queda además guardado en este dispositivo (se borra al cerrar sesión o al
+// eliminar la solicitud); el resto, mientras el panel siga abierto.
+const cargados = new Map(); // id → { p, lectura }
+const VEHICULO = 'cb.prendaVehiculo.';
+const leerVehiculo = (id) => { try { return JSON.parse(localStorage.getItem(VEHICULO + id) || 'null'); } catch { return null; } };
+function guardarVehiculo(g) { try { localStorage.setItem(VEHICULO + g.id, JSON.stringify(g.p.vehiculo)); } catch { /* sin almacenamiento */ } }
+function olvidarCargados(id) {
+  if (id) cargados.delete(id); else cargados.clear();
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith(VEHICULO) && (!id || k === VEHICULO + id)) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
+}
 function abrirGenerar(id, tipo) {
   const sol = S.ag.datos?.solicitudes.find((x) => x.id === id);
   if (!sol) return;
   if (S.ag.gen && S.ag.gen.id === id && S.ag.gen.tipo === tipo) { S.ag.gen = null; render(); return; }
   let aj = {}; try { aj = JSON.parse(localStorage.getItem(AJUSTE_PRENDA) || '{}'); } catch { /* sin almacenamiento */ }
-  S.ag.gen = { id, tipo, p: datosDeSolicitud(sol, hoy()), dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
+  let C = cargados.get(id);
+  if (!C) {
+    C = { p: datosDeSolicitud(sol, hoy()), lectura: undefined };
+    Object.assign(C.p.vehiculo, leerVehiculo(id) || {});
+    cargados.set(id, C);
+  }
+  S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
   render();
   document.querySelector('.ag-gen-panel')?.scrollIntoView({ block: 'nearest' });
 }
@@ -299,7 +317,12 @@ async function leerDocumentosGen() {
   g.leyendo = true; g.lecturaError = ''; render();
   try {
     const l = await leerDocumentos(g.id);
-    if (S.ag.gen === g) g.lectura = aplicarLectura(g.p, l, sol);
+    const lectura = aplicarLectura(g.p, l, sol); // completa los datos compartidos, aunque se haya cambiado de pantalla
+    guardarVehiculo(g);
+    const C = cargados.get(g.id);
+    if (C) C.lectura = lectura;
+    g.lectura = lectura;
+    if (S.ag.gen && S.ag.gen !== g && S.ag.gen.id === g.id) S.ag.gen.lectura = lectura;
   } catch (e) { g.lecturaError = mensaje(e, 'no se pudieron leer los documentos'); }
   g.leyendo = false; render();
 }
@@ -410,6 +433,7 @@ async function accionAgencias(act, b) {
   if (act === 'ag-borrar-preguntar' || act === 'ag-borrar-no') { G.borrar = act === 'ag-borrar-preguntar' ? id : ''; render(); return; }
   if (act === 'ag-borrar') {
     try { await eliminarSolicitud(id); } catch (e) { toast(mensaje(e, 'no se pudo eliminar la solicitud')); return; }
+    olvidarCargados(id);
     G.borrar = ''; G.docs.delete(id); delete G.notas[id];
     toast('Solicitud eliminada');
     await cargarAgencias(); return;
@@ -534,11 +558,11 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('click', async (e) => {
   const ing = e.target.closest('[data-ing]');
   if (ing) {
-    if (ing.dataset.ing === 'salir') { await salir(); mostrar('ingreso'); }
+    if (ing.dataset.ing === 'salir') { olvidarCargados(); await salir(); mostrar('ingreso'); }
     else { try { mostrar(await reconectar()); } catch (err) { S.falla = mensaje(err, 'no se pudo abrir'); mostrar('error'); } }
     return;
   }
-  if (e.target.closest('#btnSalir')) { await salir(); mostrar('ingreso'); return; }
+  if (e.target.closest('#btnSalir')) { olvidarCargados(); await salir(); mostrar('ingreso'); return; }
   const a = e.target.closest('[data-a]');
   const act = a?.dataset.a || '';
   if (act.startsWith('ag-')) await unaVez(a, (b) => accionAgencias(act, b));
@@ -553,6 +577,7 @@ function escrito(el) {
 }
 document.addEventListener('input', (e) => {
   const k = escrito(e.target);
+  if (k?.startsWith('ag.gen.p.vehiculo.') && S.ag.gen) guardarVehiculo(S.ag.gen);
   if (k?.startsWith('ag.gen.')) { const f = $('#genFaltan'); if (f && S.ag.gen) f.innerHTML = htmlFaltanGen(S.ag.gen); }
 });
 document.addEventListener('change', (e) => {

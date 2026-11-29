@@ -1,3 +1,4 @@
+import { deptoDe, completarDepto } from '../../docs/agencias/cp.js';
 // Asentimiento conyugal y código postal por localidad. Sin stack.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,14 +17,14 @@ test('el asentimiento toma lo que cargó la agencia y deja en blanco lo que no e
   const p = datosDeSolicitud(sol, '2026-11-27');
   const x = datosAsentimiento(p);
   assert.equal(x.monto, '$15.242.800,00'); assert.equal(x.dni, '22.333.444'); assert.equal(x.fecha, 'lunes, 10 de mayo de 2010');
-  assert.equal(textoAsentimiento(x).comparece, 'En mi carácter de cónyuge en 1° nupcias de PEREZ JUAN CARLOS, por matrimonio contraído en Bell Ville, en el día lunes, 10 de mayo de 2010.');
+  assert.equal(textoAsentimiento(x).comparece, 'En mi carácter de cónyuge de PEREZ JUAN CARLOS, por matrimonio contraído en Bell Ville, en el día lunes, 10 de mayo de 2010.');
   const textos = textoAsentimiento(x);
   assert.ok(!/COMPRE/.test(textos.asiento) && textos.asiento.includes('A) VENDA; B) GRAVE'));
   assert.ok(!faltanAsentimiento(p).some((t) => /contrato/i.test(t)));
   assert.ok(!faltanAsentimiento(p).includes('lugar del matrimonio'));
   const viejo = datosDeSolicitud({ ...sol, datos: { estado_civil: 'casado' } }, '2026-11-27');
-  assert.ok(faltanAsentimiento(viejo).includes('nupcias'));
-  assert.match(textoAsentimiento(datosAsentimiento(viejo)).comparece, /en \.{6} nupcias/);
+  assert.ok(!faltanAsentimiento(viejo).includes('nupcias'));
+  assert.doesNotMatch(textoAsentimiento(datosAsentimiento(viejo)).comparece, /nupcias/);
   assert.equal(fechaConDia(''), '');
 });
 
@@ -49,4 +50,15 @@ test('código postal: se completa en Córdoba, no se inventa y no pisa lo escrit
   let x = completarCP('', '', 'Pilar', ''); assert.deepEqual(x, { cp: '5972', puesto: '5972' });
   x = completarCP(x.cp, x.puesto, 'Pilar', 'Buenos Aires'); assert.deepEqual(x, { cp: '', puesto: '' });
   assert.deepEqual(completarCP('1629', '', 'Pilar', ''), { cp: '1629', puesto: '' });
+});
+
+test('departamento según la localidad de Bell Ville y su zona; lo escrito a mano no se pisa', () => {
+  assert.equal(deptoDe('Bell Ville'), 'Unión');
+  assert.equal(deptoDe('  MONTE MAÍZ ', 'Córdoba'), 'Unión');
+  assert.equal(deptoDe('Leones'), 'Marcos Juárez');
+  assert.equal(deptoDe('Villa María'), 'General San Martín');
+  assert.equal(deptoDe('Bell Ville', 'Santa Fe'), '');
+  assert.equal(deptoDe('Localidad inventada'), '');
+  assert.deepEqual(completarDepto('', '', 'Morrison', ''), { departamento: 'Unión', puesto: 'Unión' });
+  assert.deepEqual(completarDepto('Otro', '', 'Morrison', ''), { departamento: 'Otro', puesto: '' });
 });

@@ -2,7 +2,7 @@
 // El texto es el del modelo que usa la Mutual. A diferencia de los formularios del Registro, es una hoja completa
 // (texto y datos) que se imprime en papel común. Lo que no se sabe queda como una línea en blanco: no se inventa nada.
 // Las firmas (cónyuge y quienes certifican) quedan vacías.
-import { fechaLarga } from './prendaforms.js';
+import { fechaLarga } from './prendaforms.js?v=20261128a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -26,7 +26,7 @@ export function datosAsentimiento(p) {
   const d = p.deudor || {}, c = p.conyuge || {}, v = p.vehiculo || {}, a = p.asentimiento || {};
   return {
     acreedor: limpio(p.acreedor?.nombre), deudor: limpio(d.nombre), monto: importe(p.monto),
-    nupcias: limpio(a.nupcias), lugar: limpio(a.lugar), fecha: fechaConDia(a.fecha),
+    lugar: limpio(a.lugar), fecha: fechaConDia(a.fecha),
     marca: limpio(v.marca), modelo: limpio(v.modelo), anio: limpio(v.anio), motor: limpio(v.motor), marcaMotor: limpio(v.marcaMotor),
     chasis: limpio(v.chasis), marcaChasis: limpio(v.marcaChasis), dominio: limpio(v.dominio),
     nombre: limpio(c.nombre), dni: conPuntos(c.dni), domicilio: limpio(c.domicilio),
@@ -36,7 +36,7 @@ export function datosAsentimiento(p) {
 /** Lo que va a quedar en blanco, para avisarlo en pantalla. */
 export function faltanAsentimiento(p) {
   const x = datosAsentimiento(p);
-  return [['nupcias', 'nupcias'], ['lugar', 'lugar del matrimonio'], ['fecha', 'fecha del matrimonio'],
+  return [['lugar', 'lugar del matrimonio'], ['fecha', 'fecha del matrimonio'],
     ['nombre', 'nombre del cónyuge'], ['dni', 'DNI del cónyuge'], ['domicilio', 'domicilio del cónyuge'], ['marcaMotor', 'marca del motor'],
     ['motor', 'N° de motor'], ['marcaChasis', 'marca del chasis'], ['chasis', 'N° de chasis'], ['dominio', 'dominio'], ['anio', 'año']]
     .filter(([k]) => !x[k]).map(([, t]) => t);
@@ -45,7 +45,7 @@ export function faltanAsentimiento(p) {
 export function textoAsentimiento(x) {
   const o = (v) => v || BLANCO;
   return {
-    comparece: `En mi carácter de cónyuge en ${x.nupcias ? `${x.nupcias}°` : '......'} nupcias de ${o(x.deudor)}, por matrimonio contraído en ${o(x.lugar)}, en el día ${o(x.fecha)}.`,
+    comparece: `En mi carácter de cónyuge de ${o(x.deudor)}, por matrimonio contraído en ${o(x.lugar)}, en el día ${o(x.fecha)}.`,
     asiento: 'Doy mi expreso asentimiento en los términos del art.470 inc. A de Cod.Civ. y Com. (Ley Nro. 26994), para que mi nombrado cónyuge: A) VENDA; B) GRAVE CON DERECHO REAL DE PRENDA CON REGISTROS, del automotor cuyos datos se consignan a continuación:',
     certifica: 'Certificamos que la firma correspondiente al cónyuge del deudor es auténtica.',
   };

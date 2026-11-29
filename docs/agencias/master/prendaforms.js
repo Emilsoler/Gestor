@@ -11,6 +11,7 @@
 // escritura pública del Registro).
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js; MIT), cargada recién al pedir el PDF. Nada sale de la app.
+import { deptoDe } from '../cp.js?v=20261128a';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 
 let lib = null;
@@ -404,10 +405,12 @@ export function datosDeSolicitud(x, hoy = '') {
     Object.assign(p.deudor, { calle: String(d.dom_calle), numero: String(d.dom_numero || ''), piso: String(d.dom_piso || ''), dep: String(d.dom_depto || ''), cp: String(d.dom_cp || ''),
       localidad: String(d.dom_localidad || ''), partido: String(d.dom_departamento || ''), provincia: String(d.dom_provincia || '') });
   }
+  // Departamento vacío: se completa con la localidad, si está en la lista de Bell Ville y su zona (28/11/2026).
+  if (!p.deudor.partido) p.deudor.partido = deptoDe(p.deudor.localidad, p.deudor.provincia);
   if (d.nacionalidad) p.deudor.nacionalidad = String(d.nacionalidad);
   if (d.nacimiento) p.deudor.nacimiento = String(d.nacimiento);
   // Para el asentimiento conyugal (sin N° de contrato: la persona pidió no pedirlo ni ponerlo, 27/11/2026).
-  p.asentimiento = { nupcias: String(d.matrimonio_nupcias || ''), lugar: String(d.matrimonio_lugar || ''), fecha: String(d.matrimonio_fecha || '') };
+  p.asentimiento = { lugar: String(d.matrimonio_lugar || ''), fecha: String(d.matrimonio_fecha || '') };
   // Cónyuge: lo que la agencia cargó en la solicitud (solo si el cliente es casado/a). La profesión no se pide: queda para completar.
   if (d.estado_civil === 'casado' && d.conyuge_nombre) {
     const edad = edadDe(d.conyuge_nacimiento, hoy);
@@ -492,7 +495,7 @@ export function aplicarLectura(p, l, sol) {
       if (!actual) { p.vehiculo[k] = String(leido); puestos.push(`${rotulo}: ${leido}`); }
       else if (['dominio', 'motor', 'chasis'].includes(k) && compactar(actual) !== compactar(leido)) difs.push(`${rotulo}: escrito «${actual}», en el título «${leido}»`);
     }
-    if (t.titular && sol?.denominacion && !mismoNombre(t.titular, sol.denominacion)) avisos.push(`El título está a nombre de «${t.titular}», que no coincide con el cliente («${sol.denominacion}»). Revisalo.`);
+    // Sin aviso si el título está a nombre de otra persona: puede pasar (pedido de la persona, 28/11/2026).
   }
   if (d) {
     if (d.numero && datos.dni && String(datos.dni).replace(/\D/g, '') !== d.numero) avisos.push(`El DNI de la foto (${d.numero}) no coincide con el que cargó la agencia (${datos.dni}).`);

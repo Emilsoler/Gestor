@@ -19,6 +19,18 @@ const CORDOBA = {
   'villa ascasubi': '5935', 'las perdices': '5921',
 };
 
+// Departamento según la localidad (pedido de la persona, 28/11/2026): Bell Ville y su zona. Verificado el 28/11/2026
+// contra la lista del departamento Unión del Gobierno de Córdoba y las de localidades por departamento de Wikipedia,
+// citypopulation.de y listados publicados. Lo que no está acá se escribe a mano: no agregar sin confirmarlo.
+const DEPARTAMENTOS = {
+  'Unión': ['bell ville', 'alto alegre', 'ana zumaran', 'ballesteros', 'ballesteros sud', 'benjamin gould', 'canals', 'chilibroste', 'cintra', 'colonia bismarck', 'colonia bremen', 'idiazabal', 'justiniano posse', 'laborde', 'monte leña', 'monte maiz', 'morrison', 'noetinger', 'ordoñez', 'pascanas', 'pueblo italiano', 'san antonio de litin', 'san marcos sud', 'viamonte', 'wenceslao escalante', 'aldea santa maria'],
+  'Marcos Juárez': ['marcos juarez', 'leones', 'alejo ledesma', 'arias', 'camilo aldao', 'cavanagh', 'colonia italiana', 'corral de bustos', 'cruz alta', 'general baldissera', 'general roca', 'guatimozin', 'inriville', 'isla verde', 'los surgentes', 'monte buey', 'saira'],
+  'General San Martín': ['villa maria', 'villa nueva', 'arroyo algodon', 'arroyo cabral', 'ausonia', 'chazon', 'etruria', 'la laguna', 'la palestina', 'la playosa', 'luca', 'pasco', 'tio pujio'],
+  'Tercero Arriba': ['rio tercero', 'oliva', 'james craik', 'hernando', 'las perdices', 'tancacha', 'villa ascasubi'],
+  'Río Segundo': ['villa del rosario', 'rio segundo', 'pilar', 'oncativo', 'laguna larga', 'colazo', 'luque'],
+  'Juárez Celman': ['la carlota'],
+};
+
 // Sin tildes (la ñ se conserva), sin puntos y con un solo espacio.
 const normal = (s) => String(s ?? '').toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/\u0001/g, 'ñ').replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -39,4 +51,20 @@ export function completarCP(actual, puesto, localidad, provincia) {
   if (actual && actual !== puesto) return { cp: actual, puesto: '' };
   const cp = cpDe(localidad, provincia);
   return { cp, puesto: cp };
+}
+
+const esCordoba = (provincia) => { const p = normal(provincia); return !p || 'cordoba'.startsWith(p) || p === 'cba'; };
+
+/** El departamento de una localidad de Bell Ville y su zona, o '' si no está en la lista o la provincia es otra. */
+export function deptoDe(localidad, provincia = '') {
+  if (!esCordoba(provincia)) return '';
+  const l = normal(localidad);
+  return Object.keys(DEPARTAMENTOS).find((d) => DEPARTAMENTOS[d].includes(l)) || '';
+}
+
+/** Como completarCP, para el casillero del departamento: lo escrito a mano no se pisa. */
+export function completarDepto(actual, puesto, localidad, provincia) {
+  if (actual && actual !== puesto) return { departamento: actual, puesto: '' };
+  const departamento = deptoDe(localidad, provincia);
+  return { departamento, puesto: departamento };
 }

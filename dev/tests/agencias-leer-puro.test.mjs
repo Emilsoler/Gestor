@@ -120,16 +120,16 @@ test('aplicarLectura no pisa lo que la persona ya escribió y avisa la diferenci
   assert.match(r.difs[0], /ZZ999ZZ/);
 });
 
-test('aplicarLectura avisa si el DNI, la fecha de nacimiento o el titular no coinciden con el cliente', () => {
+test('aplicarLectura avisa si el DNI o la fecha de nacimiento no coinciden; el titular del título puede ser otro', () => {
   const s = sol(), p = datosDeSolicitud(s, '2026-11-24');
   const r = aplicarLectura(p, lectura({
     dni: { nombre: 'GOMEZ MARIA', numero: '87654321', nacimiento: '1990-05-05' },
     titulo: { ...lectura().titulo, titular: 'LOPEZ ROBERTO' },
   }), s);
-  assert.equal(r.avisos.length, 4);
+  assert.equal(r.avisos.length, 3);
   assert.ok(r.avisos.some((a) => /87654321/.test(a)));
   assert.ok(r.avisos.some((a) => /nacimiento/.test(a)));
-  assert.ok(r.avisos.some((a) => /LOPEZ ROBERTO/.test(a)));
+  assert.ok(!r.avisos.some((a) => /LOPEZ ROBERTO/.test(a)));
 });
 
 test('aplicarLectura sin título ni DNI no toca nada', () => {

@@ -71,6 +71,20 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.fill('#inIngresoCalc', '1000');
     assert.match(norm(await p.innerText('#resRelCalc')), /Relación Cuota-Ingreso/);
     assert.equal(await p.locator('#resRelCalc .aviso:not(.ok)').count(), 1);
+    // El valor va al lado de la foto, sin «solo lo ves vos»; los gastos, desplegables y editables.
+    assert.match(norm(await p.textContent('.vehiculo-datos #valorVehiculo')), /^Valor del vehículo \$/);
+    assert.doesNotMatch(await texto(), /solo lo ves vos/i);
+    assert.equal(await p.locator('#gastosMutual input').first().isVisible(), false);
+    await p.click('#gastosMutual summary');
+    assert.match(norm(await p.innerText('#gastosMutual')), /Sellado \$.*Arancel \$/i);
+    for (const [k, v] of [['contratos', '20.000'], ['envio', '0'], ['gestoria', '27.000']]) assert.equal(await p.inputValue(`[data-gasto="${k}"]`), v);
+    const conGestoria = norm(await p.textContent('#gastosMutual summary b'));
+    await p.fill('[data-gasto="gestoria"]', '90.000'); await p.click('#btnGastosAplicar');
+    assert.notEqual(norm(await p.textContent('#gastosMutual summary b')), conGestoria);
+    assert.equal(await p.inputValue('[data-gasto="gestoria"]'), '90.000');
+    await p.screenshot({ path: `/tmp/gastos-${nombre}.png`, fullPage: true });
+    await p.fill('[data-gasto="gestoria"]', '27.000'); await p.click('#btnGastosAplicar');
+    assert.equal(norm(await p.textContent('#gastosMutual summary b')), conGestoria);
     const usual = norm(await p.textContent('#resultado .cuota-grande:not(.no-imprimir)'));
     assert.equal(await p.locator('.mo-fuera').count(), 0);
     assert.match(await texto(), /Enviar al cliente por WhatsApp/i);
@@ -98,8 +112,11 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await poner('dni', '11111111'); await poner('nacionalidad', 'Argentina'); await poner('nacimiento', '1980-05-10');
     await poner('dom_calle', 'San Martín'); await poner('dom_numero', '450'); await poner('dom_localidad', 'Bell Ville'); await poner('dom_provincia', 'Córdoba');
     assert.equal(await p.inputValue('[data-campo="dom_cp"]'), '2550');
+    assert.equal(await p.inputValue('[data-campo="dom_departamento"]'), 'Unión');
+    await p.click('[data-civil="casado"]');
+    assert.equal(await p.locator('[data-campo="matrimonio_nupcias"], [data-asociado]').count(), 0);
     await p.click('[data-civil="soltero"]');
-    await poner('celular', '3534123456'); await p.click('[data-asociado="si"]');
+    await poner('celular', '3534123456');
     writeFileSync('/tmp/doc-mostrador.pdf', '%PDF-1.4\n% prueba\n%%EOF\n');
     await p.setInputFiles('input[type=file][data-slot="documentacion"]', '/tmp/doc-mostrador.pdf');
     await p.waitForSelector('.doc-lista li');
@@ -140,6 +157,22 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
       viewport.width > 720 ? p.click('[data-a="ag-gen-pdf"]') : Promise.resolve(),
     ]);
     if (bajada) assert.match(bajada.suggestedFilename(), /\.pdf$|download/);
+    // Lo cargado del vehículo en PRENDA aparece en CONTRATOS y al revés.
+    await p.fill('[data-k="ag.gen.p.vehiculo.dominio"]', 'AB123CD');
+    await p.click('[data-a="ag-gen-abrir"][data-tipo="contratos"]');
+    await p.waitForSelector('[data-k="ag.gen.p.cuotas"]');
+    assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.dominio"]'), 'AB123CD');
+    await p.fill('[data-k="ag.gen.p.vehiculo.motor"]', 'MOTOR123');
+    await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
+    await p.waitForFunction(() => !document.querySelector('[data-k="ag.gen.p.cuotas"]'));
+    assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.motor"]'), 'MOTOR123');
+    assert.doesNotMatch(await texto(), /Asociado a la Mutual|nupcias.*°|Nupcias \(/i);
+    // Y sigue ahí después de volver a abrir el panel.
+    await p.reload(); await p.waitForSelector('.ag-sol');
+    await p.click('[data-a="ag-gen-abrir"][data-tipo="contratos"]');
+    await p.waitForSelector('.ag-gen-panel');
+    assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.dominio"]'), 'AB123CD');
+    assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.motor"]'), 'MOTOR123');
     await p.screenshot({ path: `/tmp/mostrador-aprobada-${nombre}.png`, fullPage: true });
 
     // Cotización rápida
@@ -149,6 +182,9 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.fill('[data-k="ag.rap.capital"]', '5.000.000');
     await p.click('[data-a="mr-calcular"]');
     await p.waitForSelector('#mrResultado');
+    assert.match(norm(await p.textContent('#main details.ag-mas')), /Sellado.*\$.*Arancel del Registro.*\$/);
+    assert.equal(await p.locator('[data-k^="ag.rap.g."]').count(), 3);
+    assert.equal(await p.inputValue('[data-k="ag.rap.g.gestoria"]'), '27.000');
     await p.evaluate(() => { window.__abierto = ''; window.open = (u) => { window.__abierto = u; return null; }; });
     await p.click('[data-a="mr-whatsapp"]');
     const wa = decodeURIComponent(await p.evaluate(() => window.__abierto));

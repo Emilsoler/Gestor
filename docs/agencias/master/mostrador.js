@@ -4,13 +4,22 @@
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
 
-export const nuevaRapida = () => ({ capital: '', cuotas: '', tasa: '', g: null, res: null, error: '' });
+/** Los tres gastos que la Mutual puede cambiar, con su valor de arranque (pedido de la persona, 28/11/2026). */
+export const GASTOS_MUTUAL = [['contratos', 'Contratos ($)', 20000], ['envio', 'Envío ($)', 0], ['gestoria', 'Gestoría ($)', 27000]];
+export const gastosIniciales = () => Object.fromEntries(GASTOS_MUTUAL.map(([k, , v]) => [k, v.toLocaleString('es-AR')]));
+export const nuevaRapida = () => ({ capital: '', cuotas: '', tasa: '', g: gastosIniciales(), res: null, error: '' });
 
 /** «1.500.000», «1,2» → número. */
 const numAR = (x) => { const n = Number(String(x ?? '').trim().replace(/\s|\$|%/g, '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 /** Una tasa admite el punto como decimal: «6.5» son seis y medio, no sesenta y cinco. */
 const tasaAR = (x) => { const t = String(x ?? '').trim().replace('%', '').replace(',', '.'); return t === '' ? null : Number(t); };
 const escribir = (n, dec = 2) => (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: dec });
+/** Los gastos de los parámetros con contratos, envío y gestoría de la Mutual (vacío = el valor de arranque). */
+export function gastosDe(a, escritos = {}) {
+  const g = { ...(a?.gastos || {}) };
+  for (const [k, , inicial] of GASTOS_MUTUAL) g[k] = String(escritos?.[k] ?? '').trim() === '' ? inicial : Math.max(0, numAR(escritos[k]));
+  return g;
+}
 /** La tasa habitual según el año del modelo: la misma regla que la función `agencias` (tasaPara). */
 export function tasaHabitual(anio, a, anioActual = Number(hoy().slice(0, 4))) {
   const y = anio === '0km' ? anioActual : Math.trunc(Number(anio));
@@ -25,31 +34,40 @@ const plazosDe = (a) => (Array.isArray(a?.plazos) ? a.plazos : []).map(Number).f
 const cuotasTxt = (n) => `${n} ${Number(n) === 1 ? 'cuota' : 'cuotas'}`;
 
 /**
- * El crédito con el monto o la tasa que escribió la Mutual. `r` es lo que respondió el cotizador; devuelve la misma forma
- * (así la tabla de plazos, el WhatsApp y la impresión salen iguales), con `avisos` de en qué se aparta de lo habitual.
+ * El crédito de la Mutual: con sus gastos y, si los escribió, otro monto u otra tasa. `r` es lo que respondió el cotizador;
+ * devuelve la misma forma (así la tabla de plazos, el WhatsApp y la impresión salen iguales) más `sellado` y `arancel`,
+ * con `avisos` de en qué se aparta de lo habitual. Con «cuota deseada» y sin monto escrito, el monto de cada plazo se
+ * achica hasta que la cuota, ya con estos gastos, no pase de lo pedido.
  */
-export function ajustarCredito(r, a, { monto: m, tasa: t } = {}) {
-  const monto = numAR(m) || r.monto, habitual = tasaHabitual(r.anio, a);
-  const escrita = tasaAR(t), tasa = escrita === null ? habitual : escrita;
+export function ajustarCredito(r, a, { monto: m, tasa: t, gastos } = {}) {
+  const escrito = numAR(m), habitual = tasaHabitual(r.anio, a);
+  const otra = tasaAR(t), tasa = otra === null ? habitual : otra;
   if (!(tasa >= 0 && tasa <= 100)) return { error: 'Revisá la tasa mensual.' };
-  const g = a?.gastos || {}, sim = simularCredito({ capital: monto, cuotas: r.cuotas, g, tasa });
-  if (!sim) return { error: 'No se pudo calcular el crédito con estos datos.' };
+  const g = gastosDe(a, gastos), calcular = (capital, n) => simularCredito({ capital, cuotas: n, g, tasa });
+  const tope = !escrito && r.cuota_max ? r.cuota_max : 0, paso = Math.max(1000, Number(a?.redondeo) || 0);
+  const conTope = (desde, n) => {
+    let capital = desde, sim = calcular(capital, n);
+    while (tope && sim && sim.cuota > tope && capital > paso) { capital -= paso; sim = calcular(capital, n); }
+    return sim && (!tope || sim.cuota <= tope) ? { capital, sim } : null;
+  };
+  const elegido = conTope(escrito || r.monto, r.cuotas);
+  if (!elegido) return { error: 'No se pudo calcular el crédito con estos datos.' };
+  const { capital: monto, sim } = elegido;
   const pct = r.valor_vehiculo ? Math.round((monto / r.valor_vehiculo) * 1000) / 10 : 0;
   const avisos = [];
   if (r.maximo && monto > r.maximo) avisos.push(`Supera el máximo que ven las agencias (${plata(r.maximo)})${pct ? `: es el ${escribir(pct, 1)} % del valor del vehículo` : ''}.`);
   if (tasa !== habitual) avisos.push(`La tasa habitual para este modelo es ${escribir(habitual)} % mensual.`);
-  if (monto === r.monto && tasa === habitual) return { res: r, tasa, pct, avisos };
-  const opciones = plazosDe(a).map((n) => ({ cuotas: n, cuota: simularCredito({ capital: monto, cuotas: n, g, tasa })?.cuota })).filter((o) => o.cuota);
-  const res = { ...r, monto, cuota: sim.cuota, total: sim.totalCredito, gastos_otorgamiento: sim.gastos, opciones, pidio: 0 };
-  delete res.cuota_max;
+  const opciones = tope
+    ? (r.opciones || []).map((o) => { const x = conTope(o.monto, o.cuotas); return x && { cuotas: o.cuotas, monto: x.capital, cuota: x.sim.cuota }; }).filter(Boolean)
+    : plazosDe(a).map((n) => ({ cuotas: n, cuota: calcular(monto, n)?.cuota })).filter((o) => o.cuota);
+  const res = { ...r, monto, cuota: sim.cuota, total: sim.totalCredito, gastos_otorgamiento: sim.gastos, sellado: sim.sellado, arancel: sim.arancel, opciones, pidio: escrito ? 0 : r.pidio };
+  if (!tope) delete res.cuota_max;
   return { res, tasa, pct, avisos };
 }
 
 const aviso = (t) => (t ? `<p class="aviso-chico m0" role="alert">${esc(t)}</p>` : '');
 
 // ───────────────────────── Cotización rápida ─────────────────────────
-const GASTOS = [['sellado', 'Sellado (%)'], ['arancel', 'Arancel del Registro (%)'], ['arancelMin', 'Arancel mínimo ($)'], ['contratos', 'Contratos ($)'], ['envio', 'Envío ($)'], ['gestoria', 'Gestoría ($)'],
-  ['seguro', 'Seguro (% por cuota)'], ['administrativos', 'Gastos administrativos ($ por cuota)'], ['cuotaSocial', 'Cuota social ($ por cuota)'], ['igr', 'IGR (% de los intereses)']];
 // La lista de lo que tiene que mandar el cliente: el mismo texto (de la persona) que la simulación rápida del cotizador.
 const DOCS_RAPIDA = `Recordá que para avanzar en tu crédito debes enviarnos por acá:
 1) Foto de DNI (ambos lados)
@@ -67,20 +85,13 @@ export function textoRapida(r, a = {}) {
     + (a.leyenda ? `${a.leyenda}\n` : '') + (a.contacto ? `${a.contacto}\n` : '');
 }
 
-/** Los gastos de la cotización rápida: los de los parámetros, salvo lo que se haya cambiado en pantalla. */
-function gastosRapida(R, a) {
-  const g = { ...(a.gastos || {}) };
-  for (const [k] of GASTOS) if (R.g && R.g[k] !== undefined && String(R.g[k]).trim() !== '') g[k] = k === 'arancelMin' || ['contratos', 'envio', 'gestoria', 'administrativos', 'cuotaSocial'].includes(k) ? numAR(R.g[k]) : tasaAR(R.g[k]) || 0;
-  return g;
-}
-
 export function calcularRapida(R, a) {
   const plazos = plazosDe(a), capital = numAR(R.capital), cuotas = Math.trunc(numAR(R.cuotas || plazos[plazos.length - 1] || 12));
   const t = tasaAR(R.tasa), tasa = t === null ? tasaHabitual('0km', a) : t;
   if (!(capital > 0)) return { error: 'Escribí el capital.' };
   if (!(cuotas >= 1 && cuotas <= 120)) return { error: 'Las cuotas tienen que ser de 1 a 120.' };
   if (!(tasa >= 0 && tasa <= 100)) return { error: 'Revisá la tasa mensual.' };
-  const g = gastosRapida(R, a), sim = simularCredito({ capital, cuotas, g, tasa });
+  const g = gastosDe(a, R.g), sim = simularCredito({ capital, cuotas, g, tasa });
   if (!sim) return { error: 'No se pudo calcular el crédito con estos datos.' };
   const opciones = plazos.map((n) => ({ cuotas: n, cuota: simularCredito({ capital, cuotas: n, g, tasa })?.cuota })).filter((o) => o.cuota);
   return { res: { ...sim, tasa, opciones } };
@@ -91,7 +102,10 @@ export function htmlRapida(R, A) {
   const c = (k, rotulo, val, pista = '') => `<label class="f">${esc(rotulo)}<input data-k="ag.rap.${k}" value="${esc(val ?? '')}" inputmode="decimal" autocomplete="off" placeholder="${esc(pista)}"></label>`;
   return `<section class="card"><div class="card-cab"><h3>Cotización rápida</h3></div>
     <div class="grid2">${c('capital', 'Capital ($)', R.capital, 'Ej.: 5.000.000')}${c('cuotas', 'Cuotas (1 a 120)', R.cuotas, String(plazos[plazos.length - 1] || 12))}${c('tasa', 'Tasa mensual (%)', R.tasa, escribir(tasaHabitual('0km', a)))}</div>
-    <details class="ag-mas"><summary>Gastos (vacío = el de los parámetros)</summary><div class="grid2">${GASTOS.map(([k, t]) => c(`g.${k}`, t, R.g?.[k], escribir(a.gastos?.[k] || 0))).join('')}</div></details>
+    <details class="ag-mas"${r ? ' open' : ''}><summary>Gastos</summary>
+      <p class="m0">Sellado (${escribir(a.gastos?.sellado || 0)} %): <b>${r ? plata(r.sellado) : 'se ve al calcular'}</b></p>
+      <p class="m0">Arancel del Registro (${escribir(a.gastos?.arancel || 0)} %): <b>${r ? plata(r.arancel) : 'se ve al calcular'}</b></p>
+      <div class="grid2">${GASTOS_MUTUAL.map(([k, t, v]) => c(`g.${k}`, t, R.g?.[k], escribir(v))).join('')}</div></details>
     ${aviso(R.error)}
     <div class="actions"><button class="btn primary" data-a="mr-calcular">Calcular</button></div></section>
   ${r ? `<section class="card" id="mrResultado"><div class="mo-cuota"><div><span class="hint">Monto</span><b>${plata(r.capital)}</b></div><div><span class="hint">${cuotasTxt(r.cuotas)} de</span><b>${plata(r.cuota)}</b></div><div><span class="hint">Total</span><b>${plata(r.totalCredito)}</b></div></div>

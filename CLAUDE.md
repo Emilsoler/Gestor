@@ -1039,6 +1039,26 @@ Mutual y no nombra a InfoAuto.
   día: **sin N° de contrato de prenda** (ni se pide ni se imprime) y **sin «COMPRE»** (quedó «A) VENDA; B) GRAVE…»). Lo que falta queda en blanco y se avisa; las firmas quedan vacías. El modelo que mandó la persona
   tiene datos reales: no va al repositorio. Prueba sin stack: `asentimiento-cp-puro.test.mjs`.
 
+### Ajustes del panel máster (28/11/2026, pedido de la persona)
+
+**Valen solo para las cuentas máster; la pantalla de las agencias no cambia.** Esto reemplaza lo que digan las notas anteriores.
+
+- **Valor del vehículo** en «Nuevo crédito»: al lado de la foto, sin «solo lo ves vos».
+- **Gastos desplegables** en «Nuevo crédito» y «Cotización rápida»: se ven Sellado y Arancel con su importe y se editan Contratos
+  ($ 20.000), Envío ($ 0) y Gestoría ($ 27.000) (`GASTOS_MUTUAL` en `master/mostrador.js`; mandan sobre los parámetros). Los demás
+  gastos se siguen calculando con los parámetros. La gestoría de las agencias es la de Parámetros, así que la cuota puede diferir.
+  Con «cuota deseada», el monto de cada plazo se achica hasta que la cuota con estos gastos no pase de lo pedido.
+- **Sin nupcias** en «Nuevo crédito», Solicitudes, la revisión de la prenda y el asentimiento, que ahora dice «En mi carácter de
+  cónyuge de …». La agencia todavía las pide (`revisarDatos(..., { mutual: true })` no las exige ni las guarda).
+- **Sin «¿es asociado?»** en la Mutual (ni la pregunta ni el renglón en Solicitudes). La agencia no cambió.
+- **Departamento automático** (`cp.js`, `deptoDe`): Bell Ville y su zona; en «Nuevo crédito» y al armar la prenda si está vacío.
+  No agregar localidades sin confirmar el departamento.
+- **PRENDA y CONTRATOS comparten los datos** de cada solicitud (`cargados` en `master/app.js`). Lo del vehículo queda en el
+  dispositivo (`cb.prendaVehiculo.<id>`; se borra al salir o al eliminar la solicitud); no se sincroniza entre dispositivos.
+- **Sin el aviso** de título a nombre de otra persona (siguen los del DNI).
+- **Chats**: bandeja compartida; todos los miembros y cuentas máster ven y contestan. Los avisos push llegan a cada dispositivo
+  donde se tocó «Activar avisos».
+
 ### Documentación para el Registro del Automotor (nov 2026, pedido de la persona del 24/11/2026)
 
 En Créditos y Cobros → Agencias → Solicitudes, cada solicitud **aprobada** tiene un recuadro con dos botones: «Generar PRENDA»

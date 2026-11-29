@@ -13,8 +13,8 @@
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
 import { iniciarChat, apagarChat } from './chat.js?v=20261123b';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, NUPCIAS, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261127e';
-import { completarCP } from './cp.js?v=20261127f';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, NUPCIAS, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261128a';
+import { completarCP, completarDepto } from './cp.js?v=20261128a';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster (master/nuevo.html): esta misma pantalla, para quien se presenta en la Mutual. Usa la
@@ -22,7 +22,7 @@ const cfg = window.GESTOR_CONFIG || {};
 // «Aprobar crédito» (pedido de la persona del 27/11/2026). Los permisos los controlan la base y las funciones.
 const MOSTRADOR = document.body.dataset.mostrador === '1';
 const [PANEL, MUTUAL, PESTANAS] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261127i'), import('./master/panel.js?v=20261127i')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261128a'), import('./master/panel.js?v=20261128a')])
   : [null, null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -48,7 +48,7 @@ const S = {
   cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, sols: null, cots: null, elimCot: '', elimTodas: false, novedades: null,
   sol: null, // la solicitud que se está armando (nuevaSol)
   rap: null, // simulación rápida (solo la agencia marcada; `nuevaRapida`)
-  mut: { monto: '', tasa: '', abierto: false, base: null, tasaUsada: null, pct: 0, avisos: [], error: '' }, // solo en «Nuevo crédito» del panel
+  mut: { monto: '', tasa: '', gastos: null, gastosAbierto: false, abierto: false, base: null, tasaUsada: null, pct: 0, avisos: [], error: '' }, // solo en «Nuevo crédito» del panel
   ajustes: null, salirA: '',
 };
 
@@ -57,7 +57,7 @@ const S = {
 function nuevaSol() {
   return {
     abierta: false, ingresos: null, ingreso: '', categoria: '', docs: {}, chk: {},
-    actividad: '', notas: '', dni: '', nacionalidad: '', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', dom_provincia: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', matrimonio_nupcias: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: '', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
+    actividad: '', notas: '', dni: '', nacionalidad: '', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', deptoPuesto: '', dom_provincia: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', matrimonio_nupcias: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: '', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
     cuenta: '', cuenta_titular: '', cuenta_cuit: '', cuenta_relacion: '',
     errores: [], error: '', enviando: false, progreso: '', preparando: 0, enviada: false, envio: null,
   };
@@ -342,7 +342,7 @@ function revisarSolicitud() {
   const rd = revisarDatos({ actividad: L.actividad, notas: L.notas, dni: L.dni, nacionalidad: L.nacionalidad, nacimiento: L.nacimiento, dom_calle: L.dom_calle, dom_numero: L.dom_numero, dom_piso: L.dom_piso, dom_depto: L.dom_depto, dom_cp: L.dom_cp, dom_localidad: L.dom_localidad, dom_departamento: L.dom_departamento, dom_provincia: L.dom_provincia, estado_civil: L.estado_civil, matrimonio_lugar: L.matrimonio_lugar, matrimonio_fecha: L.matrimonio_fecha, matrimonio_nupcias: L.matrimonio_nupcias,
     conyuge_nombre: L.conyuge_nombre, conyuge_dni: L.conyuge_dni, conyuge_nacionalidad: L.conyuge_nacionalidad, conyuge_domicilio: L.conyuge_domicilio, conyuge_nacimiento: L.conyuge_nacimiento,
     representante_nombre: L.representante_nombre, representante_dni: L.representante_dni, representante_cargo: L.representante_cargo, asociado: asociadoDe(L),
-    celular: L.celular, cbu: L.cbu, alias: L.alias, cuenta: L.cuenta, cuenta_titular: L.cuenta_titular, cuenta_cuit: L.cuenta_cuit, cuenta_relacion: L.cuenta_relacion }, hoy(), juridica());
+    celular: L.celular, cbu: L.cbu, alias: L.alias, cuenta: L.cuenta, cuenta_titular: L.cuenta_titular, cuenta_cuit: L.cuenta_cuit, cuenta_relacion: L.cuenta_relacion }, hoy(), juridica(), { mutual: MOSTRADOR });
   if (rd.errores) errores.push(...rd.errores);
   if (!MOSTRADOR && !L.conformidad) errores.push('Marcá que el cliente está de acuerdo con enviar sus datos y documentos a la Mutual.');
   return { errores, datos: rd.datos };
@@ -495,7 +495,7 @@ async function cotizar() {
     S.res.vehiculo = vehiculoElegido();
     // Lo que escribió la agencia, para explicar el resultado.
     S.res.pidio = soloNumero(S.monto) || 0;
-    if (MOSTRADOR) { S.mut = { ...S.mut, monto: '', tasa: '', abierto: false, base: S.res }; S.sol.confirmar = false; aplicarMutual(); }
+    if (MOSTRADOR) { S.mut = { ...S.mut, monto: '', tasa: '', gastos: MUTUAL.gastosIniciales(), gastosAbierto: false, abierto: false, base: S.res }; S.sol.confirmar = false; aplicarMutual(); }
   } catch (e) { S.cargando = ''; S.res = null; falla(e); return; }
   S.cargando = ''; render();
   $('#resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -557,13 +557,21 @@ function htmlMutual() {
   </section>`;
 }
 
-/** Lo que en la agencia va en otros pasos y acá queda junto a los datos: si es asociado y los documentos, que son opcionales. */
+/** Los gastos de otorgamiento en «Nuevo crédito», desplegables: sellado y arancel calculados, y los tres que se pueden cambiar. */
+function htmlGastosMutual(r) {
+  const U = S.mut;
+  return `<details class="plegado gastos-det no-imprimir" id="gastosMutual"${U.gastosAbierto ? ' open' : ''}><summary><span>Gastos de otorgamiento (incluidos en las cuotas)</span> <b>${plata(r.gastos_otorgamiento)}</b></summary>
+    <table><tbody><tr><td>Sellado</td><td class="num">${plata(r.sellado)}</td></tr><tr><td>Arancel</td><td class="num">${plata(r.arancel)}</td></tr></tbody></table>
+    <div class="grilla">${MUTUAL.GASTOS_MUTUAL.map(([k, t]) => `<label class="f">${esc(t)}<input data-gasto="${k}" inputmode="numeric" autocomplete="off" value="${esc(U.gastos?.[k] ?? '')}"></label>`).join('')}</div>
+    <div class="acciones"><button class="btn" type="button" id="btnGastosAplicar">Aplicar gastos</button></div>
+    <p class="hint m0">El total puede incluir un redondeo.</p>
+  </details>`;
+}
+
+/** Lo que en la agencia va en otros pasos y acá queda junto a los datos: los documentos, que son opcionales. */
 function htmlExtrasMutual() {
-  const L = S.sol, A = L.asociado, xs = L.docs.documentacion || [];
-  return `<div class="bloque"><div class="f">${juridica() ? '¿La empresa es asociada a la Mutual?' : '¿El cliente es asociado a la Mutual?'}<div class="opciones2" role="radiogroup" aria-label="Asociado a la Mutual">
-      <button type="button" role="radio" data-asociado="si" aria-checked="${A === 'si'}">Sí</button>
-      <button type="button" role="radio" data-asociado="no" aria-checked="${A === 'no'}">No</button></div></div></div>
-    <div class="bloque"><label class="f">Adjuntar documentos (opcional: PDF o fotos)<input type="file" accept="application/pdf,image/*" multiple data-slot="documentacion"></label>
+  const L = S.sol, xs = L.docs.documentacion || [];
+  return `<div class="bloque"><label class="f">Adjuntar documentos (opcional: PDF o fotos)<input type="file" accept="application/pdf,image/*" multiple data-slot="documentacion"></label>
       <p class="hint m0">Sirven para «Leer título y DNI» al armar la prenda. Sin archivos podés aprobar igual.</p>
       ${xs.length ? `<ul class="doc-lista">${xs.map((x, i) => `<li><span class="doc-nombre">${esc(x.nombre)}</span><span class="hint">${tamano(x.file.size)}</span><button class="btn chico" type="button" data-quitar="documentacion" data-i="${i}">Quitar</button></li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -1036,7 +1044,7 @@ function vistaSolicitud() {
       ${L.estado_civil === 'casado' ? `<div class="grilla">
         <label class="f">Lugar del matrimonio<input data-campo="matrimonio_lugar" autocomplete="off" maxlength="200" value="${v('matrimonio_lugar')}"></label>
         <label class="f">Fecha del matrimonio<input data-campo="matrimonio_fecha" type="date" max="${hoy()}" value="${v('matrimonio_fecha')}"></label>
-        <label class="f">¿En qué nupcias?<select data-campo="matrimonio_nupcias">${[['', 'Elegí'], ...NUPCIAS].map(([k, t]) => `<option value="${k}"${L.matrimonio_nupcias === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+        ${MOSTRADOR ? '' : `<label class="f">¿En qué nupcias?<select data-campo="matrimonio_nupcias">${[['', 'Elegí'], ...NUPCIAS].map(([k, t]) => `<option value="${k}"${L.matrimonio_nupcias === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`}</div>
       <p class="hint m0"><b>Datos del cónyuge</b></p>
       <div class="grilla">
         <label class="f">Apellido y nombre<input data-campo="conyuge_nombre" autocomplete="off" maxlength="200" value="${v('conyuge_nombre')}"></label>
@@ -1123,15 +1131,17 @@ function vistaResultado(r) {
   return `<section class="card resultado" id="resultado">
     <div class="vehiculo-cab">
       <figure class="figura" id="fotoVehiculo">${S.foto?.ref === S.version && S.foto.src ? `<img src="${S.foto.src}" alt="Foto del vehículo">` : ''}</figure>
-      <div class="card-cab"><h2>${esc(r.vehiculo)}</h2><span class="etq">${esc(etiquetaAnio(r.anio))}</span></div>
+      <div class="vehiculo-datos"><div class="card-cab"><h2>${esc(r.vehiculo)}</h2><span class="etq">${esc(etiquetaAnio(r.anio))}</span></div>
+        ${MOSTRADOR && r.valor_vehiculo ? `<div class="cuota-grande no-imprimir" id="valorVehiculo">Valor del vehículo <b>${plata(r.valor_vehiculo)}</b></div>` : ''}</div>
     </div>
-    ${r.valor_vehiculo ? `<div class="cuota-grande no-imprimir">Valor del vehículo (solo lo ves vos) <b>${plata(r.valor_vehiculo)}</b></div>` : ''}
+    ${!MOSTRADOR && r.valor_vehiculo ? `<div class="cuota-grande no-imprimir">Valor del vehículo (solo lo ves vos) <b>${plata(r.valor_vehiculo)}</b></div>` : ''}
     <div class="cuota-grande">Crédito de <b>${plata(r.monto)}</b> en ${r.cuotas} ${r.cuotas === 1 ? 'cuota' : 'cuotas'} de <b>${plata(r.cuota)}</b></div>
     ${avisosDeMonto(r)}
     <table><tbody>
       <tr><td>Total a pagar</td><td class="num">${plata(r.total)}</td></tr>
-      <tr><td>Gastos de otorgamiento (incluidos en las cuotas)</td><td class="num">${plata(r.gastos_otorgamiento)}</td></tr>
+      ${MOSTRADOR ? '' : `<tr><td>Gastos de otorgamiento (incluidos en las cuotas)</td><td class="num">${plata(r.gastos_otorgamiento)}</td></tr>`}
     </tbody></table>
+    ${MOSTRADOR ? htmlGastosMutual(r) : ''}
     ${r.cuota_max
       ? `<div class="scroll"><table><thead><tr><th>Con una cuota de hasta ${plata(r.cuota_max)}</th><th class="num">Monto</th><th class="num">Cuota</th></tr></thead><tbody>${opcionesPorCuota(r)}</tbody></table></div>`
       : `<div class="scroll"><table><thead><tr><th>Otros plazos con este monto</th><th class="num">Cuota</th></tr></thead><tbody>${opciones}</tbody></table></div>`}
@@ -1363,6 +1373,7 @@ document.addEventListener('input', (e) => {
     if (S.version) { S.version = ''; S.anios = null; S.res = null; const b = $('#btnCotizar'); if (b) b.disabled = true; quitarDespues(t.closest('section')); }
     abrirLista(t.value);
   } else if (t.id === 'inCuit') S.cuit = t.value;
+  else if (t.dataset.gasto) { S.mut.gastos = { ...S.mut.gastos, [t.dataset.gasto]: t.value }; S.mut.gastosAbierto = true; S.sol.confirmar = false; }
   else if (t.id === 'inMutMonto') { S.mut.monto = t.value; S.mut.abierto = true; }
   else if (t.id === 'inMutTasa') { S.mut.tasa = t.value; S.mut.abierto = true; }
   else if (t.id === 'inIngresoCalc') {
@@ -1394,6 +1405,12 @@ document.addEventListener('input', (e) => {
       Object.assign(S.sol, { dom_cp: x.cp, cpPuesto: x.puesto });
       const c = $('[data-campo="dom_cp"]'); // solo ese casillero, sin redibujar lo que se está escribiendo
       if (c) c.value = x.cp;
+      if (MOSTRADOR) {
+        const d = completarDepto(S.sol.dom_departamento, S.sol.deptoPuesto, S.sol.dom_localidad, S.sol.dom_provincia);
+        Object.assign(S.sol, { dom_departamento: d.departamento, deptoPuesto: d.puesto });
+        const cd = $('[data-campo="dom_departamento"]');
+        if (cd) cd.value = d.departamento;
+      }
     }
   }
   else if (t.dataset.rap && S.rap) {
@@ -1409,6 +1426,7 @@ document.addEventListener('focusin', (e) => {
   if (e.target.id === 'inVersion') { e.target.select(); abrirLista(S.version ? '' : e.target.value); }
 });
 document.addEventListener('toggle', (e) => {
+  if (e.target.id === 'gastosMutual') S.mut.gastosAbierto = e.target.open;
   if (e.target.id === 'rapOtros' && S.rap) S.rap.otros = e.target.open;
   if (e.target.id === 'relCalc') S.sol.relAbierto = e.target.open;
 }, true);
@@ -1444,6 +1462,12 @@ document.addEventListener('click', (e) => {
   if (t.id === 'btnSalir') salir();
   else if (t.id === 'btnCotizar') cotizar();
   else if (t.dataset.plazo) { S.plazo = Number(t.dataset.plazo); if (S.res) cotizar(); else render(); }
+  else if (MOSTRADOR && ['btnWhatsapp', 'btnImprimir'].includes(t.id) && S.res) {
+    aplicarMutual(); render();
+    if (S.mut.error) return;
+    if (t.id === 'btnImprimir') imprimir();
+    else window.open(`https://wa.me/?text=${encodeURIComponent(textoParaComprador(S.res))}`, '_blank', 'noopener');
+  }
   else if (t.id === 'btnWhatsapp' && S.res) window.open(`https://wa.me/?text=${encodeURIComponent(textoParaComprador(S.res))}`, '_blank', 'noopener');
   else if (t.id === 'btnImprimir') imprimir();
   else if (t.id === 'btnOtroCliente') otroCliente();
@@ -1457,7 +1481,7 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.chk) { S.sol.chk[t.dataset.chk] = !S.sol.chk[t.dataset.chk]; render(); }
   else if (t.dataset.quitar) quitarArchivo(t.dataset.quitar, Number(t.dataset.i));
   else if (t.id === 'btnEnviarSol') enviarSolicitud();
-  else if (t.id === 'btnMutAplicar') { aplicarMutual(); render(); }
+  else if (t.id === 'btnMutAplicar' || t.id === 'btnGastosAplicar') { aplicarMutual(); render(); }
   else if (t.id === 'btnAprobar') pedirAprobacion();
   else if (t.id === 'btnAprobarSi') aprobarCredito();
   else if (t.id === 'btnAprobarNo') { S.sol.confirmar = false; render(); }

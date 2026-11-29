@@ -115,8 +115,8 @@ const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.p
  * Los datos del cliente, controlados y limpios: { datos } o { errores: [texto…] }, todos juntos para mostrarlos
  * de una vez. `hoy` es AAAA-MM-DD (la fecha del matrimonio no puede ser posterior).
  */
-export function revisarDatos(d, hoy, juridica = false) {
-  if (juridica) return revisarDatosJuridica(d);
+export function revisarDatos(d, hoy, juridica = false, { mutual = false } = {}) {
+  if (juridica) return revisarDatosJuridica(d, mutual);
   const errores = [];
   const txt = (x, n) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
   const dni = String(d?.dni ?? '').replace(/\D/g, '');
@@ -151,7 +151,7 @@ export function revisarDatos(d, hoy, juridica = false) {
     if (lugar.length < 2) errores.push('Escribí el lugar del matrimonio.');
     if (!fechaValida(fecha) || fecha < '1930-01-01' || fecha > hoy) errores.push('Escribí la fecha del matrimonio.');
     nupcias = String(d?.matrimonio_nupcias ?? ''); // sale en el asentimiento conyugal (27/11/2026)
-    if (!NUPCIAS.some(([k]) => k === nupcias)) errores.push('Elegí en qué nupcias está casado/a.');
+    if (!mutual && !NUPCIAS.some(([k]) => k === nupcias)) errores.push('Elegí en qué nupcias está casado/a.');
     // Datos del cónyuge (nov 2026): salen en la copia no negociable del contrato de prenda.
     const cNombre = txt(d?.conyuge_nombre, 200), cDni = String(d?.conyuge_dni ?? '').replace(/\D/g, ''), cNac = txt(d?.conyuge_nacionalidad, 80);
     const cDom = txt(d?.conyuge_domicilio, 300), cFecha = String(d?.conyuge_nacimiento ?? '');
@@ -186,10 +186,10 @@ export function revisarDatos(d, hoy, juridica = false) {
   // Notas y aclaraciones de la agencia para la Mutual (opcional; 25/11/2026: por ejemplo, una deuda del Central que ya está paga).
   // Conserva los saltos de línea.
   const notas = String(d?.notas ?? '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
-  if (typeof d?.asociado !== 'boolean') errores.push('Indicá si el cliente es asociado a la Mutual.');
+  if (!mutual && typeof d?.asociado !== 'boolean') errores.push('Indicá si el cliente es asociado a la Mutual.');
   if (errores.length) return { errores };
   return {
-    datos: { asociado: d.asociado, ...(actividad ? { actividad } : {}), ...(notas ? { notas } : {}), dni, domicilio, ...partes, ...(porPartes ? { nacionalidad, nacimiento } : {}), estado_civil: estado, ...(estado === 'casado' ? { matrimonio_lugar: lugar, matrimonio_fecha: fecha, matrimonio_nupcias: nupcias, ...conyuge } : {}), celular, ...(cbu ? { cbu } : {}), ...(alias ? { alias } : {}), ...(hayCuenta ? { cuenta } : {}), ...tercero },
+    datos: { ...(mutual ? {} : { asociado: d.asociado }), ...(actividad ? { actividad } : {}), ...(notas ? { notas } : {}), dni, domicilio, ...partes, ...(porPartes ? { nacionalidad, nacimiento } : {}), estado_civil: estado, ...(estado === 'casado' ? { matrimonio_lugar: lugar, matrimonio_fecha: fecha, ...(mutual ? {} : { matrimonio_nupcias: nupcias }), ...conyuge } : {}), celular, ...(cbu ? { cbu } : {}), ...(alias ? { alias } : {}), ...(hayCuenta ? { cuenta } : {}), ...tercero },
   };
 }
 
@@ -198,7 +198,7 @@ export function revisarDatos(d, hoy, juridica = false) {
  * estado civil y el nacimiento, lleva la sede social y los datos de quien la representa. La razón social es la que informó
  * el BCRA (queda en la solicitud). Se pide también si es asociada a la Mutual.
  */
-function revisarDatosJuridica(d) {
+function revisarDatosJuridica(d, mutual = false) {
   const errores = [];
   const txt = (x, n) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
   const calle = txt(d?.dom_calle, 120), numero = txt(d?.dom_numero, 12), piso = txt(d?.dom_piso, 12), depto = txt(d?.dom_depto, 12), cp = txt(d?.dom_cp, 10);
@@ -235,10 +235,10 @@ function revisarDatosJuridica(d) {
   // Notas y aclaraciones de la agencia para la Mutual (opcional; 25/11/2026: por ejemplo, una deuda del Central que ya está paga).
   // Conserva los saltos de línea.
   const notas = String(d?.notas ?? '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
-  if (typeof d?.asociado !== 'boolean') errores.push('Indicá si la empresa es asociada a la Mutual.');
+  if (!mutual && typeof d?.asociado !== 'boolean') errores.push('Indicá si la empresa es asociada a la Mutual.');
   if (errores.length) return { errores };
   return {
-    datos: { persona: 'juridica', asociado: d.asociado, ...(actividad ? { actividad } : {}), ...(notas ? { notas } : {}), domicilio, ...partes, representante_nombre: repNombre, representante_dni: repDni, representante_cargo: repCargo,
+    datos: { persona: 'juridica', ...(mutual ? {} : { asociado: d.asociado }), ...(actividad ? { actividad } : {}), ...(notas ? { notas } : {}), domicilio, ...partes, representante_nombre: repNombre, representante_dni: repDni, representante_cargo: repCargo,
       celular, ...(cbu ? { cbu } : {}), ...(alias ? { alias } : {}), ...(hayCuenta ? { cuenta } : {}), ...tercero },
   };
 }
