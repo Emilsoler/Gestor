@@ -20,7 +20,7 @@ export const DOCS = {
   recibos: { titulo: 'Últimos 3 recibos de sueldo', max: 6, esperados: 3 },
   constancia: { titulo: 'Constancia de inscripción', max: 2, esperados: 1 },
   pagos: { titulo: 'Últimos 3 pagos del monotributo', max: 6, esperados: 3 },
-  iva: { titulo: 'Últimas 6 declaraciones juradas de IVA', max: 12, esperados: 6 },
+  iva: { titulo: 'Últimas 3 declaraciones juradas de IVA', max: 12, esperados: 3 },
   ganancias: { titulo: 'Última declaración jurada de Ganancias', max: 3, esperados: 1 },
   dni: { titulo: 'Foto del DNI, de los dos lados', max: 2, esperados: 2 },
   titulo: { titulo: 'Título del automotor', max: 4, esperados: 1 },

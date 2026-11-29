@@ -12,10 +12,10 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { icono, rotuloMenu } from './iconos.js?v=20261129g';
-import { iniciarChat, apagarChat } from './chat.js?v=20261129g';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129g';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129g';
+import { icono, rotuloMenu } from './iconos.js?v=20261129h';
+import { iniciarChat, apagarChat } from './chat.js?v=20261129h';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129h';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129h';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -25,7 +25,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129g')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129h')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -324,7 +324,7 @@ const TIPOS_FOTO = [
   { k: 'constancia', t: 'Constancia de inscripción', para: ['monotributo', 'inscripto'] },
   { k: 'pagos_mono', t: 'Últimos 3 pagos del monotributo', para: 'monotributo' },
   { k: 'ddjj_ganancias', t: 'DDJJ de Ganancias (la última)', para: 'inscripto' },
-  { k: 'ddjj_iva', t: 'DDJJ de IVA (últimas 6)', para: 'inscripto' },
+  { k: 'ddjj_iva', t: 'DDJJ de IVA (últimas 3)', para: 'inscripto' },
   // Solo una persona jurídica que no es asociada a la Mutual (nov 2026).
   { k: 'estatuto', t: 'Estatuto social', noasoc: true },
   { k: 'acta', t: 'Última acta de autoridades', noasoc: true },
@@ -730,7 +730,7 @@ const DOCS_RAPIDA = `Recordá que para avanzar en tu crédito debes enviarnos po
 2) Foto de un impuesto o Servicio para constatar el domicilio
 3) A) En caso de ser empleado en relación de dependencia: Últimos 3 recibos de sueldo.
     B) En caso de ser Monotributista: Constancia de Inscripción y últimos 3 pagos.
-    C) En caso de ser Responsable Inscripto: Constancia de Inscripción, últimas 3 DDJJ de IVA y Ganancias.
+    C) En caso de ser Responsable Inscripto: Constancia de Inscripción, últimas 3 DDJJ de IVA y última DDJJ de Ganancias.
 4) Título del automotor.
 5) Estado civil; en caso de ser casado/a: menciona el lugar y fecha de matrimonio
 6) Nro. de celular
@@ -972,7 +972,7 @@ const REQUISITOS_PERSONA = `<p class="m0"><b>Recordá que para aprobar el crédi
     <li>Foto de un impuesto o servicio para constatar el domicilio</li>
     <li>A) En caso de ser empleado en relación de dependencia: últimos 3 recibos de sueldo.<br>
       B) En caso de ser monotributista: constancia de inscripción y últimos 3 pagos.<br>
-      C) En caso de ser responsable inscripto: constancia de inscripción, últimas 3 DDJJ de IVA y Ganancias.</li>
+      C) En caso de ser responsable inscripto: constancia de inscripción, últimas 3 DDJJ de IVA y última DDJJ de Ganancias.</li>
     <li>Título del automotor</li>
   </ol>
   <p class="hint m0">Cada archivo puede pesar hasta 10 MB (las fotos se achican solas).</p>`;
@@ -980,7 +980,7 @@ const REQUISITOS_EMPRESA = `<p class="m0"><b>Recordá que para aprobar el crédi
   <ol class="requisitos">
     <li>Foto del DNI del representante (ambos lados)</li>
     <li>Foto de un impuesto o servicio que acredite la sede social</li>
-    <li>Constancia de inscripción, última DDJJ de Ganancias y últimas 6 DDJJ de IVA</li>
+    <li>Constancia de inscripción, últimas 3 DDJJ de IVA y última DDJJ de Ganancias</li>
     <li>Título del automotor</li>
     __NOASOC__
   </ol>
@@ -993,7 +993,7 @@ const requisitos = () => (juridica()
 const INGRESOS_LISTA = {
   dependencia: ['Recibos de sueldo'],
   monotributo: ['Constancia de inscripción', 'Últimos pagos del monotributo'],
-  inscripto: ['Constancia de inscripción', 'Declaraciones juradas de IVA y Ganancias'],
+  inscripto: ['Constancia de inscripción', 'DDJJ de IVA (últimas 3) y de Ganancias (la última)'],
 };
 
 function checklistArchivos(L) {

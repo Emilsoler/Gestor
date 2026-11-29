@@ -74,7 +74,7 @@ const DOCS_RAPIDA = `Recordá que para avanzar en tu crédito debes enviarnos po
 2) Foto de un impuesto o Servicio para constatar el domicilio
 3) A) En caso de ser empleado en relación de dependencia: Últimos 3 recibos de sueldo.
     B) En caso de ser Monotributista: Constancia de Inscripción y últimos 3 pagos.
-    C) En caso de ser Responsable Inscripto: Constancia de Inscripción, últimas 3 DDJJ de IVA y Ganancias.
+    C) En caso de ser Responsable Inscripto: Constancia de Inscripción, últimas 3 DDJJ de IVA y última DDJJ de Ganancias.
 4) Título del automotor.
 5) Estado civil; en caso de ser casado/a: menciona el lugar y fecha de matrimonio
 6) Nro. de celular

@@ -996,7 +996,7 @@ Mutual y no nombra a InfoAuto.
   `agencias-juridica-puro.test.mjs`.
 - **Botones de cámara** (pedido de la persona del 24/11/2026): fijos DNI (ambos lados), Impuesto o servicio y Título del automotor; después, según cómo obtiene sus
   ingresos: empleado, recibos de sueldo (últimos 3); monotributista, constancia de inscripción y últimos 3 pagos; responsable inscripto, constancia, DDJJ de Ganancias (la
-  última) y DDJJ de IVA (últimas 6). Cada foto se guarda con el nombre del botón (`TIPOS_FOTO` en `docs/agencias/app.js`).
+  última) y DDJJ de IVA (últimas 3; pedido de la persona del 29/11/2026, vale en todos los textos, también en empresas). Cada foto se guarda con el nombre del botón (`TIPOS_FOTO` en `docs/agencias/app.js`).
 - **Cuota deseada** (pedido de la persona del 23/11/2026, sin migración): en el paso 2, bajo el título en negrita «También tenés la posibilidad de indicar
   simplemente la cuota que puede pagar el cliente y nosotros calculamos el resto», hay un campo opcional: «Cuota que quiere pagar (hasta)» manda `cuota_max` a
   `cotizar`: en cada plazo, la función busca (por mitades, de a $ 1.000 o el `redondeo`) el monto más alto cuya cuota no pase de lo pedido, sin pasar el
