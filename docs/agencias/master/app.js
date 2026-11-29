@@ -7,10 +7,10 @@ import {
   leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129a';
-import { armarAsentimiento } from './asentimiento.js?v=20261129a';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129b';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129b';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129b';
+import { armarAsentimiento } from './asentimiento.js?v=20261129b';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -79,7 +79,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261129a');
+    nuevo ||= import('../app.js?v=20261129b');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -300,7 +300,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129b');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;

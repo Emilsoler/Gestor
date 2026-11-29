@@ -4,9 +4,9 @@
 // decide desde acá, con su sesión de siempre.
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261129a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261129a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261129a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261129b';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261129b';
+import { faltanAsentimiento } from './asentimiento.js?v=20261129b';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.

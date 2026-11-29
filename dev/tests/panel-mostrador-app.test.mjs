@@ -112,8 +112,10 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.waitForSelector('#erroresSol');
     assert.match(await texto(), /Antes de aprobar, falta/i);
     const poner = (k, v) => p.fill(`[data-campo="${k}"]`, v);
-    await poner('dni', '11111111'); await poner('nacionalidad', 'Argentina'); await poner('nacimiento', '1980-05-10');
-    await poner('dom_calle', 'San Martín'); await poner('dom_numero', '450'); await poner('dom_localidad', 'Bell Ville'); await poner('dom_provincia', 'Córdoba');
+    assert.equal(await p.inputValue('[data-campo="nacionalidad"]'), 'Argentina');
+    await poner('dni', '11111111'); await poner('nacimiento', '1980-05-10');
+    await poner('dom_calle', 'San Martín'); await poner('dom_numero', '450'); await poner('dom_localidad', 'Bell Ville');
+    assert.equal(await p.inputValue('[data-campo="dom_provincia"]'), 'Córdoba');
     assert.equal(await p.inputValue('[data-campo="dom_cp"]'), '2550');
     assert.equal(await p.inputValue('[data-campo="dom_departamento"]'), 'Unión');
     await p.click('[data-civil="casado"]');

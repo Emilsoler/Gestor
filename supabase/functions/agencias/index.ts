@@ -727,7 +727,7 @@ export async function manejar(req: Request): Promise<Response> {
         chat: !!a.chat_habilitado && !ag.miembro,
         // Solo la agencia marcada (la de prueba de la persona): los valores con que arranca la simulación rápida.
         // `completa`: escribe también la tasa y los gastos; si no, solo capital y cuotas (tasa fija de los parámetros, migración 0050).
-        ...(ag.simulacion_rapida ? { rapida: { completa: ag.simulacion_completa === true, tasa: ag.simulacion_completa === true ? tasaPara('0km', a, new Date().getFullYear()) : tasaRapida(a), gastos: a.gastos || {} } } : {}),
+        ...(ag.simulacion_rapida ? { rapida: { completa: ag.simulacion_completa === true, ...(ag.simulacion_completa === true ? { tasa: tasaPara('0km', a, new Date().getFullYear()), gastos: a.gastos || {} } : {}) } } : {}),
       }, 200, cors);
     }
     if (accion === 'clave_definida') {

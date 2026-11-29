@@ -53,6 +53,16 @@ export function completarCP(actual, puesto, localidad, provincia) {
   return { cp, puesto: cp };
 }
 
+/**
+ * La provincia al escribir la localidad (pedido de la persona, 29/11/2026: la mayoría son de Córdoba): se completa con
+ * «Córdoba» y queda editable. Lo escrito a mano no se pisa; sin localidad, se borra lo que había puesto la app.
+ */
+export function completarProvincia(actual, puesto, localidad) {
+  if (actual && actual !== puesto) return { provincia: actual, puesto: '' };
+  const provincia = String(localidad ?? '').trim() ? 'Córdoba' : '';
+  return { provincia, puesto: provincia };
+}
+
 const esCordoba = (provincia) => { const p = normal(provincia); return !p || 'cordoba'.startsWith(p) || p === 'cba'; };
 
 /** El departamento de una localidad de Bell Ville y su zona, o '' si no está en la lista o la provincia es otra. */

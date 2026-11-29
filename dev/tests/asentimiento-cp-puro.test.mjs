@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { PDFDocument } from '../../docs/vendor/pdf-lib.js';
 import { datosDeSolicitud } from '../../docs/agencias/master/prendaforms.js';
 import { armarAsentimiento, datosAsentimiento, faltanAsentimiento, fechaConDia, textoAsentimiento } from '../../docs/agencias/master/asentimiento.js';
-import { cpDe, completarCP } from '../../docs/agencias/cp.js';
+import { cpDe, completarCP, completarProvincia } from '../../docs/agencias/cp.js';
 
 // Datos inventados.
 const sol = { denominacion: 'PEREZ JUAN CARLOS', monto: 15242800, cuotas: 24, cuota: 1000000, vehiculo: 'FORD ECOSPORT 1.6 L 4X2 XL PLUS', anio: 2010,
@@ -61,4 +61,11 @@ test('departamento según la localidad de Bell Ville y su zona; lo escrito a man
   assert.equal(deptoDe('Localidad inventada'), '');
   assert.deepEqual(completarDepto('', '', 'Morrison', ''), { departamento: 'Unión', puesto: 'Unión' });
   assert.deepEqual(completarDepto('Otro', '', 'Morrison', ''), { departamento: 'Otro', puesto: '' });
+});
+
+test('la provincia se completa con Córdoba al escribir la localidad, sin pisar lo escrito a mano', () => {
+  assert.deepEqual(completarProvincia('', '', 'Bell Ville'), { provincia: 'Córdoba', puesto: 'Córdoba' });
+  assert.deepEqual(completarProvincia('Córdoba', 'Córdoba', ' '), { provincia: '', puesto: '' });
+  assert.deepEqual(completarProvincia('Santa Fe', '', 'Rosario'), { provincia: 'Santa Fe', puesto: '' });
+  assert.deepEqual(completarProvincia('Santa', 'Córdoba', 'Rosario'), { provincia: 'Santa', puesto: '' });
 });

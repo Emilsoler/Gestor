@@ -13,8 +13,8 @@
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
 import { iniciarChat, apagarChat } from './chat.js?v=20261123b';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129a';
-import { completarCP, completarDepto } from './cp.js?v=20261129a';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129b';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129b';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -24,7 +24,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129a')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129b')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -59,7 +59,7 @@ const S = {
 function nuevaSol() {
   return {
     abierta: false, ingresos: null, ingreso: '', categoria: '', docs: {}, chk: {},
-    actividad: '', notas: '', dni: '', nacionalidad: '', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', deptoPuesto: '', dom_provincia: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: '', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
+    actividad: '', notas: '', dni: '', nacionalidad: 'Argentina', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', deptoPuesto: '', dom_provincia: '', provinciaPuesta: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: 'Argentina', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
     cuenta: '', cuenta_titular: '', cuenta_cuit: '', cuenta_relacion: '',
     errores: [], error: '', enviando: false, progreso: '', preparando: 0, enviada: false, envio: null,
   };
@@ -1403,6 +1403,12 @@ document.addEventListener('input', (e) => {
     S.sol[t.dataset.campo] = t.value;
     // En la Mutual, lo que se cambia después de «Aprobar crédito» pide confirmar de nuevo.
     if (MOSTRADOR && S.sol.confirmar) { S.sol.confirmar = false; render(); $(`[data-campo="${t.dataset.campo}"]`)?.focus(); }
+    if (t.dataset.campo === 'dom_localidad') {
+      const p = completarProvincia(S.sol.dom_provincia, S.sol.provinciaPuesta, S.sol.dom_localidad);
+      Object.assign(S.sol, { dom_provincia: p.provincia, provinciaPuesta: p.puesto });
+      const cp = $('[data-campo="dom_provincia"]');
+      if (cp) cp.value = p.provincia;
+    }
     if (t.dataset.campo === 'dom_localidad' || t.dataset.campo === 'dom_provincia') {
       const x = completarCP(S.sol.dom_cp, S.sol.cpPuesto, S.sol.dom_localidad, S.sol.dom_provincia);
       Object.assign(S.sol, { dom_cp: x.cp, cpPuesto: x.puesto });

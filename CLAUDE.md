@@ -1076,6 +1076,14 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   navegador). Desde el ingreso del panel, «Entrar como agencia» (`../?agencia=1`) cierra solo la sesión del cotizador en ese dispositivo.
 - Prueba: `panel-mostrador-app.test.mjs` controla que la página no se recargue y que las solapas no se muevan.
 
+### Ajustes del 29/11/2026 (pedido de la persona)
+
+- **Nacionalidad** del cliente y del cónyuge: arrancan en «Argentina» (editable), en el cotizador y en «Nuevo crédito».
+- **Provincia**: al escribir la localidad se completa con «Córdoba» (`completarProvincia` en `cp.js`); no pisa lo escrito a mano.
+- **Simulación rápida de las agencias**: ninguna agencia cambia la tasa; solo capital y cuotas, y de los gastos solo el total. Dario Sosa,
+  Tomás Malbrán y Nancy Ulla pasaron a `simulacion_completa = false` (reemplaza la lista de arriba); queda en `true` solo «Emiliano Soler».
+  En la versión básica, `yo` deja de mandar la tasa y el detalle de los gastos al navegador (**pendiente de publicar la función `agencias`**). La «Cotización rápida» del panel máster no cambió.
+
 ### Documentación para el Registro del Automotor (nov 2026, pedido de la persona del 24/11/2026)
 
 En Créditos y Cobros → Agencias → Solicitudes, cada solicitud **aprobada** tiene un recuadro con dos botones: «Generar PRENDA»

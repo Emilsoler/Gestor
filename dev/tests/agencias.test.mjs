@@ -732,7 +732,7 @@ test('simulación rápida: solo la agencia marcada, con capital, cuotas, tasa y 
   sql(`select set_config('gestor.autor', 'Claude', false); update public.agencias set simulacion_rapida = true, simulacion_completa = false where email = 'salon@test.local';`);
   const basica = (await pedir(agencia, { accion: 'yo' })).datos;
   assert.equal(basica.rapida.completa, false);
-  assert.equal(basica.rapida.tasa, 6);
+  assert.deepEqual(basica.rapida, { completa: false }, 'una agencia básica no recibe ni la tasa ni el detalle de los gastos');
   const ajustes = sql(`select gastos::text from public.ajustes_agencias`);
   const gMutual = JSON.parse(ajustes);
   const rb = await pedir(agencia, { accion: 'rapida', capital: 5_000_000, cuotas: 12, tasa: 1, gastos: { ...gastos, contratos: 999999 } });
