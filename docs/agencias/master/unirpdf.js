@@ -4,7 +4,7 @@
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js, copiada por dev/vendor.mjs; MIT), que se carga recién al
 // tocar el botón. Nada sale de la app: los archivos se bajan con los mismos enlaces de 15 minutos de «Ver documentos».
-import { DOCS, docsSinAdjuntar } from '../solicitud.js?v=20261129e';
+import { DOCS, docsSinAdjuntar } from '../solicitud.js?v=20261129f';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));

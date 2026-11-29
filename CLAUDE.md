@@ -1023,6 +1023,13 @@ Mutual y no nombra a InfoAuto.
   las cuentas pausadas no cuentan. No se guarda nada de lo que se cotiza. Si la base todavía no tiene la función, el cartel no se muestra. Publicar: migración 0051,
   `deploy_edge_function` de `agencias` (siete archivos) y subir la app. Pruebas: `agencias-conectadas-puro.test.mjs` (sin stack) y «agencias conectadas» de `agencias.test.mjs`.
 
+### Barra de avance (29/11/2026, pedido de la persona)
+
+Solo en «Cotizar» de las agencias (no en «Nuevo crédito» del panel): cinco pasos fijos, Cliente → Crédito → Ingresos → Documentos → Datos
+(también para empresas: no responden las preguntas, pero cargan el ingreso). `pasoActual` y `pintarAvance` en `docs/agencias/app.js`,
+`.avance` en `diseno.css`. Queda fija al bajar. Documentación y datos se ven juntos: pasa a «Datos» cuando esa parte llega a media
+pantalla. «Documentos» se tilda solo si hay algún archivo (o al enviar).
+
 ### Diseño «camiseta» (29/11/2026, pedido y aprobado por la persona)
 
 Vale para el cotizador y el panel máster y **reemplaza lo que digan las notas anteriores sobre el aspecto**. Todo está en

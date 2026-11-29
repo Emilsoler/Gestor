@@ -12,10 +12,10 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { icono, rotuloMenu } from './iconos.js?v=20261129e';
-import { iniciarChat, apagarChat } from './chat.js?v=20261129e';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129e';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129e';
+import { icono, rotuloMenu } from './iconos.js?v=20261129f';
+import { iniciarChat, apagarChat } from './chat.js?v=20261129f';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129f';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129f';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -25,7 +25,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129e')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129f')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -1339,6 +1339,41 @@ function vistaSolicitudes() {
     </div>`).join('')}</section>`;
 }
 
+// ───────────────────────── Barra de avance ─────────────────────────
+// Solo para las agencias (pedido de la persona, 29/11/2026): dónde está la carga de un crédito y cuánto le falta.
+const PASOS = [
+  ['Cliente', 'consultá al cliente'], ['Crédito', 'elegí el vehículo y mirá el crédito'], ['Ingresos', 'cargá los ingresos'],
+  ['Documentos', 'adjuntá la documentación'], ['Datos', 'completá los datos y enviá'],
+];
+
+function pasoActual() {
+  const L = S.sol;
+  if (!S.bcra || !S.continuo) return 1;
+  if (!L.abierta || !S.res?.financiable) return 2;
+  if (!relacionOk() || !L.categoria) return 3;
+  // Documentación y datos aparecen juntos: pasa al último cuando esa parte llega a la mitad de la pantalla.
+  const datos = $('#pasoDatos');
+  return datos && datos.getBoundingClientRect().top < window.innerHeight / 2 ? 5 : 4;
+}
+
+function pintarAvance() {
+  const caja = $('#avance');
+  if (!caja) return;
+  const enviada = !!S.sol.enviada, actual = enviada ? PASOS.length + 1 : pasoActual();
+  // Los documentos se pueden mandar después: sin ningún archivo, ese paso no se tilda.
+  const hecho = (n) => n < actual && (n !== 4 || enviada || Object.values(S.sol.docs).some((xs) => xs.length));
+  const texto = enviada ? 'Solicitud enviada a la Mutual' : `Paso ${actual} de ${PASOS.length}: ${PASOS[actual - 1][1]}`;
+  const html = `<ol>${PASOS.map(([nombre], i) => {
+    const n = i + 1, clase = n === actual ? 'actual' : hecho(n) ? 'hecho' : n < actual ? 'pasado' : '';
+    return `<li class="${clase}"${n === actual ? ' aria-current="step"' : ''}><span class="punto">${clase === 'hecho' ? '<span aria-hidden="true">✓</span><span class="solo-lector">Listo: </span>' : n}</span>${nombre}</li>`;
+  }).join('')}</ol><p>${texto}</p>`;
+  if (caja.dataset.html !== html) { caja.innerHTML = html; caja.dataset.html = html; } // no se redibuja en cada movimiento
+}
+if (!MOSTRADOR) {
+  addEventListener('scroll', pintarAvance, { passive: true });
+  addEventListener('resize', pintarAvance);
+}
+
 function render() {
   if (MOSTRADOR) { // el encabezado y las solapas son del panel
     $('#nuevo').innerHTML = S.fase === 'app' ? vistaCotizar()
@@ -1358,7 +1393,10 @@ function render() {
     const rapida = S.yo.rapida && !S.yo.miembro;
     const tecla = (k, t) => `<button role="tab" data-vista="${k}" aria-selected="${S.vista === k}">${icono(k)}${rotuloMenu(t)}</button>`;
     const tabs = S.yo.habilitado && !S.yo.miembro ? `<nav class="tabs menu no-imprimir" role="tablist">${tecla('cotizar', 'Cotizar')}${rapida ? tecla('rapida', 'Simulación rápida') : ''}${tecla('historial', 'Mis cotizaciones')}${tecla('solicitudes', esc(rotuloSolicitudes()))}</nav>` : '';
-    m.innerHTML = tabs + (S.vista === 'solicitudes' ? vistaSolicitudes() : S.vista === 'historial' ? vistaHistorial() : S.vista === 'rapida' && rapida ? vistaRapida() : vistaCotizar());
+    const cargando = S.vista !== 'solicitudes' && S.vista !== 'historial' && !(S.vista === 'rapida' && rapida) && (S.yo.habilitado || S.yo.miembro);
+    const avance = cargando ? '<nav id="avance" class="avance no-imprimir" aria-label="Avance de la solicitud"></nav>' : '';
+    m.innerHTML = tabs + avance + (S.vista === 'solicitudes' ? vistaSolicitudes() : S.vista === 'historial' ? vistaHistorial() : S.vista === 'rapida' && rapida ? vistaRapida() : vistaCotizar());
+    pintarAvance();
   }
   $('#pie').textContent = S.fase === 'app' ? 'Simulación de referencia sujeta a aprobación crediticia de la Asociación Mutual Bell.' : '';
 }
