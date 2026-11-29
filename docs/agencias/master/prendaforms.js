@@ -11,7 +11,7 @@
 // escritura pública del Registro).
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js; MIT), cargada recién al pedir el PDF. Nada sale de la app.
-import { deptoDe } from '../cp.js?v=20261129b';
+import { deptoDe } from '../cp.js?v=20261129d';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 
 let lib = null;
@@ -417,6 +417,9 @@ export function datosDeSolicitud(x, hoy = '') {
     Object.assign(p.conyuge, { nombre: String(d.conyuge_nombre), dni: String(d.conyuge_dni || ''), nacionalidad: String(d.conyuge_nacionalidad || ''), domicilio: String(d.conyuge_domicilio || ''), estadoCivil: 'casado', edad: edad ? String(edad) : '' });
   }
   Object.assign(p.vehiculo, { marca: v.marca, modelo: v.modelo || String(x.vehiculo || ''), anio: x.anio && /^\d{4}$/.test(String(x.anio)) ? String(x.anio) : '', dominio: v.dominio, motor: v.motor, chasis: v.chasis });
+  // «Prenda directa» (29/11/2026): los datos del título quedan guardados con el crédito, para reimprimir desde cualquier cuenta.
+  const t = d.vehiculo_titulo;
+  if (t && typeof t === 'object') for (const k of Object.keys(p.vehiculo)) if (typeof t[k] === 'string' && t[k].trim()) p.vehiculo[k] = t[k];
   Object.assign(p, DEFECTOS_CONTRATO, { primerVto: sumarDias(hoy, DIAS_PRIMERA_CUOTA) });
   return p;
 }
@@ -472,7 +475,7 @@ export function textoVencimientos(p) {
 const sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const compactar = (s) => sinTildes(s).replace(/ /g, '');
 /** ¿Las dos listas de palabras de un nombre coinciden en más de la mitad? (los nombres pueden venir en otro orden). */
-function mismoNombre(a, b) {
+export function mismoNombre(a, b) {
   const x = sinTildes(a).split(' ').filter(Boolean), y = new Set(sinTildes(b).split(' ').filter(Boolean));
   if (!x.length || !y.size) return true; // sin dato no se puede decir que no coincide
   return x.filter((w) => y.has(w)).length * 2 >= Math.min(x.length, y.size);

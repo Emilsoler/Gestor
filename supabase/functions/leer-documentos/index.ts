@@ -3,6 +3,8 @@
 // Solo para la Mutual: la app de Créditos y Cobros (botón «Leer título y DNI de los documentos», al generar la prenda)
 // manda { id } con la solicitud; la función baja sus PDF y fotos, se los da a Claude para que transcriba el título del
 // automotor y el DNI, y devuelve esos datos ya controlados (leer.js). La persona los revisa antes de imprimir.
+// Desde el 29/11/2026 también acepta los archivos en el mismo pedido (formulario), para «Prenda directa» del panel:
+// misma verificación de quién pide, y esos archivos no se guardan.
 //
 // Es una función aparte de `agencias` a propósito: la usan las agencias todos los días y esto es una ayuda de la Mutual.
 // No guarda nada. En los registros no queda contenido de los documentos, solo el estado de las respuestas.
@@ -10,7 +12,7 @@
 // Permisos: la sesión de la persona (mismas barreras que la app: `mi_acceso`) y la solicitud se lee con esa sesión, así que
 // vale la regla de acceso de la tabla. La clave de servicio se usa SOLO para pedir enlaces temporales a los archivos que
 // esa solicitud trae (la carpeta `solicitudes` del almacenamiento no tiene políticas). Secreto: ANTHROPIC_API_KEY.
-import { INSTRUCCIONES, SIN_DATOS, bloquesDelPedido, elegirArchivos, extraerJson, limpiarLectura } from './leer.js';
+import { INSTRUCCIONES, MAX_ARCHIVOS, MAX_BYTES_TOTAL, SIN_DATOS, bloquesDelPedido, elegirArchivos, extraerJson, limpiarLectura, tipoDeBytes } from './leer.js';
 
 const URL_BASE = Deno.env.get('SUPABASE_URL') || '';
 const CLAVE_SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -78,7 +80,7 @@ function base64(b: Uint8Array) {
 async function leerConClaude(archivos: { nombre: string; tipo: string; base64: string }[]): Promise<{ crudo?: unknown; error?: string }> {
   const clave = Deno.env.get('ANTHROPIC_API_KEY') || '';
   if (!clave) return { error: 'sin_clave' };
-  const cuerpo = JSON.stringify({ model: MODELO, max_tokens: 1200, system: INSTRUCCIONES, messages: [{ role: 'user', content: bloquesDelPedido(archivos) }] });
+  const cuerpo = JSON.stringify({ model: MODELO, max_tokens: 2000, system: INSTRUCCIONES, messages: [{ role: 'user', content: bloquesDelPedido(archivos) }] });
   for (let intento = 0; intento < 2; intento++) {
     try {
       const r = await fetch(`${URL_CLAUDE}/v1/messages`, {
@@ -118,7 +120,13 @@ export async function manejar(req: Request): Promise<Response> {
   if (!acceso.ok) return falla('base', 'No se pudo consultar la base de datos. Probá de nuevo en un momento.', 502, cors);
   if (acceso.datos?.clave_temporal) return falla('clave_temporal', 'Antes de seguir, elegí tu contraseña definitiva.', 403, cors);
 
-  // 2. Qué pide: la solicitud, leída con la sesión de la persona.
+  // 2. Qué pide: una solicitud ya guardada ({ id }) o archivos recién adjuntados en «Prenda directa» (formulario).
+  if ((req.headers.get('content-type') || '').toLowerCase().startsWith('multipart/form-data')) {
+    const sueltos = await archivosSueltos(req);
+    if ('error' in sueltos) return falla(sueltos.error, sueltos.mensaje, sueltos.status, cors);
+    return await lecturaDe(sueltos.listos, 0, cors);
+  }
+  // La solicitud, leída con la sesión de la persona.
   let pedido: any;
   try { pedido = await req.json(); } catch { return falla('pedido', 'El pedido no se pudo leer.', 400, cors); }
   if (!esUuid(pedido?.id)) return falla('pedido', 'Falta la solicitud.', 400, cors);
@@ -138,7 +146,31 @@ export async function manejar(req: Request): Promise<Response> {
   }
   if (!listos.length) return falla('almacen', 'No se pudieron abrir los documentos. Probá de nuevo en un momento.', 502, cors);
 
-  // 4. La lectura, con el control de cada dato.
+  return await lecturaDe(listos, omitidos, cors);
+}
+
+/** Los archivos de un formulario (campos «archivo»): solo PDF o JPEG por sus primeros bytes, con tope. No se guardan. */
+async function archivosSueltos(req: Request): Promise<{ listos: { nombre: string; tipo: string; base64: string }[] } | { error: string; mensaje: string; status: number }> {
+  const grande = { error: 'tamano', mensaje: 'Los archivos pesan demasiado juntos (el tope es 14 MB). Mandá menos páginas o fotos.', status: 413 };
+  if (Number(req.headers.get('content-length') || 0) > MAX_BYTES_TOTAL + 65536) return grande;
+  let form: FormData;
+  try { form = await req.formData(); } catch { return { error: 'pedido', mensaje: 'Los archivos no se pudieron recibir. Probá de nuevo.', status: 400 }; }
+  const xs = form.getAll('archivo').filter((x): x is File => x instanceof File && x.size > 0);
+  if (!xs.length) return { error: 'sin_archivos', mensaje: 'Adjuntá el título y el DNI.', status: 400 };
+  if (xs.length > MAX_ARCHIVOS) return { error: 'cantidad', mensaje: `Van hasta ${MAX_ARCHIVOS} archivos por lectura.`, status: 400 };
+  if (xs.reduce((a, f) => a + f.size, 0) > MAX_BYTES_TOTAL) return grande;
+  const listos = [];
+  for (const f of xs) {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const tipo = tipoDeBytes(bytes);
+    if (!tipo) return { error: 'tipo', mensaje: 'Solo se pueden leer archivos PDF o fotos JPG.', status: 415 };
+    listos.push({ nombre: String(f.name || ''), tipo, base64: base64(bytes) });
+  }
+  return { listos };
+}
+
+/** La lectura, con el control de cada dato. */
+async function lecturaDe(listos: { nombre: string; tipo: string; base64: string }[], omitidos: number, cors: Cors): Promise<Response> {
   const inicio = Date.now();
   const l = await leerConClaude(listos);
   if (l.error === 'sin_clave') return falla('sin_clave', 'La lectura automática no está habilitada todavía. Cargá los datos a mano.', 503, cors);

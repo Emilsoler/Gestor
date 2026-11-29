@@ -474,7 +474,7 @@ export const guardarAjustes = (rev, campos) => modificar('ajustes_cobranzas', 1,
 
 /** Un pedido a la función `bcra`. Los errores salen con el mensaje en palabras que manda la función. */
 async function invocarBCRA(cuerpo, fn = 'bcra') {
-  const quien = fn === 'bcra' ? 'al BCRA' : fn === 'agencias' ? 'al cotizador de agencias' : fn === 'mostrador' ? 'al guardado de documentos' : 'a InfoAuto';
+  const quien = fn === 'bcra' ? 'al BCRA' : fn === 'agencias' ? 'al cotizador de agencias' : fn === 'mostrador' ? 'al guardado de documentos' : fn === 'leer-documentos' ? 'a la lectura de documentos' : 'a InfoAuto';
   if (!sb) throw Object.assign(new Error('La app no está conectada a su base de datos'), { codigo: 'sin_configurar' });
   let r;
   try { r = await sb.functions.invoke(fn, { body: cuerpo }); } catch (e) { throw marcar(e); }
@@ -563,6 +563,12 @@ export async function documentosSolicitud(id) {
 }
 /** Lee con Claude el título del automotor y el DNI de una solicitud: {titulo, dni, avisos, leidos, omitidos}. No guarda nada. */
 export const leerDocumentos = (id) => invocarBCRA({ id }, 'leer-documentos');
+/** «Prenda directa»: la misma lectura con archivos recién adjuntados, que no se guardan. */
+export const leerDocumentosSueltos = (archivos) => {
+  const f = new FormData();
+  for (const x of archivos) f.append('archivo', x, x.name);
+  return invocarBCRA(f, 'leer-documentos');
+};
 
 /** Elimina una cotización del registro (id), varias (una lista de ids) o todas (sin id). Es solo un registro: no hay nada más que borrar. */
 export const eliminarCotizaciones = (id) => {

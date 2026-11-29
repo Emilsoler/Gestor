@@ -4,18 +4,20 @@
 // La base (../../cobranzas/datos.js, con su sesión) y los estilos se comparten con Créditos y Cobros.
 import {
   D, modoPanel, iniciar, reconectar, entrar, salir, cambiarClave, alCambiar, mensaje,
-  leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
+  leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129b';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129b';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129b';
-import { armarAsentimiento } from './asentimiento.js?v=20261129b';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129d';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261129d';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129d';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129d';
+import { armarAsentimiento } from './asentimiento.js?v=20261129d';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
 const agVacio = () => ({
   rap: nuevaRapida(),
+  dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
   datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
@@ -79,7 +81,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261129b');
+    nuevo ||= import('../app.js?v=20261129d');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -164,7 +166,7 @@ function vistaAgencias() {
   const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
   // El estado y las agencias conectadas van debajo de las solapas, para que las solapas no se muevan de lugar.
   const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
-  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx) : '') + htmlAgencias(G.datos, { ...G, vistas: { rapida: htmlRapida } });
+  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx) : '') + htmlAgencias(G.datos, { ...G, vistas: { rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
 }
 
 async function cargarAgencias() {
@@ -300,7 +302,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129b');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129d');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -548,6 +550,31 @@ async function accionAgencias(act, b) {
 
 
 
+// ───────────────────────── Prenda directa ─────────────────────────
+const directa = controlDirecta({
+  dir: () => S.ag.dir, render: () => render(), ajustes: () => S.ag.datos?.ajustes || {},
+  api: { leer: leerDocumentosSueltos, consultarBCRA, aprobar: aprobarMostrador, subir: subirDocMostrador, mensaje },
+  ajusteImpresora: () => { try { const a = JSON.parse(localStorage.getItem(AJUSTE_PRENDA) || '{}'); return { dx: mm(a.dx), dy: mm(a.dy) }; } catch { return { dx: 0, dy: 0 }; } },
+  entregar, limpiar: () => { S.ag.dir = nuevaDirecta(); render(); window.scrollTo({ top: 0 }); },
+  guardado: () => cargarAgencias(),
+});
+const canastaDirecta = (e) => e.target.closest?.('[data-dircanasta]');
+document.addEventListener('dragover', (e) => { const c = canastaDirecta(e); if (c) { e.preventDefault(); c.classList.add('encima'); } });
+document.addEventListener('dragleave', (e) => { canastaDirecta(e)?.classList.remove('encima'); });
+document.addEventListener('drop', (e) => {
+  const c = canastaDirecta(e);
+  if (!c) return;
+  e.preventDefault(); c.classList.remove('encima');
+  if (e.dataTransfer?.files?.length) directa.agregar(c.dataset.dircanasta, [...e.dataTransfer.files]);
+});
+// Soltar un archivo fuera de un recuadro no tiene que abrirlo en la pantalla y perder lo cargado.
+for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if (S.ag.tab === 'directo' && e.dataTransfer?.types?.includes('Files') && !canastaDirecta(e)) e.preventDefault(); });
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset?.dirfile && t.files?.length) { const xs = [...t.files]; t.value = ''; directa.agregar(t.dataset.dirfile, xs); }
+});
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-dirgastos]')) S.ag.dir.gastosAbierto = e.target.open; }, true);
+
 // ───────────────────────── Cotización rápida ─────────────────────────
 function accionRapida(act) {
   const R = S.ag.rap, a = S.ag.datos?.ajustes || {};
@@ -593,6 +620,7 @@ document.addEventListener('click', async (e) => {
   const act = a?.dataset.a || '';
   if (act.startsWith('ag-')) await unaVez(a, (b) => accionAgencias(act, b));
   else if (act.startsWith('mr-')) accionRapida(act);
+  else if (act.startsWith('dr-')) await directa.accion(act, a);
 });
 
 function escrito(el) {
@@ -609,6 +637,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const k = escrito(e.target);
   if (!k) return;
+  if (k === 'ag.dir.c.dom_localidad' || k === 'ag.dir.c.dom_provincia') directa.completar();
   // Se redibuja un instante después: si el toque que sacó el foco del campo cayó en un botón, ese botón recibe el clic.
   if (e.target.dataset.re) setTimeout(render, e.target.tagName === 'SELECT' ? 0 : 150);
 });

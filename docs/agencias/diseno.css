@@ -66,6 +66,8 @@
   .tabs.menu button:focus-visible{outline:3px solid #000;outline-offset:5px}
   .menu [data-tab="nuevo"],.menu [data-vista="nuevo"],.menu [data-tab="cotizar"],.menu [data-vista="cotizar"]{--c:#22c55e;--l:#d9f9e4}
   body:has(.menu [data-tab="nuevo"][aria-selected="true"]),body:has(.menu [data-vista="nuevo"][aria-selected="true"]),.mini[data-sec="nuevo"],body:has(.menu [data-tab="cotizar"][aria-selected="true"]),body:has(.menu [data-vista="cotizar"][aria-selected="true"]),.mini[data-sec="cotizar"]{--s:#22c55e}
+  .menu [data-tab="directo"]{--c:#0d9488;--l:#d2f4ef}
+  body:has(.menu [data-tab="directo"][aria-selected="true"]),.mini[data-sec="directo"]{--s:#0d9488}
   .menu [data-tab="rapida"],.menu [data-vista="rapida"]{--c:#f5b301;--l:#fff0bf}
   body:has(.menu [data-tab="rapida"][aria-selected="true"]),body:has(.menu [data-vista="rapida"][aria-selected="true"]),.mini[data-sec="rapida"]{--s:#f5b301}
   .menu [data-tab="solicitudes"],.menu [data-vista="solicitudes"]{--c:#2563eb;--l:#dbe8ff}
@@ -130,7 +132,9 @@
     .teclas-plazo button[aria-pressed="false"]:not(:disabled):hover{border-color:#f5b301;background:#fffaea}
   }
   .tabs.menu button[aria-selected="false"]:active,.master .tabs.menu button[aria-selected="false"]:active{background:var(--l);box-shadow:0 0 0 2px var(--c),0 0 20px 3px var(--c)}
-  @media (min-width:720px){body.master .tabs.menu{grid-template-columns:repeat(8,minmax(0,1fr))}}
+  /* El panel tiene nueve teclas: de a tres en el celular y de a cinco en la computadora. */
+  body.master .tabs.menu{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (min-width:720px){body.master .tabs.menu{grid-template-columns:repeat(5,minmax(0,1fr))}}
   @media (max-width:390px){.tabs.menu button,.master .tabs.menu button{font-size:13.5px}}
   @media (prefers-reduced-motion:reduce){.tabs.menu button,.master .tabs.menu button{transition:none}}
 }

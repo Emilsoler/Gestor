@@ -133,3 +133,18 @@ label.f{min-width:0}
 .mo-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .mo-lista li{display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0}
 .mo-lista span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Prenda directa: los recuadros para adjuntar (arrastrando o con la cámara). */
+.dir-canastas{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.dir-canasta{display:grid;gap:8px;align-content:start;border:2px dashed #000;border-radius:var(--r);padding:14px;background:var(--sunken);min-width:0}
+.dir-canasta.encima{background:var(--accent-soft);border-style:solid}
+.dir-elegir{display:inline-flex;align-items:center;cursor:pointer;position:relative}
+.dir-elegir:focus-within{outline:3px solid #000;outline-offset:2px}
+.dir-oculto{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.dir-archivos{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.dir-archivos li{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dir-archivos span{overflow-wrap:anywhere;min-width:0;font-size:13px}
+.dir-ok{display:flex;gap:10px;align-items:center;font-size:14px}
+.dir-ok input{width:20px;height:20px;flex:none;accent-color:#000}
+#dirPrevia .ag-tabla .tabla td.num{overflow-wrap:break-word}
+#dirPrevia .ag-tabla .tabla td:first-child{width:38%}

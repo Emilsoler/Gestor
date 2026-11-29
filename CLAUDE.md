@@ -1096,6 +1096,23 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `de176cb`).
   Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`7aa64a6`).
 
+### Prenda directa (29/11/2026, pedido de la persona)
+
+Solapa «⚡ Prenda directa» del panel máster (`docs/agencias/master/directa.js`): se adjuntan título y DNI (PDF o JPG, arrastrando o con
+la cámara), se leen, se cargan a mano cliente faltante, capital, tasa, gastos y cuotas, vista previa, casilla «Revisé los datos» y OK.
+- **Se guarda en Solicitudes** (decisión de la persona) con `mostrador_aprobar` y la función `mostrador`, sin cambios en la base. Los datos
+  del título van en `datos.vehiculo_titulo` (y el nombre en `datos.nombre_dni`), así se reimprime desde cualquier cuenta.
+- **BCRA: se consulta y se muestra, no frena** (decisión de la persona). Si no responde, no se puede guardar (la base exige la
+  consulta): se ofrece generar los PDF sin guardar, con aviso.
+- PDF: Formulario 03, contratos (original y copia) y asentimiento si es casado/a, con las mismas reglas que «Generar PRENDA/CONTRATOS».
+  La TNA sale con «-» salvo que se escriba. Solo personas (empresas: «Nuevo crédito»).
+- **Función `leer-documentos`**: además de `{id}`, acepta un formulario con campos `archivo` (misma verificación `panel_acceso`; no se
+  guardan; PDF/JPG por los primeros bytes, 10 archivos y 14 MB). Del DNI ahora lee también nacionalidad, CUIL y domicilio.
+  **Publicar la función** (`index.ts` y `leer.js`, `verify_jwt: true`) además de la app.
+- Prueba: `prenda-directa.test.mjs` (stack y `serve.mjs`; levanta la función de lectura con una API simulada).
+- En el diseño «camiseta» tiene su ícono y color (verde azulado); el menú del panel quedó con nueve teclas (de a tres en el celular,
+  de a cinco en la computadora).
+
 ### Documentación para el Registro del Automotor (nov 2026, pedido de la persona del 24/11/2026)
 
 En Créditos y Cobros → Agencias → Solicitudes, cada solicitud **aprobada** tiene un recuadro con dos botones: «Generar PRENDA»
