@@ -72,7 +72,7 @@ const aviso = (t) => (t ? `<p class="aviso-chico m0" role="alert">${esc(t)}</p>`
 const DOCS_RAPIDA = `Recordá que para avanzar en tu crédito debes enviarnos por acá:
 1) Foto de DNI (ambos lados)
 2) Foto de un impuesto o Servicio para constatar el domicilio
-3) A) En caso de ser empleado en relación de dependencia: Últimos 6 recibos de sueldo.
+3) A) En caso de ser empleado en relación de dependencia: Últimos 3 recibos de sueldo.
     B) En caso de ser Monotributista: Constancia de Inscripción y últimos 3 pagos.
     C) En caso de ser Responsable Inscripto: Constancia de Inscripción, últimas 3 DDJJ de IVA y Ganancias.
 4) Título del automotor.

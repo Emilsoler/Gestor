@@ -12,10 +12,10 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { icono, rotuloMenu } from './iconos.js?v=20261129f';
-import { iniciarChat, apagarChat } from './chat.js?v=20261129f';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129f';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129f';
+import { icono, rotuloMenu } from './iconos.js?v=20261129g';
+import { iniciarChat, apagarChat } from './chat.js?v=20261129g';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129g';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129g';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -25,7 +25,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129f')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129g')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -728,7 +728,7 @@ async function simularRapida() {
 const DOCS_RAPIDA = `Recordá que para avanzar en tu crédito debes enviarnos por acá:
 1) Foto de DNI (ambos lados)
 2) Foto de un impuesto o Servicio para constatar el domicilio
-3) A) En caso de ser empleado en relación de dependencia: Últimos 6 recibos de sueldo.
+3) A) En caso de ser empleado en relación de dependencia: Últimos 3 recibos de sueldo.
     B) En caso de ser Monotributista: Constancia de Inscripción y últimos 3 pagos.
     C) En caso de ser Responsable Inscripto: Constancia de Inscripción, últimas 3 DDJJ de IVA y Ganancias.
 4) Título del automotor.
@@ -970,7 +970,7 @@ const REQUISITOS_PERSONA = `<p class="m0"><b>Recordá que para aprobar el crédi
   <ol class="requisitos">
     <li>Foto de DNI (ambos lados)</li>
     <li>Foto de un impuesto o servicio para constatar el domicilio</li>
-    <li>A) En caso de ser empleado en relación de dependencia: últimos 6 recibos de sueldo.<br>
+    <li>A) En caso de ser empleado en relación de dependencia: últimos 3 recibos de sueldo.<br>
       B) En caso de ser monotributista: constancia de inscripción y últimos 3 pagos.<br>
       C) En caso de ser responsable inscripto: constancia de inscripción, últimas 3 DDJJ de IVA y Ganancias.</li>
     <li>Título del automotor</li>
