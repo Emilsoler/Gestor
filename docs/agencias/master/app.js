@@ -7,10 +7,10 @@ import {
   leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261128a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261128a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261128a';
-import { armarAsentimiento } from './asentimiento.js?v=20261128a';
+import { htmlAgencias, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261128b';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261128b';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261128b';
+import { armarAsentimiento } from './asentimiento.js?v=20261128b';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -273,7 +273,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261128a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261128b');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;

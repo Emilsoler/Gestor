@@ -104,8 +104,6 @@ export const DOCS_NO_ASOCIADA = ['Estatuto social', 'Última acta de autoridades
 /** Qué parte del ingreso mensual se lleva la cuota, en % con dos decimales. null sin ingreso. */
 export const relacionCuota = (cuota, ingreso) => (Number(ingreso) > 0 ? Math.round((Number(cuota) / Number(ingreso)) * 10000) / 100 : null);
 
-/** En qué nupcias está casado/a: [valor, rótulo]. */
-export const NUPCIAS = [['1', '1ras. nupcias'], ['2', '2das. nupcias'], ['3', '3ras. nupcias'], ['4', '4tas. nupcias']];
 /** Código postal: los 4 números de siempre o el CPA de 8 (X2550XAB). */
 const cpValido = (cp) => /^(\d{4}|[A-Za-z]\d{4}[A-Za-z]{3})$/.test(cp);
 
@@ -144,14 +142,12 @@ export function revisarDatos(d, hoy, juridica = false, { mutual = false } = {}) 
   } else if (domicilio.length < 5) errores.push('Escribí el domicilio real del cliente.');
   const estado = d?.estado_civil;
   if (!['soltero', 'casado'].includes(estado)) errores.push('Elegí el estado civil.');
-  let lugar = '', fecha = '', nupcias = '', conyuge = {};
+  let lugar = '', fecha = '', conyuge = {};
   if (estado === 'casado') {
     lugar = txt(d?.matrimonio_lugar, 200);
     fecha = String(d?.matrimonio_fecha ?? '');
     if (lugar.length < 2) errores.push('Escribí el lugar del matrimonio.');
     if (!fechaValida(fecha) || fecha < '1930-01-01' || fecha > hoy) errores.push('Escribí la fecha del matrimonio.');
-    nupcias = String(d?.matrimonio_nupcias ?? ''); // sale en el asentimiento conyugal (27/11/2026)
-    if (!mutual && !NUPCIAS.some(([k]) => k === nupcias)) errores.push('Elegí en qué nupcias está casado/a.');
     // Datos del cónyuge (nov 2026): salen en la copia no negociable del contrato de prenda.
     const cNombre = txt(d?.conyuge_nombre, 200), cDni = String(d?.conyuge_dni ?? '').replace(/\D/g, ''), cNac = txt(d?.conyuge_nacionalidad, 80);
     const cDom = txt(d?.conyuge_domicilio, 300), cFecha = String(d?.conyuge_nacimiento ?? '');
@@ -189,7 +185,7 @@ export function revisarDatos(d, hoy, juridica = false, { mutual = false } = {}) 
   if (!mutual && typeof d?.asociado !== 'boolean') errores.push('Indicá si el cliente es asociado a la Mutual.');
   if (errores.length) return { errores };
   return {
-    datos: { ...(mutual ? {} : { asociado: d.asociado }), ...(actividad ? { actividad } : {}), ...(notas ? { notas } : {}), dni, domicilio, ...partes, ...(porPartes ? { nacionalidad, nacimiento } : {}), estado_civil: estado, ...(estado === 'casado' ? { matrimonio_lugar: lugar, matrimonio_fecha: fecha, ...(mutual ? {} : { matrimonio_nupcias: nupcias }), ...conyuge } : {}), celular, ...(cbu ? { cbu } : {}), ...(alias ? { alias } : {}), ...(hayCuenta ? { cuenta } : {}), ...tercero },
+    datos: { ...(mutual ? {} : { asociado: d.asociado }), ...(actividad ? { actividad } : {}), ...(notas ? { notas } : {}), dni, domicilio, ...partes, ...(porPartes ? { nacionalidad, nacimiento } : {}), estado_civil: estado, ...(estado === 'casado' ? { matrimonio_lugar: lugar, matrimonio_fecha: fecha, ...conyuge } : {}), celular, ...(cbu ? { cbu } : {}), ...(alias ? { alias } : {}), ...(hayCuenta ? { cuenta } : {}), ...tercero },
   };
 }
 

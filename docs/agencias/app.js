@@ -13,8 +13,8 @@
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
 import { iniciarChat, apagarChat } from './chat.js?v=20261123b';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, NUPCIAS, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261128a';
-import { completarCP, completarDepto } from './cp.js?v=20261128a';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261128b';
+import { completarCP, completarDepto } from './cp.js?v=20261128b';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster (master/nuevo.html): esta misma pantalla, para quien se presenta en la Mutual. Usa la
@@ -22,7 +22,7 @@ const cfg = window.GESTOR_CONFIG || {};
 // «Aprobar crédito» (pedido de la persona del 27/11/2026). Los permisos los controlan la base y las funciones.
 const MOSTRADOR = document.body.dataset.mostrador === '1';
 const [PANEL, MUTUAL, PESTANAS] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261128a'), import('./master/panel.js?v=20261128a')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261128b'), import('./master/panel.js?v=20261128b')])
   : [null, null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -57,7 +57,7 @@ const S = {
 function nuevaSol() {
   return {
     abierta: false, ingresos: null, ingreso: '', categoria: '', docs: {}, chk: {},
-    actividad: '', notas: '', dni: '', nacionalidad: '', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', deptoPuesto: '', dom_provincia: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', matrimonio_nupcias: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: '', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
+    actividad: '', notas: '', dni: '', nacionalidad: '', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', deptoPuesto: '', dom_provincia: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: '', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
     cuenta: '', cuenta_titular: '', cuenta_cuit: '', cuenta_relacion: '',
     errores: [], error: '', enviando: false, progreso: '', preparando: 0, enviada: false, envio: null,
   };
@@ -339,7 +339,7 @@ function quitarArchivo(slot, i) {
 
 function revisarSolicitud() {
   const L = S.sol, errores = [];
-  const rd = revisarDatos({ actividad: L.actividad, notas: L.notas, dni: L.dni, nacionalidad: L.nacionalidad, nacimiento: L.nacimiento, dom_calle: L.dom_calle, dom_numero: L.dom_numero, dom_piso: L.dom_piso, dom_depto: L.dom_depto, dom_cp: L.dom_cp, dom_localidad: L.dom_localidad, dom_departamento: L.dom_departamento, dom_provincia: L.dom_provincia, estado_civil: L.estado_civil, matrimonio_lugar: L.matrimonio_lugar, matrimonio_fecha: L.matrimonio_fecha, matrimonio_nupcias: L.matrimonio_nupcias,
+  const rd = revisarDatos({ actividad: L.actividad, notas: L.notas, dni: L.dni, nacionalidad: L.nacionalidad, nacimiento: L.nacimiento, dom_calle: L.dom_calle, dom_numero: L.dom_numero, dom_piso: L.dom_piso, dom_depto: L.dom_depto, dom_cp: L.dom_cp, dom_localidad: L.dom_localidad, dom_departamento: L.dom_departamento, dom_provincia: L.dom_provincia, estado_civil: L.estado_civil, matrimonio_lugar: L.matrimonio_lugar, matrimonio_fecha: L.matrimonio_fecha,
     conyuge_nombre: L.conyuge_nombre, conyuge_dni: L.conyuge_dni, conyuge_nacionalidad: L.conyuge_nacionalidad, conyuge_domicilio: L.conyuge_domicilio, conyuge_nacimiento: L.conyuge_nacimiento,
     representante_nombre: L.representante_nombre, representante_dni: L.representante_dni, representante_cargo: L.representante_cargo, asociado: asociadoDe(L),
     celular: L.celular, cbu: L.cbu, alias: L.alias, cuenta: L.cuenta, cuenta_titular: L.cuenta_titular, cuenta_cuit: L.cuenta_cuit, cuenta_relacion: L.cuenta_relacion }, hoy(), juridica(), { mutual: MOSTRADOR });
@@ -652,7 +652,7 @@ function pestanasPanel() {
 // sin CUIT ni vehículo. La función la rechaza para cualquier otra agencia.
 const GASTOS_RAPIDA = [
   ['sellado', 'Sellado', '%'], ['arancel', 'Arancel del Registro', '%'], ['arancelMin', 'Arancel mínimo', '$'],
-  ['contratos', 'Contratos', '$'], ['envio', 'Envío', '$'], ['gestoria', 'Gestoría', '$'],
+  ['contratos', 'Contratos', '$'], ['envio', 'Envío', '$'],
   ['seguro', 'Seguro (por cuota, sobre el capital)', '%'], ['administrativos', 'Gastos administrativos (por cuota)', '$'],
   ['cuotaSocial', 'Cuota social (por cuota)', '$'], ['igr', 'IGR (sobre los intereses)', '%'],
 ];
@@ -1043,8 +1043,7 @@ function vistaSolicitud() {
         <button type="button" role="radio" data-civil="casado" aria-checked="${L.estado_civil === 'casado'}">Casado/a</button></div></div>
       ${L.estado_civil === 'casado' ? `<div class="grilla">
         <label class="f">Lugar del matrimonio<input data-campo="matrimonio_lugar" autocomplete="off" maxlength="200" value="${v('matrimonio_lugar')}"></label>
-        <label class="f">Fecha del matrimonio<input data-campo="matrimonio_fecha" type="date" max="${hoy()}" value="${v('matrimonio_fecha')}"></label>
-        ${MOSTRADOR ? '' : `<label class="f">¿En qué nupcias?<select data-campo="matrimonio_nupcias">${[['', 'Elegí'], ...NUPCIAS].map(([k, t]) => `<option value="${k}"${L.matrimonio_nupcias === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`}</div>
+        <label class="f">Fecha del matrimonio<input data-campo="matrimonio_fecha" type="date" max="${hoy()}" value="${v('matrimonio_fecha')}"></label></div>
       <p class="hint m0"><b>Datos del cónyuge</b></p>
       <div class="grilla">
         <label class="f">Apellido y nombre<input data-campo="conyuge_nombre" autocomplete="off" maxlength="200" value="${v('conyuge_nombre')}"></label>
@@ -1269,7 +1268,7 @@ function vistaDetalle() {
       fila('Nacionalidad', d.nacionalidad), fila('Fecha de nacimiento', fechaLinda(d.nacimiento)), fila(d.persona === 'juridica' ? 'Sede social' : 'Domicilio', d.domicilio), fila('Estado civil', ESTADO_CIVIL[d.estado_civil] || d.estado_civil),
       fila('Representante', d.representante_nombre), fila('DNI del representante', d.representante_dni), fila('Cargo', d.representante_cargo),
       fila('Asociado a la Mutual', d.asociado === true ? 'Sí' : d.asociado === false ? 'No' : ''), fila('Notas y aclaraciones', d.notas)])}
-    ${d.estado_civil === 'casado' ? bloque('Matrimonio y cónyuge', [fila('Lugar del matrimonio', d.matrimonio_lugar), fila('Fecha del matrimonio', fechaLinda(d.matrimonio_fecha)), fila('Nupcias', d.matrimonio_nupcias ? `${d.matrimonio_nupcias}°` : ''), fila('Cónyuge', d.conyuge_nombre),
+    ${d.estado_civil === 'casado' ? bloque('Matrimonio y cónyuge', [fila('Lugar del matrimonio', d.matrimonio_lugar), fila('Fecha del matrimonio', fechaLinda(d.matrimonio_fecha)), fila('Cónyuge', d.conyuge_nombre),
       fila('DNI del cónyuge', d.conyuge_dni), fila('Nacionalidad del cónyuge', d.conyuge_nacionalidad), fila('Nacimiento del cónyuge', fechaLinda(d.conyuge_nacimiento)), fila('Domicilio del cónyuge', d.conyuge_domicilio)]) : ''}
     ${bloque('Crédito', [fila('Vehículo', x.vehiculo ? `${x.vehiculo} (${etiquetaAnio(x.anio)})` : ''), fila('Monto', plata(x.monto)), fila('Cuotas', `${x.cuotas} × ${plata(x.cuota)}`),
       fila('Total a pagar', plata(x.total)), fila('Tasa mensual', pct(x.tasa))])}

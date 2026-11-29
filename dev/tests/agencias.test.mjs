@@ -157,7 +157,8 @@ test('cotizar: solo las condiciones del préstamo, y queda registrado sin el val
   const d = r.datos;
   assert.equal(d.maximo, 17_500_000); // 50% de 35.000.000, redondeado a $50.000
   assert.equal(d.monto, 17_500_000);
-  const g = gastosDe(GASTOS_DEFECTO), esperado = simInterno({ capital: 17_500_000, cuotas: 24, g, tasa: 7 });
+  const g = { ...gastosDe(GASTOS_DEFECTO), gestoria: 0 }, // la gestoría de los parámetros no llega a las agencias
+    esperado = simInterno({ capital: 17_500_000, cuotas: 24, g, tasa: 7 });
   assert.equal(d.cuota, esperado.cuota);
   assert.equal(d.total, esperado.totalCredito);
   assert.deepEqual(d.opciones.map((o) => o.cuotas), [12, 18, 24, 36]);
@@ -354,7 +355,7 @@ const objetos = async () => (await fetch(`${ALMACEN}/__objetos`)).json();
 const PDF = (texto = 'hola') => new TextEncoder().encode(`%PDF-1.4\n% ${texto}\n%%EOF\n`);
 const JPG = (n = 1) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, n, 0xff, 0xd9]);
 const CBU = '2850590940090418135201'; // válido (dígitos verificadores)
-const DATOS = { asociado: true, dni: '11111111', domicilio: 'Bv. Colón 135, Bell Ville', estado_civil: 'casado', matrimonio_lugar: 'Bell Ville', matrimonio_fecha: '2015-03-20', matrimonio_nupcias: '1', conyuge_nombre: 'GOMEZ MARIA', conyuge_dni: '22333444', conyuge_nacionalidad: 'Argentina', conyuge_domicilio: 'Bv. Colón 135, Bell Ville', conyuge_nacimiento: '1985-05-10', celular: '3534 123456', cbu: CBU, cuenta: 'propia' };
+const DATOS = { asociado: true, dni: '11111111', domicilio: 'Bv. Colón 135, Bell Ville', estado_civil: 'casado', matrimonio_lugar: 'Bell Ville', matrimonio_fecha: '2015-03-20', conyuge_nombre: 'GOMEZ MARIA', conyuge_dni: '22333444', conyuge_nacionalidad: 'Argentina', conyuge_domicilio: 'Bv. Colón 135, Bell Ville', conyuge_nacimiento: '1985-05-10', celular: '3534 123456', cbu: CBU, cuenta: 'propia' };
 
 async function subir(jwt, id, slot, bytes, nombre = `${slot}.pdf`) {
   const fd = new FormData();
@@ -394,12 +395,12 @@ test('las reglas de la solicitud: copia igual en la función, casilleros como en
   const nuevo = { asociado: true, dni: '11111111', estado_civil: 'soltero', celular: '3534123456', nacionalidad: 'Argentina', nacimiento: '1980-02-03', dom_calle: 'Sabato', dom_numero: '1919', dom_piso: '2', dom_cp: '2550', dom_localidad: 'Bell Ville', dom_provincia: 'Córdoba' };
   assert.equal(SOL.revisarDatos(nuevo, '2026-11-24').datos.domicilio, 'Sabato 1919, piso 2, Bell Ville');
   assert.equal(SOL.revisarDatos({ ...nuevo, dom_localidad: '' }, '2026-11-24').errores.length, 1);
-  // El código postal es obligatorio (27/11/2026), igual que las nupcias de un casado.
+  // El código postal es obligatorio (27/11/2026). Las nupcias ya no se piden (28/11/2026).
   for (const malo of ['', '25', 'abcd']) assert.equal(SOL.revisarDatos({ ...nuevo, dom_cp: malo }, '2026-11-24').errores.length, 1, malo);
   assert.equal(SOL.revisarDatos({ ...nuevo, dom_cp: 'X2550XAB' }, '2026-11-24').datos.dom_cp, 'X2550XAB');
-  assert.equal(SOL.revisarDatos({ ...DATOS, matrimonio_nupcias: '' }, '2026-11-24').errores.length, 1);
+  assert.equal(SOL.revisarDatos({ ...DATOS, matrimonio_nupcias: '' }, '2026-11-24').errores, undefined);
   const { errores } = SOL.revisarDatos({ dni: '12', domicilio: 'x', estado_civil: 'casado', matrimonio_fecha: '2030-01-01', celular: '12', cbu: CBU.slice(0, 21) + '9' }, '2026-11-17');
-  assert.equal(errores.length, 14, errores.join(' | ')); // 7 de antes + los 5 datos del cónyuge + «¿es asociado?» + nupcias
+  assert.equal(errores.length, 13, errores.join(' | ')); // 7 de antes + los 5 datos del cónyuge + «¿es asociado?»
   assert.deepEqual(SOL.revisarDatos({ ...DATOS, estado_civil: 'soltero' }, '2026-11-17').datos.matrimonio_lugar, undefined);
   assert.equal(SOL.revisarDatos({ ...DATOS, estado_civil: 'soltero' }, '2026-11-17').datos.conyuge_nombre, undefined);
   // Cuenta de un tercero: titular y su CUIT (válido); la relación es opcional.
@@ -422,7 +423,7 @@ test('cuota deseada: en cada plazo, el monto más alto cuya cuota no pasa de lo 
   sql(`update public.ajustes_agencias set habilitado = true, pct_financiable = 50, redondeo = 50000, plazos = '{12,18,24,36}', tasas = '[]', anio_minimo = null, antiguedad_max = null, tasa_mensual = 7,
        monto_minimo = 0, monto_maximo = null, gastos = '{"sellado":1.2,"arancel":0.1,"arancelMin":13000,"contratos":20000,"envio":20000,"gestoria":29000,"redondeo":null,"seguro":0.1,"administrativos":50,"cuotaSocial":200,"igr":3}';`);
   const ref = (await pedir(agencia, { accion: 'versiones', marca: 1, grupo: 10 })).datos.versiones[0].ref;
-  const g = gastosDe(GASTOS_DEFECTO);
+  const g = { ...gastosDe(GASTOS_DEFECTO), gestoria: 0 }; // solo en la venta en la Mutual
   const cuotaDe = (monto, n) => simInterno({ capital: monto, cuotas: n, g, tasa: 7 }).cuota;
   // Un monto puede coincidir con un precio del doble por casualidad: acá se mira que no aparezcan palabras de InfoAuto ni nada sobre el máximo.
   const limpio = (texto) => assert.ok(!/codia|valuaci|precio|price|infoauto/i.test(texto), texto.slice(0, 300));

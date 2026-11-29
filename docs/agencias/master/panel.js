@@ -4,9 +4,9 @@
 // decide desde acá, con su sesión de siempre.
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261128a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261128a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261128a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261128b';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261128b';
+import { faltanAsentimiento } from './asentimiento.js?v=20261128b';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -58,7 +58,7 @@ export function plazosTexto(xs) {
 
 const GASTOS = [
   ['sellado', 'Sellado (% del total del crédito)'], ['arancel', 'Arancel (% del total del crédito)'], ['arancelMin', 'Arancel mínimo ($)'],
-  ['contratos', 'Contratos y administrativos ($)'], ['envio', 'Envío de documentación ($)'], ['gestoria', 'Gestoría ($)'],
+  ['contratos', 'Contratos y administrativos ($)'], ['envio', 'Envío de documentación ($)'],
   ['redondeo', 'Redondeo de gastos ($; vacío = automático)'], ['seguro', 'Seguro de vida (% del capital por cuota)'],
   ['administrativos', 'Gastos administrativos ($ por cuota)'], ['cuotaSocial', 'Cuota social ($ por cuota)'], ['igr', 'IGR (% de los intereses)'],
 ];

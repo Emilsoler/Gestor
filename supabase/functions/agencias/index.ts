@@ -704,7 +704,9 @@ export async function manejar(req: Request): Promise<Response> {
     if (!ses?.agencia) throw new Falla('Esta cuenta no está habilitada para usar el cotizador.', 403, 'sin_acceso');
     const ag = ses.agencia;
     // «Todos los años» (solo la agencia marcada, la cuenta de la persona): sin piso de año ni tope de antigüedad.
-    const a = ag.todos_los_anios ? { ...(ses.ajustes || {}), anio_minimo: 0, antiguedad_max: null } : (ses.ajustes || {});
+    const base = ag.todos_los_anios ? { ...(ses.ajustes || {}), anio_minimo: 0, antiguedad_max: null } : (ses.ajustes || {});
+    // La gestoría es solo de la venta en la Mutual, que la suma el panel máster (28/11/2026): a las agencias nunca se les cobra.
+    const a = { ...base, gastos: { ...(base.gastos || {}), gestoria: 0 } };
 
     // Los archivos llegan como formulario (multipart), uno por pedido; todo lo demás, en JSON.
     let pedido: any, form: FormData | null = null;
@@ -820,6 +822,7 @@ export async function manejar(req: Request): Promise<Response> {
       for (const k of ['sellado', 'arancel', 'arancelMin', 'contratos', 'envio', 'gestoria', 'seguro', 'administrativos', 'cuotaSocial', 'igr']) {
         g[k] = Math.max(0, Number(gastosPedidos?.[k]) || 0);
       }
+      g.gestoria = 0; // solo en la venta en la Mutual
       g.redondeo = null; // automático, como en el cotizador
       const sim = simularCredito({ capital, cuotas, g, tasa });
       if (!sim) throw new Falla('No se pudo calcular el crédito con estos datos.', 400, 'calculo');

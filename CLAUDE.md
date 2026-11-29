@@ -1033,7 +1033,6 @@ Mutual y no nombra a InfoAuto.
 - **Código postal obligatorio** (`revisarDatos`, 4 números o CPA) en la solicitud y en el mostrador; se completa solo con la localidad
   (`docs/agencias/cp.js`: solo localidades de Córdoba en las que coincidieron dos listados publicados; no es una base oficial). Sin
   consultas a sitios externos, no pisa lo escrito a mano y queda siempre editable. No agregar localidades sin confirmar el dato.
-- **Nupcias** (`datos.matrimonio_nupcias`, obligatorio si es casado/a; sin migración; las solicitudes anteriores no lo traen).
 - **Asentimiento conyugal** (`docs/agencias/master/asentimiento.js`): con «Generar PRENDA» de un deudor casado/a bajan dos PDF, el
   Formulario 03 y el asentimiento (hoja completa A4, en papel común), con el texto del modelo de la persona, con dos cambios que pidió el mismo
   día: **sin N° de contrato de prenda** (ni se pide ni se imprime) y **sin «COMPRE»** (quedó «A) VENDA; B) GRAVE…»). Lo que falta queda en blanco y se avisa; las firmas quedan vacías. El modelo que mandó la persona
@@ -1046,10 +1045,12 @@ Mutual y no nombra a InfoAuto.
 - **Valor del vehículo** en «Nuevo crédito»: al lado de la foto, sin «solo lo ves vos».
 - **Gastos desplegables** en «Nuevo crédito» y «Cotización rápida»: se ven Sellado y Arancel con su importe y se editan Contratos
   ($ 20.000), Envío ($ 0) y Gestoría ($ 27.000) (`GASTOS_MUTUAL` en `master/mostrador.js`; mandan sobre los parámetros). Los demás
-  gastos se siguen calculando con los parámetros. La gestoría de las agencias es la de Parámetros, así que la cuota puede diferir.
+  gastos se siguen calculando con los parámetros. Por la gestoría, la cuota de la Mutual puede diferir de la que ve una agencia.
   Con «cuota deseada», el monto de cada plazo se achica hasta que la cuota con estos gastos no pase de lo pedido.
 - **Sin nupcias** en «Nuevo crédito», Solicitudes, la revisión de la prenda y el asentimiento, que ahora dice «En mi carácter de
-  cónyuge de …». La agencia todavía las pide (`revisarDatos(..., { mutual: true })` no las exige ni las guarda).
+  cónyuge de …». **Tampoco las pide la agencia** (mismo día): no se piden ni se muestran en ningún lado.
+- **Gestoría solo en la venta en la Mutual** (mismo día): la suma el panel máster; la función `agencias` la pone siempre en 0
+  (cotización, solicitud y simulación rápida) y se sacó de Parámetros y de la simulación rápida de las agencias.
 - **Sin «¿es asociado?»** en la Mutual (ni la pregunta ni el renglón en Solicitudes). La agencia no cambió.
 - **Departamento automático** (`cp.js`, `deptoDe`): Bell Ville y su zona; en «Nuevo crédito» y al armar la prenda si está vacío.
   No agregar localidades sin confirmar el departamento.
