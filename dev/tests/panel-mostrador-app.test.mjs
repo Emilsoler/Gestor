@@ -40,8 +40,11 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     // No queda el enlace «Ver como agencia»: «Nuevo crédito» ya es la pantalla de la agencia.
     await p.waitForSelector('[data-tab="nuevo"]');
     assert.doesNotMatch(await p.innerText('body'), /Ver como agencia/);
+    // Una sola página: se deja una marca y tiene que seguir ahí después de recorrer las solapas (nada se recarga).
+    await p.evaluate(() => { window.__misma = true; });
+    const misma = async () => { assert.equal(await p.evaluate(() => window.__misma), true, 'no se recargó la página'); assert.match(p.url(), /agencias\/master\/$/); };
+    const posicion = () => p.evaluate(() => { const r = document.querySelector('#tabs').getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); });
     await p.click('[data-tab="nuevo"]');
-    await p.waitForURL(/agencias\/master\/nuevo\.html/);
     const texto = async () => norm(await p.innerText('body'));
 
     // 1) BCRA, con la sesión del panel (sin volver a ingresar)
@@ -120,10 +123,24 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     writeFileSync('/tmp/doc-mostrador.pdf', '%PDF-1.4\n% prueba\n%%EOF\n');
     await p.setInputFiles('input[type=file][data-slot="documentacion"]', '/tmp/doc-mostrador.pdf');
     await p.waitForSelector('.doc-lista li');
-    // Salir con un cliente cargado pide un segundo toque.
-    await p.click('[data-panel="chats"]');
-    assert.match(await texto(), /se borra lo que cargaste/);
-    assert.match(p.url(), /nuevo\.html/);
+    // Recorrer las demás solapas no cambia de página, las solapas no se mueven y lo cargado del cliente sigue ahí.
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const lugar = await posicion();
+    for (const t of ['rapida', 'solicitudes', 'chats', 'parametros', 'agencias', 'cotizaciones', 'estadisticas']) {
+      await p.click(`[data-tab="${t}"]`);
+      assert.equal(await p.getAttribute(`[data-tab="${t}"]`, 'aria-selected'), 'true');
+      assert.equal(await p.locator('#nuevo').isVisible(), false);
+      assert.equal(await p.locator('#main').isVisible(), true);
+      assert.equal(await posicion(), lugar, `las solapas no se mueven (${t})`);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `sin desborde horizontal (${t})`);
+      await p.screenshot({ path: `/tmp/solapa-${t}-${nombre}.png`, fullPage: true });
+      await misma();
+    }
+    await p.click('[data-tab="nuevo"]');
+    assert.equal(await posicion(), lugar);
+    assert.equal(await p.inputValue('[data-campo="dom_numero"]'), '450');
+    assert.equal(await p.locator('.doc-lista li').count(), 1);
+    assert.equal(await p.locator('#main').isVisible(), false);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin desborde horizontal');
     await p.screenshot({ path: `/tmp/mostrador-${nombre}.png`, fullPage: true });
     await p.click('#btnAprobar');
@@ -143,12 +160,16 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.fill('#inMutMonto', '30000000'); await p.click('#btnAprobarSi');
     await p.waitForSelector('#btnAprobar'); await p.click('#btnAprobar');
     await p.click('#btnAprobarSi');
-    await p.waitForURL(/agencias\/master\/(#.*)?$/);
     await p.waitForSelector('.ag-sol');
+    await misma();
     const tarjeta = norm(await p.textContent('.ag-sol'));
     assert.match(tarjeta, /Mutual Bell/); assert.doesNotMatch(tarjeta, /mostrador/i); assert.match(tarjeta, /Aprobada/); assert.match(tarjeta, /Maca App/); assert.match(tarjeta, /30\.000\.000/);
     assert.match(tarjeta, /Venta en la Mutual: no se cargan ingresos/);
     assert.equal(sql(`select estado || ' ' || monto::bigint || ' ' || tasa::float || ' ' || jsonb_array_length(archivos) || ' ' || (datos->>'dni') from public.solicitudes_credito`), `aprobada 30000000 6.5 1 11111111`);
+    await p.click('[data-tab="nuevo"]');
+    assert.equal(await p.inputValue('#inCuit'), '');
+    assert.equal(await p.locator('#pasoDatos').count(), 0);
+    await p.click('[data-tab="solicitudes"]');
     // De ahí salen la prenda y los contratos.
     await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
     await p.waitForSelector('.ag-gen-panel');
@@ -195,6 +216,25 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     assert.deepEqual(pedidos.filter((x) => /deudores|modelos_mensaje|ajustes_cobranzas|consultas_cheques|casos_refi|descuentos|causas|rpc\/mi_acceso/.test(x)), []);
     assert.equal(await p.evaluate(() => localStorage.getItem('cb.cache')), null);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin desborde horizontal');
+    // Al salir se recarga la página: no queda nada del cliente. Y la cuenta de la Mutual que entra por el cotizador va al panel.
+    await p.click('[data-tab="nuevo"]');
+    await p.evaluate(() => { window.__misma = true; });
+    await p.click('#btnSalir');
+    await p.waitForSelector('#fIngreso');
+    assert.notEqual(await p.evaluate(() => window.__misma), true);
+    assert.doesNotMatch(await p.content(), /PERSONA VERDE|11111111/);
+    await p.goto(BASE + 'agencias/');
+    await p.waitForSelector('#fIngreso');
+    await p.fill('#fIngreso [name=email]', CORREO); await p.fill('#fIngreso [name=clave]', CLAVE); await p.click('#fIngreso button[type=submit]');
+    await p.waitForURL(/agencias\/master\//);
+    await p.waitForSelector('#fIngreso #i_email');
+    await p.click('a:has-text("Entrar como agencia")');
+    await p.waitForSelector('#fIngreso [name=email]');
+    assert.match(p.url(), /agencias\/$/);
+    await p.goto(BASE + 'agencias/master/nuevo.html');
+    await p.waitForSelector('#fIngreso #i_email');
+    await p.fill('#i_email', CORREO); await p.fill('#i_clave', CLAVE); await p.click('#fIngreso button[type=submit]');
+    await p.waitForSelector('#tabs [data-tab]');
     // En el gestor y en Cobranzas, la misma sesión no entra.
     await p.goto(BASE + 'cobranzas/');
     await p.waitForFunction(() => /no está autorizada/i.test(document.body.innerText));

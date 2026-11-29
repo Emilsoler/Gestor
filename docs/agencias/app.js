@@ -13,17 +13,19 @@
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
 import { iniciarChat, apagarChat } from './chat.js?v=20261123b';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261128b';
-import { completarCP, completarDepto } from './cp.js?v=20261128b';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129a';
+import { completarCP, completarDepto } from './cp.js?v=20261129a';
 
 const cfg = window.GESTOR_CONFIG || {};
-// «Nuevo crédito» del panel máster (master/nuevo.html): esta misma pantalla, para quien se presenta en la Mutual. Usa la
+// «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
 // sesión del panel (no pide ingresar de nuevo), no tiene los pasos de ingresos ni de documentación y termina en
 // «Aprobar crédito» (pedido de la persona del 27/11/2026). Los permisos los controlan la base y las funciones.
-const MOSTRADOR = document.body.dataset.mostrador === '1';
-const [PANEL, MUTUAL, PESTANAS] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261128b'), import('./master/panel.js?v=20261128b')])
-  : [null, null, null];
+const MOSTRADOR = !!document.getElementById('nuevo');
+// En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
+const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
+const [PANEL, MUTUAL] = MOSTRADOR
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129a')])
+  : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
 const sb = !MOSTRADOR && window.supabase && cfg.url && cfg.key && window.top === window.self
@@ -49,7 +51,7 @@ const S = {
   sol: null, // la solicitud que se está armando (nuevaSol)
   rap: null, // simulación rápida (solo la agencia marcada; `nuevaRapida`)
   mut: { monto: '', tasa: '', gastos: null, gastosAbierto: false, abierto: false, base: null, tasaUsada: null, pct: 0, avisos: [], error: '' }, // solo en «Nuevo crédito» del panel
-  ajustes: null, salirA: '',
+  ajustes: null,
 };
 
 /** Lo que la agencia va cargando de la solicitud. `docs`: casillero → [{file, nombre}] (los archivos quedan en el
@@ -99,25 +101,35 @@ function falla(e) {
 }
 
 // ───────────────────────── Sesión ─────────────────────────
-async function arrancarMostrador() {
-  try {
-    PANEL.modoPanel();
-    const estado = await PANEL.iniciar();
-    if (estado === 'sin-red') throw new Error('sin conexión');
-    if (estado !== 'listo') { location.replace('./'); return; } // el ingreso es el del panel
-    PANEL.alCambiar((que, d) => { if (que === 'sesion' && d !== 'listo') location.replace('./'); });
-    S.yo = await fn({ accion: 'yo' });
-    if (!S.yo.miembro) { location.replace('./'); return; }
-    S.ajustes = (await PANEL.leerAgencias()).ajustes || {};
-  } catch (e) { console.error(e); S.fase = 'error'; S.error = PANEL.mensaje(e, 'no se pudo abrir'); render(); return; }
-  S.fase = 'app'; S.plazo = S.yo.plazos?.[(S.yo.plazos?.length || 1) - 1] || 0;
+let avisarAprobado = () => {}, montando = false;
+/** El panel la llama cada vez que se abre «Nuevo crédito». Lo cargado queda mientras se miran las otras solapas.
+ *  Usa la sesión del panel: el ingreso y la salida son de él (al salir, el panel recarga la página y no queda nada). */
+export async function montarMostrador(ajustes, alAprobar) {
+  avisarAprobado = alAprobar; S.ajustes = ajustes || {};
+  if (montando) return;
+  montando = true;
+  const primera = S.fase !== 'app';
+  if (primera) { S.fase = 'cargando'; S.error = ''; }
   render();
-  cargarMarcas();
+  try {
+    const yo = await fn({ accion: 'yo' }); // se vuelve a pedir: los plazos pueden haber cambiado en Parámetros
+    if (!yo.miembro) throw Object.assign(new Error('Esta cuenta no es de la Mutual.'), { codigo: 'sin_acceso' });
+    const cambio = JSON.stringify(yo) !== JSON.stringify(S.yo);
+    S.yo = yo;
+    if (primera) { S.fase = 'app'; S.plazo = yo.plazos?.[(yo.plazos?.length || 1) - 1] || 0; render(); }
+    else if (cambio) { if (!yo.plazos?.includes(S.plazo)) { S.plazo = yo.plazos?.[(yo.plazos?.length || 1) - 1] || 0; S.res = null; } render(); }
+    if (!S.marcas) cargarMarcas();
+  } catch (e) { console.error(e); if (primera) { S.fase = 'error'; S.error = PANEL.mensaje(e, 'no se pudo abrir'); render(); } }
+  montando = false;
 }
 
 async function arrancar() {
-  if (MOSTRADOR) return arrancarMostrador();
   if (!sb) { S.fase = 'ingreso'; S.error = 'El cotizador no está configurado.'; render(); return; }
+  // «Entrar con otra cuenta», desde el panel: cierra solo la sesión del cotizador en este dispositivo.
+  if (new URLSearchParams(location.search).has('agencia')) {
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    history.replaceState(null, '', location.pathname);
+  }
   const { data } = await sb.auth.getSession();
   if (!data.session) { S.fase = 'ingreso'; render(); return; }
   await cargarYo();
@@ -127,13 +139,14 @@ async function cargarYo() {
   S.fase = 'cargando'; render();
   try {
     S.yo = await fn({ accion: 'yo' });
+    // La cuenta de la Mutual no tiene pantalla propia acá: va directo al panel, que es una sola pantalla con todo.
+    if (S.yo.miembro) { location.replace('master/'); return; }
     if (S.yo.clave_temporal) { S.fase = 'clave'; render(); return; }
     S.fase = 'app'; S.plazo = S.yo.plazos?.includes(S.plazo) ? S.plazo : S.yo.plazos?.[(S.yo.plazos?.length || 1) - 1] || 0;
     render();
     iniciarChat(fn, !!S.yo.chat);
     latir();
-    if (S.yo.miembro && !S.marcas) cargarMarcas();
-    else mirarNovedades();
+    mirarNovedades();
   } catch (e) {
     if (e.status === 401 || e.codigo === 'sin_sesion') { await sb.auth.signOut().catch(() => {}); S.fase = 'ingreso'; S.error = ''; render(); return; }
     if (e.codigo === 'sin_acceso') { S.fase = 'sinacceso'; render(); return; }
@@ -165,7 +178,7 @@ async function cambiarClave(a, b) {
 }
 
 async function salir() {
-  if (MOSTRADOR) { location.replace('./'); return; } // la sesión se maneja en el panel
+  if (MOSTRADOR) { location.reload(); return; } // la sesión se maneja en el panel
   apagarChat();
   try { await sb?.auth.signOut(); } catch { /* igual se limpia */ }
   Object.assign(S, { fase: 'ingreso', yo: null, error: '', marcas: null, marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', res: null, vista: 'cotizar', cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, sols: null, cots: null, sol: nuevaSol(), rap: null });
@@ -635,16 +648,10 @@ async function aprobarCredito() {
     L.progreso = `Subiendo ${i + 1} de ${xs.length}…`; render();
     try { await PANEL.subirDocMostrador(id, x.file); } catch (e) { console.error(e); fallaron.push(x.nombre); }
   }
-  L.enviada = true;
-  try { sessionStorage.setItem('panel.aprobado', JSON.stringify(fallaron)); } catch { /* solo es el aviso */ }
-  location.assign('./#aprobado');
-}
-
-/** La barra de solapas del panel: «Nuevo crédito» es esta pantalla; las demás vuelven al panel. */
-function pestanasPanel() {
-  const tabs = PESTANAS.TABS_AGENCIAS.map(([k, t]) => (k === 'nuevo' ? `<a role="tab" aria-selected="true">${esc(t)}</a>` : `<a role="tab" aria-selected="false" href="./#ver-${k}" data-panel="${k}">${esc(t)}</a>`)).join('');
-  return `<nav class="tabs no-imprimir" role="tablist" aria-label="Panel máster">${tabs}</nav>`
-    + (S.salirA ? '<p class="aviso suave m0 no-imprimir" role="alert">Si salís se borra lo que cargaste de este cliente. Tocá de nuevo la solapa para confirmarlo.</p>' : '');
+  // Queda listo para el próximo cliente y el panel muestra el crédito en Solicitudes.
+  Object.assign(S, { cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, res: null, foto: null, monto: '', cuotaMax: '', marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', error: '', sol: nuevaSol() });
+  render();
+  avisarAprobado(fallaron);
 }
 
 // ───────────────────────── Simulación rápida ─────────────────────────
@@ -853,9 +860,7 @@ function resumenBCRA(B) {
 function vistaCotizar() {
   const Y = S.yo;
   if (!Y.habilitado && !Y.miembro) return `<section class="card"><h2>El cotizador todavía no está habilitado</h2><p class="hint m0">Consultá con la Asociación Mutual Bell.</p></section>`;
-  const aviso = Y.miembro && !MOSTRADOR ? `<p class="aviso suave m0 no-imprimir">Vista previa de la Mutual: probás el recorrido sin enviar nada.${Y.habilitado ? '' : ' Las agencias todavía no pueden usarlo.'}
-      Las solicitudes, los parámetros y las agencias se manejan en <a href="master/">el panel máster</a>.</p>` : '';
-  if (!S.bcra || !S.continuo) return aviso + vistaCliente();
+  if (!S.bcra || !S.continuo) return vistaCliente();
   const c = S.cargando;
   const delModelo = aniosDelModelo();
   const anios = delModelo ? delModelo.map((a) => ({ id: a, nombre: etiquetaAnio(a) })) : null;
@@ -882,7 +887,7 @@ function vistaCotizar() {
     ${S.error ? `<p class="aviso m0" role="alert">${esc(S.error)}</p>` : ''}
     <div class="acciones"><button class="btn primario" type="button" id="btnCotizar" ${!S.version || !S.anio || c ? 'disabled' : ''}>${c === 'cotizar' ? 'Calculando…' : 'Ver crédito'}</button></div>
   </section>`;
-  return aviso + vistaCliente() + form + (S.res ? vistaResultado(S.res) + htmlMutual() + htmlCalcRelacion() + vistaSolicitud() : '');
+  return vistaCliente() + form + (S.res ? vistaResultado(S.res) + htmlMutual() + htmlCalcRelacion() + vistaSolicitud() : '');
 }
 
 /** De todos los plazos, los que se muestran en la tabla: el elegido, el más largo y los "redondos". */
@@ -1297,14 +1302,12 @@ function vistaSolicitudes() {
 }
 
 function render() {
-  const der = $('#cabDer');
-  if (MOSTRADOR) {
-    der.innerHTML = '<a class="btn chico" href="./#ver-solicitudes" data-panel="solicitudes">Volver al panel</a>';
-    $('#main').innerHTML = S.fase === 'app' ? pestanasPanel() + vistaCotizar()
-      : S.fase === 'error' ? `<section class="card ingreso"><h2>No se pudo abrir</h2><p class="hint m0">${esc(S.error)}</p><a class="btn" href="./">Volver al panel</a></section>` : '<p class="hint">Abriendo…</p>';
-    $('#pie').textContent = '';
+  if (MOSTRADOR) { // el encabezado y las solapas son del panel
+    $('#nuevo').innerHTML = S.fase === 'app' ? vistaCotizar()
+      : S.fase === 'error' ? `<section class="card ingreso"><h2>No se pudo abrir</h2><p class="hint m0">${esc(S.error)}</p></section>` : '<p class="hint">Abriendo…</p>';
     return;
   }
+  const der = $('#cabDer');
   if (S.fase === 'app' || S.fase === 'clave' || S.fase === 'sinacceso') {
     der.innerHTML = `${S.yo ? `<span class="quien">${esc(S.yo.agencia)}${S.yo.vendedor && !S.yo.titular ? ` · ${esc(S.yo.vendedor)}` : ''}</span>` : ''}<button class="btn chico" type="button" id="btnSalir">Salir</button>`;
   } else der.innerHTML = '';
@@ -1316,15 +1319,14 @@ function render() {
   else {
     const rapida = S.yo.rapida && !S.yo.miembro;
     const tabs = S.yo.habilitado && !S.yo.miembro ? `<nav class="tabs no-imprimir" role="tablist"><button role="tab" data-vista="cotizar" aria-selected="${S.vista === 'cotizar'}">Cotizar</button>${rapida ? `<button role="tab" data-vista="rapida" aria-selected="${S.vista === 'rapida'}">Simulación rápida</button>` : ''}<button role="tab" data-vista="historial" aria-selected="${S.vista === 'historial'}">Mis cotizaciones</button><button role="tab" data-vista="solicitudes" aria-selected="${S.vista === 'solicitudes'}">${esc(rotuloSolicitudes())}</button></nav>` : '';
-    // La cuenta de la Mutual es la máster: desde acá se pasa al panel (aprobaciones, prenda, contratos, agencias y chats).
-    const master = S.yo.miembro ? '<section class="card no-imprimir"><h2 class="m0">Cuenta máster</h2><p class="hint m0">Solicitudes y aprobaciones, prenda y contratos, agencias, chats y parámetros.</p><a class="btn primario enlace-btn" href="master/">Abrir el panel máster</a></section>' : '';
-    m.innerHTML = master + tabs + (S.vista === 'solicitudes' && !S.yo.miembro ? vistaSolicitudes() : S.vista === 'historial' && !S.yo.miembro ? vistaHistorial() : S.vista === 'rapida' && rapida ? vistaRapida() : vistaCotizar());
+    m.innerHTML = tabs + (S.vista === 'solicitudes' ? vistaSolicitudes() : S.vista === 'historial' ? vistaHistorial() : S.vista === 'rapida' && rapida ? vistaRapida() : vistaCotizar());
   }
   $('#pie').textContent = S.fase === 'app' ? 'Simulación de referencia sujeta a aprobación crediticia de la Asociación Mutual Bell.' : '';
 }
 
 // ───────────────────────── Eventos ─────────────────────────
 document.addEventListener('submit', (e) => {
+  if (ajeno(e)) return;
   const f = e.target;
   e.preventDefault();
   if (f.id === 'fIngreso') ingresar(f.elements.email.value, f.elements.clave.value);
@@ -1346,6 +1348,7 @@ document.addEventListener('drop', (e) => {
 for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if (e.dataTransfer?.types?.includes('Files') && !canastaDe(e)) e.preventDefault(); });
 
 document.addEventListener('change', (e) => {
+  if (ajeno(e)) return;
   const t = e.target;
   if (t.id === 'selMarca') elegirMarca(t.value);
   else if (t.id === 'selModelo') elegirModelo(t.value);
@@ -1357,6 +1360,7 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (ajeno(e)) return;
   const t = e.target;
   if (t.id === 'inMonto') {
     const n = soloNumero(t.value);
@@ -1451,10 +1455,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('click', (e) => {
-  // Salir de «Nuevo crédito» con un cliente cargado pide un segundo toque: lo escrito no se guarda.
-  const a = MOSTRADOR && e.target.closest('a[data-panel]');
-  if (a && S.bcra && !S.sol.enviada && S.salirA !== a.dataset.panel) { e.preventDefault(); S.salirA = a.dataset.panel; render(); window.scrollTo({ top: 0 }); return; }
-  if (a && S.sol.enviando) { e.preventDefault(); return; }
+  if (ajeno(e)) return;
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.ver) { elegirVersion(t.dataset.ver); return; }
@@ -1498,6 +1499,5 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.vista) { S.vista = t.dataset.vista; S.det = null; if (S.vista === 'solicitudes') cargarSolicitudes(); else if (S.vista === 'historial') cargarCotizaciones(); else render(); }
 });
 
-window.addEventListener('pageshow', (e) => { if (MOSTRADOR && e.persisted) location.reload(); });
 sb?.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && S.fase === 'app') { S.fase = 'ingreso'; render(); } });
-arrancar();
+if (!MOSTRADOR) arrancar(); // en el panel arranca cuando se abre la solapa

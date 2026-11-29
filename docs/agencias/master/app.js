@@ -7,23 +7,22 @@ import {
   leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261128b';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261128b';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261128b';
-import { armarAsentimiento } from './asentimiento.js?v=20261128b';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261129a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261129a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261129a';
+import { armarAsentimiento } from './asentimiento.js?v=20261129a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
 const agVacio = () => ({
   rap: nuevaRapida(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'solicitudes', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
 const S = { pantalla: 'arranque', vista: 'agencias', falla: '', ag: agVacio() };
-// «Nuevo crédito» no se recuerda: es otra pantalla (nuevo.html), la misma de las agencias.
-const esSolapa = (t) => t !== 'nuevo' && TABS_AGENCIAS.some(([k]) => k === t);
+const esSolapa = (t) => TABS_AGENCIAS.some(([k]) => k === t);
 try { const t = localStorage.getItem('cb.agTab'); if (esSolapa(t)) S.ag.tab = t; } catch { /* sin almacenamiento */ }
 
 const $ = (s) => document.querySelector(s);
@@ -35,7 +34,6 @@ function toast(msg) {
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, Math.min(12000, Math.max(3200, msg.length * 55)));
 }
-const subtitulo = (texto) => { $('#sub').textContent = texto; };
 /** Lo que se escribe en los formularios vive en S (data-k="ag.alta.nombre"), así sobrevive a los redibujos. */
 function poner(ruta, v) {
   const ks = ruta.split('.'); let o = S;
@@ -74,11 +72,37 @@ async function entregar(blob, archivo, otros = []) {
   return true;
 }
 const verVista = () => render();
+const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch { /* sin almacenamiento */ } };
+
+// «Nuevo crédito» es la pantalla de las agencias (../app.js), metida en su propio lugar de esta misma página: cambiar de
+// solapa no carga otra. Se trae recién la primera vez que se abre.
+let nuevo = null, nuevoAbierto = false;
+async function abrirNuevo() {
+  try {
+    nuevo ||= import('../app.js?v=20261129a');
+    (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
+  } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
+}
+/** El crédito aprobado ya está en Solicitudes, para sacar la prenda y los contratos. */
+function alAprobar(fallaron) {
+  S.ag.tab = 'solicitudes'; recordar('solicitudes');
+  toast(fallaron.length ? `Crédito aprobado, pero no se pudo guardar: ${fallaron.join(', ')}` : 'Crédito aprobado. Ya podés generar la prenda y los contratos.');
+  render(); window.scrollTo({ top: 0 }); cargarAgencias();
+}
 
 function render() {
   if (S.pantalla !== 'listo') return;
-  const main = $('#main'), foco = guardarFoco(main);
-  main.innerHTML = vistaAgencias();
+  const main = $('#main'), foco = guardarFoco(main), esNuevo = S.ag.tab === 'nuevo';
+  $('#tabs').innerHTML = htmlPestanas(S.ag.datos, S.ag);
+  $('#nuevo').hidden = !esNuevo;
+  main.hidden = esNuevo;
+  main.innerHTML = esNuevo ? '' : vistaAgencias();
+  if (!esNuevo) nuevoAbierto = false;
+  else if (!nuevoAbierto && S.ag.datos) { nuevoAbierto = true; abrirNuevo(); }
+  else if (!S.ag.datos) {
+    if (!S.ag.cargando && !S.ag.error) setTimeout(cargarAgencias);
+    if (S.ag.error) { main.hidden = false; main.innerHTML = vistaAgencias(); }
+  }
   // Las barras se dibujan sin estilos en línea (la política de seguridad no los deja): el ancho va después.
   main.querySelectorAll('[data-ancho]').forEach((el) => { el.style.width = Math.max(0, Math.min(100, +el.dataset.ancho || 0)) + '%'; });
   const n = S.ag.pend + (S.ag.chat.atencion || 0);
@@ -87,6 +111,9 @@ function render() {
 }
 
 function mostrar(pantalla) {
+  // Al salir (o si la sesión se cae) con «Nuevo crédito» ya usado, se recarga la página: así no queda en memoria nada
+  // del cliente, ni una consulta a medio camino que lo vuelva a escribir.
+  if (S.pantalla === 'listo' && pantalla !== 'listo' && nuevo) { cargados.clear(); location.reload(); return; }
   S.pantalla = pantalla;
   const enApp = pantalla === 'listo';
   $('#vApp').hidden = !enApp;
@@ -94,7 +121,7 @@ function mostrar(pantalla) {
   $('#cabDer').hidden = !enApp;
   if (enApp) { $('#vIngreso').innerHTML = ''; render(); cargarAgencias(); cargarConectadas(); return; }
   const tab = S.ag.tab;
-  $('#main').innerHTML = ''; $('#sub').textContent = '';
+  $('#tabs').innerHTML = ''; $('#main').innerHTML = '';
   $('#toast').hidden = true; $('#toast').textContent = ''; // el aviso puede nombrar a un cliente
   cargados.clear();
   S.ag = { ...agVacio(), tab }; // al salir no queda nada de otra sesión
@@ -110,7 +137,7 @@ function renderIngreso() {
       <label class="f">Email<input id="i_email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"></label>
       <label class="f">Contraseña<input id="i_clave" type="password" autocomplete="current-password"></label>
       ${error}<button class="btn primary" type="submit">Ingresar</button></form>
-      <p class="hint">Entrá con tu usuario de la Mutual. <a href="../">Volver al cotizador</a></p>`);
+      <p class="hint">Entrá con tu usuario de la Mutual. <a href="../?agencia=1">Entrar como agencia</a></p>`);
     $('#i_email').focus();
   } else if (S.pantalla === 'clave-temporal') {
     caja(`<h2>Elegí tu contraseña</h2><form id="fClave" novalidate>
@@ -120,7 +147,7 @@ function renderIngreso() {
       ${error}<button class="btn primary" type="submit">Guardar contraseña</button></form>`);
   } else if (S.pantalla === 'sin-acceso') {
     caja(`<h2>Esta cuenta no es de la Mutual</h2><p class="hint">Ingresaste como ${email}. El panel máster es solo para la Mutual.</p>
-      <div class="actions"><button class="btn" data-ing="salir">Cerrar sesión</button><a class="btn" href="../">Ir al cotizador</a></div>`);
+      <div class="actions"><button class="btn" data-ing="salir">Cerrar sesión</button><a class="btn" href="../?agencia=1">Ir al cotizador</a></div>`);
   } else if (S.pantalla === 'sin-red') {
     caja('<h2>No se pudo conectar</h2><p class="hint">Revisá tu conexión a internet.</p><button class="btn primary" data-ing="reintentar">Reintentar</button>');
   } else caja(`<h2>No se pudo abrir el panel</h2><p class="hint">${esc(S.falla || 'Probá de nuevo desde su propia pestaña.')}</p>`);
@@ -131,13 +158,13 @@ function vistaAgencias() {
   const G = S.ag;
   if (!G.datos && !G.cargando && !G.error) setTimeout(cargarAgencias); // fuera del dibujo: cargar vuelve a dibujar
   if (!G.datos) {
-    subtitulo('Cotizador para agencias');
     return G.error ? `${vacio('No se pudo abrir', G.error)}<div class="actions"><button class="btn" data-a="ag-recargar">Probar de nuevo</button></div>`
-      : vacio('Cargando las solicitudes…', 'Las solicitudes de crédito que mandan las agencias, con el informe del BCRA y los documentos.');
+      : vacio('Cargando…', 'Las solicitudes, las agencias y los parámetros.');
   }
   const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
-  subtitulo(`${pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes'} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}`);
-  return htmlConectadas(G.conx) + htmlAgencias(G.datos, { ...G, vistas: { rapida: htmlRapida } });
+  // El estado y las agencias conectadas van debajo de las solapas, para que las solapas no se muevan de lugar.
+  const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
+  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx) : '') + htmlAgencias(G.datos, { ...G, vistas: { rapida: htmlRapida } });
 }
 
 async function cargarAgencias() {
@@ -273,7 +300,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261128b');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261129a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -414,10 +441,9 @@ async function accionAgencias(act, b) {
   if (act === 'ag-push-probar') { await probarAvisosAca(); return; }
   if (act === 'ag-conx') { G.conx.abierto = !G.conx.abierto; pintarConectadas(); return; }
   if (act === 'ag-tab') {
-    if (b.dataset.tab === 'nuevo') { location.assign('nuevo.html'); return; }
     G.tab = b.dataset.tab; G.msg = ''; G.nueva = null; G.borrarCot = ''; G.verCot = ''; G.selCot.clear(); G.chat.hilo = null; G.chat.error = '';
-    try { localStorage.setItem('cb.agTab', G.tab); } catch { /* sin almacenamiento */ }
-    render(); if (G.tab === 'estadisticas') cargarEstadisticas(); if (G.tab === 'chats') entrarAChats(); return;
+    recordar(G.tab);
+    render(); window.scrollTo({ top: 0 }); if (G.tab === 'estadisticas') cargarEstadisticas(); if (G.tab === 'chats') entrarAChats(); return;
   }
   if (act === 'ag-est-dias') { G.est.dias = b.dataset.dias === '' ? null : Number(b.dataset.dias); cargarEstadisticas(); return; }
   if (act === 'ag-docs') {
@@ -596,19 +622,12 @@ alCambiar((que, detalle) => {
 const abrirChats = () => { S.ag.tab = 'chats'; S.ag.chat.hilo = null; render(); cargarAgencias(); };
 function seguirEnlace() {
   const h = location.hash.slice(1), ver = h.startsWith('ver-') ? h.slice(4) : '';
-  if ((h !== 'chats' && h !== 'aprobado' && !esSolapa(ver)) || S.pantalla !== 'listo') return;
+  if ((h !== 'chats' && !esSolapa(ver)) || S.pantalla !== 'listo') return;
   history.replaceState(null, '', location.pathname + location.search);
   if (h === 'chats' || ver === 'chats') { abrirChats(); return; }
-  S.ag.tab = h === 'aprobado' ? 'solicitudes' : ver;
-  if (h === 'aprobado') avisarAprobado();
+  S.ag.tab = ver;
   render();
   if (S.ag.tab === 'estadisticas' && S.ag.datos) cargarEstadisticas();
-}
-/** Al volver de «Nuevo crédito»: el crédito ya está en Solicitudes, para sacar la prenda y los contratos. */
-function avisarAprobado() {
-  let fallaron = [];
-  try { fallaron = JSON.parse(sessionStorage.getItem('panel.aprobado') || '[]'); sessionStorage.removeItem('panel.aprobado'); } catch { /* sin aviso de archivos */ }
-  toast(fallaron.length ? `Crédito aprobado, pero no se pudo guardar: ${fallaron.join(', ')}` : 'Crédito aprobado. Ya podés generar la prenda y los contratos.');
 }
 window.addEventListener('hashchange', seguirEnlace);
 // Al volver de los ajustes del teléfono, el permiso pudo haber cambiado.

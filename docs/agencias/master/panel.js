@@ -4,9 +4,9 @@
 // decide desde acá, con su sesión de siempre.
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261128b';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261128b';
-import { faltanAsentimiento } from './asentimiento.js?v=20261128b';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261129a';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261129a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261129a';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -307,12 +307,17 @@ function graficoBarras(filas, series, fmt = (n) => String(n)) {
   return `<div class="gr-ley-fila">${leyenda}</div><svg class="gr" viewBox="0 0 ${W} ${filas.length * hFila}" role="img" aria-label="Gráfico por agencia">${barras}</svg>`;
 }
 
-export function htmlAgencias(A, est) {
-  const tabs = `<nav class="tabs" role="tablist" aria-label="Agencias">${TABS_AGENCIAS.map(([k, l]) => {
+/** La barra de solapas: siempre arriba y en el mismo lugar, también mientras se cargan los datos. */
+export function htmlPestanas(A, est) {
+  return `<nav class="tabs" role="tablist" aria-label="Panel máster">${TABS_AGENCIAS.map(([k, l]) => {
+    if (!A) return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${esc(l)}</button>`;
     const n = k === 'solicitudes' ? pendientes(A.solicitudes).length : k === 'agencias' ? A.agencias.filter((x) => x.activa).length : k === 'chats' ? est.chat?.atencion || 0 : 0;
     const extra = (k === 'solicitudes' || k === 'chats') && n ? ` (${n})` : k === 'agencias' ? ` (${n}/20)` : '';
     return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${esc(l + extra)}</button>`;
   }).join('')}</nav>`;
+}
+
+export function htmlAgencias(A, est) {
   const msg = est.msg ? `<p class="aviso-chico" role="status">${esc(est.msg)}</p>` : '';
   let cuerpo;
   if (est.tab === 'rapida') {
@@ -446,7 +451,7 @@ export function htmlAgencias(A, est) {
         : `<div class="empty"><b>No hay solicitudes pendientes</b>Cuando una agencia mande una, aparece acá con el informe del BCRA, el crédito y los documentos.</div>`}
       ${resto.length ? `<div class="card-cab ag-resueltas"><h3>Resueltas</h3><span class="hint">${cuantos(resto.length, 'solicitud', 'solicitudes')}</span></div>${resto.map((x) => solicitud(x, A, est, est.notas)).join('')}` : ''}`;
   }
-  return `<div class="ag">${tabs}${cuerpo}</div>`;
+  return `<div class="ag">${cuerpo}</div>`;
 }
 
 

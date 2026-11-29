@@ -1,6 +1,6 @@
 // Lo propio de la Mutual: la cotización rápida del panel y las condiciones que solo ella puede cambiar en «Nuevo crédito»
 // (monto y tasa fuera de lo habitual: se avisa, no se impide). «Nuevo crédito» es la misma pantalla de las agencias
-// (../app.js en modo mostrador, master/nuevo.html; pedido de la persona del 27/11/2026).
+// (../app.js en modo mostrador, dentro del panel; pedido de la persona del 27/11/2026).
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
 

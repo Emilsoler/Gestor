@@ -1060,6 +1060,22 @@ Mutual y no nombra a InfoAuto.
 - **Chats**: bandeja compartida; todos los miembros y cuentas máster ven y contestan. Los avisos push llegan a cada dispositivo
   donde se tocó «Activar avisos».
 
+### Panel máster en una sola pantalla (28/11/2026, pedido de la persona)
+
+**Esto reemplaza lo que digan las notas anteriores sobre `nuevo.html`, la «vista previa de la Mutual» y el panel oscuro.**
+No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a separar ninguna solapa en otra página.
+
+- El panel (`master/index.html`) es una sola página, en el blanco y negro del cotizador: carga `../styles.css` y `master/styles.css`
+  (solo las piezas propias del panel); ya no usa `cobranzas/styles.css`. Las solapas van siempre arriba (`htmlPestanas`); el estado y
+  «agencias conectadas» van debajo, en Solicitudes y Agencias.
+- **Nuevo crédito** es `../app.js` en modo mostrador dentro de `#nuevo` (`montarMostrador`, se importa al abrir la solapa). Lo cargado
+  se conserva al mirar otras solapas; al aprobar se limpia y se pasa a Solicitudes. Sus eventos solo atienden lo que pasa dentro de
+  `#nuevo` (`ajeno`): todo `addEventListener` nuevo en `document` tiene que respetarlo. Al salir o caerse la sesión, el panel recarga
+  la página para no dejar datos del cliente en memoria. `nuevo.html` solo redirige a la solapa.
+- Una cuenta de la Mutual que entra por el cotizador va directo a `master/` (no hay pantalla intermedia ni vista previa en el
+  navegador). Desde el ingreso del panel, «Entrar como agencia» (`../?agencia=1`) cierra solo la sesión del cotizador en ese dispositivo.
+- Prueba: `panel-mostrador-app.test.mjs` controla que la página no se recargue y que las solapas no se muevan.
+
 ### Documentación para el Registro del Automotor (nov 2026, pedido de la persona del 24/11/2026)
 
 En Créditos y Cobros → Agencias → Solicitudes, cada solicitud **aprobada** tiene un recuadro con dos botones: «Generar PRENDA»
