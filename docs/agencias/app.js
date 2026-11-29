@@ -12,6 +12,7 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
+import { icono, rotuloMenu } from './iconos.js';
 import { iniciarChat, apagarChat } from './chat.js?v=20261123b';
 import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129b';
 import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129b';
@@ -196,6 +197,33 @@ function cuitValido(c) {
   return v !== 10 && v === +c[10];
 }
 const cuitLindo = (c) => (/^\d{11}$/.test(c) ? `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}` : c);
+/** Los guiones solos, mientras se escribe. */
+function conGuiones(d) {
+  return d.length > 10 ? `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` : d.length > 2 ? `${d.slice(0, 2)}-${d.slice(2)}` : d;
+}
+/** El aviso de la patente: solo dice si el número está bien armado (dígito verificador), no de quién es. */
+function estadoCuit(texto) {
+  const d = soloDigitos(texto);
+  if (d.length < 11) return { clase: '', texto: '' };
+  return d.length === 11 && cuitValido(d) ? { clase: 'ok', texto: '✓ El número está bien armado' } : { clase: 'mal', texto: 'Revisá los números: hay un error' };
+}
+function escribirCuit(campo) {
+  const antes = campo.value, d = soloDigitos(antes);
+  // Con más de 11 números no se acomoda nada: se ve lo escrito, con el aviso de error.
+  if (d.length <= 11) {
+    const nuevo = conGuiones(d);
+    if (nuevo !== antes) {
+      const cifras = soloDigitos(antes.slice(0, campo.selectionStart ?? antes.length)).length;
+      campo.value = nuevo;
+      let pos = 0; for (let n = 0; pos < nuevo.length && n < cifras; pos++) if (/\d/.test(nuevo[pos])) n++;
+      campo.setSelectionRange(pos, pos);
+    }
+  }
+  S.cuit = campo.value;
+  const e = estadoCuit(S.cuit), p = campo.closest('.patente'), aviso = $('#estadoCuit');
+  for (const el of [p, aviso]) { el?.classList.toggle('ok', e.clase === 'ok'); el?.classList.toggle('mal', e.clase === 'mal'); }
+  if (aviso) aviso.textContent = e.texto;
+}
 /** Lo que ve la agencia según el color del BCRA. Amarillo, rojo y sin antecedentes siguen, pero «sujeto a revisión». */
 const SEMAFORO = {
   verde: { color: 'Verde', accion: 'Continuar', texto: 'sin atrasos informados en el sistema financiero.', sigue: true },
@@ -740,14 +768,13 @@ function vistaRapida() {
     </div>
   </section>`;
   if (!r) return form;
-  const opciones = opcionesVisibles(r).map((o) => `<tr class="${o.cuotas === r.cuotas ? 'elegido' : ''}"><td>${o.cuotas} ${o.cuotas === 1 ? 'cuota' : 'cuotas'}</td><td class="num">${plata(o.cuota)}</td></tr>`).join('');
-  return form + `<section class="card resultado" id="resultado">
-    <div class="cuota-grande">Crédito de <b>${plata(r.monto)}</b> en ${r.cuotas} ${r.cuotas === 1 ? 'cuota' : 'cuotas'} de <b>${plata(r.cuota)}</b></div>
+  return form + `<section class="card resultado ticket" id="resultado">
+    <div class="cuota-grande tk-cifra">Crédito de <b>${plata(r.monto)}</b> en ${r.cuotas} ${r.cuotas === 1 ? 'cuota' : 'cuotas'} de <b>${plata(r.cuota)}</b></div>
     <table><tbody>
       <tr><td>Total a pagar</td><td class="num">${plata(r.total)}</td></tr>
       <tr><td>Gastos de otorgamiento (incluidos en las cuotas)</td><td class="num">${plata(r.gastos_otorgamiento)}</td></tr>
     </tbody></table>
-    ${opciones ? `<div class="scroll"><table><thead><tr><th>Otros plazos con este monto</th><th class="num">Cuota</th></tr></thead><tbody>${opciones}</tbody></table></div>` : ''}
+    ${teclasDePlazo(r, 'data-plazorap', 'Elegí el plazo', R.cargando)}
     ${r.tasa == null ? '' : `<p class="leyenda tasas m0">Tasa mensual ${pct(r.tasa)}. No incluye IVA.</p>`}
     ${hojaImprimir(r, '')}
     <div class="acciones no-imprimir">
@@ -807,9 +834,14 @@ function vistaCliente() {
   const B = S.bcra, c = S.cargando;
   if (!B) {
     return `<section class="card no-imprimir">
-      <div class="card-cab"><h2>1 · El cliente</h2>${S.yo.miembro && !MOSTRADOR ? '<span class="etq">Vista previa de la Mutual · no se registra</span>' : ''}</div>
+      <div class="card-cab"><h2 class="paso"><b>1</b><i> · </i>El cliente</h2>${S.yo.miembro && !MOSTRADOR ? '<span class="etq">Vista previa de la Mutual · no se registra</span>' : ''}</div>
       <form id="fCliente" class="grilla" novalidate>
-        <label class="f ancho">CUIT o CUIL del cliente<input id="inCuit" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Ej.: 20-12345678-6" value="${esc(S.cuit)}"></label>
+        <p class="ancho m0 entrada">Primero, ¿a quién le prestamos?</p>
+        <div class="ancho patente ${estadoCuit(S.cuit).clase}">
+          <label for="inCuit">CUIT o CUIL del cliente</label>
+          <input id="inCuit" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="20-12345678-6" aria-describedby="estadoCuit" value="${esc(S.cuit)}">
+        </div>
+        <p class="ancho m0 estado-cuit ${estadoCuit(S.cuit).clase}" id="estadoCuit" role="status">${estadoCuit(S.cuit).texto}</p>
         ${S.bcraError ? `<p class="aviso ancho m0" role="alert">${esc(S.bcraError)}</p>` : ''}
         <div class="ancho acciones"><button class="btn primario" type="submit" ${c === 'bcra' ? 'disabled' : ''}>${c === 'bcra' ? 'Consultando…' : 'Consultar BCRA'}</button></div>
       </form>
@@ -896,6 +928,13 @@ function opcionesVisibles(r) {
   if (xs.length <= 6) return xs;
   const max = xs[xs.length - 1]?.cuotas;
   return xs.filter((o) => o.cuotas === r.cuotas || o.cuotas === max || [3, 6, 9, 12, 18, 24, 36, 48, 60].includes(o.cuotas));
+}
+
+/** «Elegí el plazo»: cada tecla muestra su cuota. La elegida es la del crédito de arriba. */
+function teclasDePlazo(r, atributo, titulo, ocupado) {
+  const xs = opcionesVisibles(r);
+  if (!xs.length) return '';
+  return `<div class="elegir-plazo no-imprimir"><h3>${titulo}</h3><div class="teclas-plazo" role="group" aria-label="${titulo}">${xs.map((o) => `<button type="button" ${atributo}="${o.cuotas}" aria-pressed="${o.cuotas === r.cuotas}" ${ocupado ? 'disabled' : ''}><b>${o.cuotas}</b> ${o.cuotas === 1 ? 'cuota' : 'cuotas'} <small>${plata(o.cuota)}</small></button>`).join('')}</div></div>`;
 }
 
 /** Al pie del crédito: el botón para seguir con la solicitud, o el aviso de que ya se envió. */
@@ -1131,15 +1170,14 @@ function avisosDeMonto(r) {
 
 function vistaResultado(r) {
   if (!r.financiable) return `<section class="card resultado" id="resultado"><h2>No se puede financiar</h2><p class="m0">${esc(r.mensaje || 'Este vehículo no alcanza las condiciones del crédito.')}</p></section>`;
-  const opciones = opcionesVisibles(r).map((o) => `<tr class="${o.cuotas === r.cuotas ? 'elegido' : ''}"><td>${o.cuotas} ${o.cuotas === 1 ? 'cuota' : 'cuotas'}</td><td class="num">${plata(o.cuota)}</td></tr>`).join('');
-  return `<section class="card resultado" id="resultado">
+  return `<section class="card resultado ticket" id="resultado">
     <div class="vehiculo-cab">
       <figure class="figura" id="fotoVehiculo">${S.foto?.ref === S.version && S.foto.src ? `<img src="${S.foto.src}" alt="Foto del vehículo">` : ''}</figure>
       <div class="vehiculo-datos"><div class="card-cab"><h2>${esc(r.vehiculo)}</h2><span class="etq">${esc(etiquetaAnio(r.anio))}</span></div>
         ${MOSTRADOR && r.valor_vehiculo ? `<div class="cuota-grande no-imprimir" id="valorVehiculo">Valor del vehículo <b>${plata(r.valor_vehiculo)}</b></div>` : ''}</div>
     </div>
     ${!MOSTRADOR && r.valor_vehiculo ? `<div class="cuota-grande no-imprimir">Valor del vehículo (solo lo ves vos) <b>${plata(r.valor_vehiculo)}</b></div>` : ''}
-    <div class="cuota-grande">Crédito de <b>${plata(r.monto)}</b> en ${r.cuotas} ${r.cuotas === 1 ? 'cuota' : 'cuotas'} de <b>${plata(r.cuota)}</b></div>
+    <div class="cuota-grande tk-cifra">Crédito de <b>${plata(r.monto)}</b> en ${r.cuotas} ${r.cuotas === 1 ? 'cuota' : 'cuotas'} de <b>${plata(r.cuota)}</b></div>
     ${avisosDeMonto(r)}
     <table><tbody>
       <tr><td>Total a pagar</td><td class="num">${plata(r.total)}</td></tr>
@@ -1148,7 +1186,7 @@ function vistaResultado(r) {
     ${MOSTRADOR ? htmlGastosMutual(r) : ''}
     ${r.cuota_max
       ? `<div class="scroll"><table><thead><tr><th>Con una cuota de hasta ${plata(r.cuota_max)}</th><th class="num">Monto</th><th class="num">Cuota</th></tr></thead><tbody>${opcionesPorCuota(r)}</tbody></table></div>`
-      : `<div class="scroll"><table><thead><tr><th>Otros plazos con este monto</th><th class="num">Cuota</th></tr></thead><tbody>${opciones}</tbody></table></div>`}
+      : teclasDePlazo(r, 'data-plazo', 'Elegí el plazo', S.cargando === 'cotizar')}
     ${r.contacto ? `<p class="leyenda m0">${esc(r.contacto)}</p>` : ''}
     ${hojaImprimir(r, `${r.vehiculo} · ${etiquetaAnio(r.anio)}`)}
     <div class="acciones no-imprimir">
@@ -1182,7 +1220,7 @@ async function mirarNovedades() {
   if (S.fase !== 'app' || !S.yo?.habilitado || S.yo.miembro || S.vista === 'solicitudes') return;
   try { S.sols = (await fn({ accion: 'solicitudes' })).solicitudes || []; } catch { return; }
   const b = document.querySelector('[data-vista="solicitudes"]');
-  if (b) b.textContent = rotuloSolicitudes();
+  if (b) b.innerHTML = icono('solicitudes') + rotuloMenu(esc(rotuloSolicitudes()));
 }
 setInterval(mirarNovedades, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mirarNovedades(); });
@@ -1318,7 +1356,8 @@ function render() {
   else if (S.fase === 'sinacceso') m.innerHTML = '<section class="card ingreso"><h2>Esta cuenta no está habilitada</h2><p class="hint m0">Consultá con la Asociación Mutual Bell.</p></section>';
   else {
     const rapida = S.yo.rapida && !S.yo.miembro;
-    const tabs = S.yo.habilitado && !S.yo.miembro ? `<nav class="tabs no-imprimir" role="tablist"><button role="tab" data-vista="cotizar" aria-selected="${S.vista === 'cotizar'}">Cotizar</button>${rapida ? `<button role="tab" data-vista="rapida" aria-selected="${S.vista === 'rapida'}">Simulación rápida</button>` : ''}<button role="tab" data-vista="historial" aria-selected="${S.vista === 'historial'}">Mis cotizaciones</button><button role="tab" data-vista="solicitudes" aria-selected="${S.vista === 'solicitudes'}">${esc(rotuloSolicitudes())}</button></nav>` : '';
+    const tecla = (k, t) => `<button role="tab" data-vista="${k}" aria-selected="${S.vista === k}">${icono(k)}${rotuloMenu(t)}</button>`;
+    const tabs = S.yo.habilitado && !S.yo.miembro ? `<nav class="tabs menu no-imprimir" role="tablist">${tecla('cotizar', 'Cotizar')}${rapida ? tecla('rapida', 'Simulación rápida') : ''}${tecla('historial', 'Mis cotizaciones')}${tecla('solicitudes', esc(rotuloSolicitudes()))}</nav>` : '';
     m.innerHTML = tabs + (S.vista === 'solicitudes' ? vistaSolicitudes() : S.vista === 'historial' ? vistaHistorial() : S.vista === 'rapida' && rapida ? vistaRapida() : vistaCotizar());
   }
   $('#pie').textContent = S.fase === 'app' ? 'Simulación de referencia sujeta a aprobación crediticia de la Asociación Mutual Bell.' : '';
@@ -1375,7 +1414,9 @@ document.addEventListener('input', (e) => {
     S.buscaVer = t.value;
     if (S.version) { S.version = ''; S.anios = null; S.res = null; const b = $('#btnCotizar'); if (b) b.disabled = true; quitarDespues(t.closest('section')); }
     abrirLista(t.value);
-  } else if (t.id === 'inCuit') S.cuit = t.value;
+  } else if (t.id === 'inCuit') {
+    escribirCuit(t);
+  }
   else if (t.dataset.gasto) { S.mut.gastos = { ...S.mut.gastos, [t.dataset.gasto]: t.value }; S.mut.gastosAbierto = true; S.sol.confirmar = false; }
   else if (t.id === 'inMutMonto') { S.mut.monto = t.value; S.mut.abierto = true; }
   else if (t.id === 'inMutTasa') { S.mut.tasa = t.value; S.mut.abierto = true; }
@@ -1497,6 +1538,7 @@ document.addEventListener('click', (e) => {
   else if (t.hasAttribute('data-elimtodas')) eliminarTodasCotizaciones();
   else if (t.hasAttribute('data-elimtodas-no')) { S.elimTodas = false; render(); }
   else if (t.id === 'btnRapida') simularRapida();
+  else if (t.dataset.plazorap && S.rap) { S.rap.cuotas = t.dataset.plazorap; simularRapida(); }
   else if (t.id === 'btnRapidaReset') { S.rap = { ...nuevaRapida(), capital: S.rap?.capital || '', cuotas: S.rap?.cuotas || nuevaRapida().cuotas }; render(); }
   else if (t.id === 'btnWhatsappRapida' && S.rap?.res) window.open(`https://wa.me/?text=${encodeURIComponent(textoRapida(S.rap.res))}`, '_blank', 'noopener');
 

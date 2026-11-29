@@ -19,6 +19,8 @@
     "test:demanda-nueva": "node --test tests/demanda-nueva.test.mjs tests/demanda-pdf.test.mjs tests/fotos.test.mjs"
   },
   "devDependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
     "@fontsource/caladea": "^5.3.0",
     "@fontsource/eb-garamond": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",

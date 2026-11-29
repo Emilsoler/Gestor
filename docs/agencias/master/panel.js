@@ -2,6 +2,7 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
+import { icono, rotuloMenu } from '../iconos.js';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
 import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261129b';
@@ -309,11 +310,11 @@ function graficoBarras(filas, series, fmt = (n) => String(n)) {
 
 /** La barra de solapas: siempre arriba y en el mismo lugar, también mientras se cargan los datos. */
 export function htmlPestanas(A, est) {
-  return `<nav class="tabs" role="tablist" aria-label="Panel máster">${TABS_AGENCIAS.map(([k, l]) => {
-    if (!A) return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${esc(l)}</button>`;
+  return `<nav class="tabs menu" role="tablist" aria-label="Panel máster">${TABS_AGENCIAS.map(([k, l]) => {
+    if (!A) return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${icono(k)}${rotuloMenu(esc(l))}</button>`;
     const n = k === 'solicitudes' ? pendientes(A.solicitudes).length : k === 'agencias' ? A.agencias.filter((x) => x.activa).length : k === 'chats' ? est.chat?.atencion || 0 : 0;
     const extra = (k === 'solicitudes' || k === 'chats') && n ? ` (${n})` : k === 'agencias' ? ` (${n}/20)` : '';
-    return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${esc(l + extra)}</button>`;
+    return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${icono(k)}${rotuloMenu(esc(l + extra))}</button>`;
   }).join('')}</nav>`;
 }
 

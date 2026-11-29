@@ -1023,6 +1023,15 @@ Mutual y no nombra a InfoAuto.
   las cuentas pausadas no cuentan. No se guarda nada de lo que se cotiza. Si la base todavía no tiene la función, el cartel no se muestra. Publicar: migración 0051,
   `deploy_edge_function` de `agencias` (siete archivos) y subir la app. Pruebas: `agencias-conectadas-puro.test.mjs` (sin stack) y «agencias conectadas» de `agencias.test.mjs`.
 
+### Diseño «camiseta» (29/11/2026, pedido y aprobado por la persona)
+
+Vale para el cotizador y el panel máster y **reemplaza lo que digan las notas anteriores sobre el aspecto**. Todo está en
+`docs/agencias/diseno.css` (encima de `styles.css`, solo `@media screen`: **la hoja impresa no cambia**): franjas del escudo, Barlow,
+un color por sección (`--s`, sale de la solapa elegida), menú de teclas con ícono (`iconos.js`; se iluminan al pasar el mouse), franja
+fina al bajar (`cabecera.js`), ingreso con el escudo grande, el CUIT como «patente» (avisa en vivo solo si el dígito verificador está bien)
+y el resultado como ticket. «Elegí el plazo» del crédito con vehículo hace lo mismo que el botón de plazo de siempre: vuelve a cotizar
+(se registra y cuenta para `tope_diario`); en la simulación rápida no registra nada. Sin globitos que titilen (la persona los descartó).
+
 ### Ajustes del 27/11/2026 (pedido de la persona)
 
 - **Textos sacados** del cotizador (no volver a sumarlos sin que los pida): la leyenda bajo el resultado («No incluye IVA…»; la `leyenda`

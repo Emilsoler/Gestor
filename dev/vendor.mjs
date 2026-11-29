@@ -53,6 +53,10 @@ const copias = [
     `@fontsource/ibm-plex-sans/files/ibm-plex-sans-${s}-${w}-normal.woff2`, `fonts/plex-sans-${s}-${w}.woff2`])),
   ...['400', '500'].flatMap((w) => ['latin', 'latin-ext'].map((s) => [
     `@fontsource/ibm-plex-mono/files/ibm-plex-mono-${s}-${w}-normal.woff2`, `fonts/plex-mono-${s}-${w}.woff2`])),
+  // Cotizador y panel máster (diseno.css)
+  ...[['barlow', ['400-normal', '500-normal', '600-normal']], ['barlow-condensed', ['600-normal', '700-normal', '800-italic']]].flatMap(([f, xs]) => xs.map((x) => [
+    `@fontsource/${f}/files/${f}-latin-${x}.woff2`, `fonts/${f}-latin-${x}.woff2`])),
+  ['@fontsource/barlow/LICENSE', 'fonts/LICENCIA-Barlow.txt'],
   // Licencias de lo que se redistribuye (las tipografías son OFL 1.1; supabase-js es MIT)
   ['@fontsource/ibm-plex-sans/LICENSE', 'fonts/LICENCIA-IBM-Plex-Sans.txt'],
   ['@fontsource/ibm-plex-mono/LICENSE', 'fonts/LICENCIA-IBM-Plex-Mono.txt'],
