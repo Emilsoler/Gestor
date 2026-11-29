@@ -51,14 +51,15 @@ test('cotizar por la cuota que quiere pagar y con precio y anticipo (celular)', 
   await p.waitForSelector('#btnCotizar:not([disabled])');
   await p.click('[data-plazo="24"]');
 
-  // 1) Cuota deseada: se escribe con puntos y la tabla muestra el monto de cada plazo.
+  // 1) Cuota deseada: se escribe con puntos y cada botón de plazo muestra su monto.
   await p.fill('#inCuotaMax', '1000000');
   assert.equal(await p.inputValue('#inCuotaMax'), '1.000.000');
   await p.click('#btnCotizar');
   await p.waitForSelector('#resultado .cuota-grande');
   const tabla = norm(await p.textContent('#resultado'));
   assert.match(tabla, /Con una cuota de hasta \$\s?1\.000\.000/);
-  assert.equal(await p.locator('#resultado table:has(th:has-text("Con una cuota de hasta")) tbody tr').count(), 4);
+  assert.equal(await p.locator('#resultado .teclas-plazo button').count(), 4);
+  assert.equal(await p.locator('#resultado .teclas-plazo button:has-text("Monto")').count(), 4);
   const cuota = Number(norm(await p.textContent('#resultado .cuota-grande b:last-child')).replace(/[^\d]/g, ''));
   assert.ok(cuota > 0 && cuota <= 1_000_000, `la cuota ${cuota} no pasa de lo pedido`);
   await p.screenshot({ path: '/tmp/cuota-deseada.png', fullPage: true });

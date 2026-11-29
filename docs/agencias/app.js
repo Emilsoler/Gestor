@@ -12,11 +12,11 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261129i';
-import { icono, rotuloMenu } from './iconos.js?v=20261129i';
-import { iniciarChat, apagarChat } from './chat.js?v=20261129i';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129i';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129i';
+import { esLogo, iniciales } from './perfil.js?v=20261129j';
+import { icono, rotuloMenu } from './iconos.js?v=20261129j';
+import { iniciarChat, apagarChat } from './chat.js?v=20261129j';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261129j';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261129j';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -26,7 +26,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129i')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261129j')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -586,7 +586,7 @@ function htmlMutual() {
   if (!MOSTRADOR || !S.res?.financiable) return '';
   const U = S.mut;
   return `<section class="card no-imprimir" id="condMutual">
-    <details class="plegado" id="mutOtros"${U.abierto || U.avisos.length ? ' open' : ''}><summary>Cambiar el monto o la tasa <span class="hint">(solo la Mutual)</span></summary>
+    <details class="plegado" id="mutOtros"${U.abierto || U.avisos.length ? ' open' : ''}><summary>Cambiar el monto o la tasa</summary>
       <div class="grilla">
         <label class="f">Monto del crédito ($)<input id="inMutMonto" inputmode="numeric" autocomplete="off" value="${esc(U.monto)}" placeholder="${esc(Math.round(U.base.monto).toLocaleString('es-AR'))}"></label>
         <label class="f">Tasa mensual (%)<input id="inMutTasa" inputmode="decimal" autocomplete="off" value="${esc(U.tasa)}"></label>
@@ -935,7 +935,7 @@ function opcionesVisibles(r) {
 function teclasDePlazo(r, atributo, titulo, ocupado) {
   const xs = opcionesVisibles(r);
   if (!xs.length) return '';
-  return `<div class="elegir-plazo no-imprimir"><h3>${titulo}</h3><div class="teclas-plazo" role="group" aria-label="${titulo}">${xs.map((o) => `<button type="button" ${atributo}="${o.cuotas}" aria-pressed="${o.cuotas === r.cuotas}" ${ocupado ? 'disabled' : ''}><b>${o.cuotas}</b> ${o.cuotas === 1 ? 'cuota' : 'cuotas'} <small>${plata(o.cuota)}</small></button>`).join('')}</div></div>`;
+  return `<div class="elegir-plazo no-imprimir"><h3>${titulo}</h3><div class="teclas-plazo" role="group" aria-label="${titulo}">${xs.map((o) => `<button type="button" ${atributo}="${o.cuotas}" aria-pressed="${o.cuotas === r.cuotas}" ${ocupado ? 'disabled' : ''}><b>${o.cuotas}</b> ${o.cuotas === 1 ? 'cuota' : 'cuotas'} <small>${plata(o.cuota)}</small>${r.cuota_max && o.monto ? `<small>Monto ${plata(o.monto)}</small>` : ''}</button>`).join('')}</div></div>`;
 }
 
 /** Al pie del crédito: el botón para seguir con la solicitud, o el aviso de que ya se envió. */
@@ -1156,11 +1156,6 @@ async function imprimir() {
   window.print();
 }
 
-/** Las filas de la tabla «cuota de hasta $X»: en cada plazo, hasta qué monto llega. */
-function opcionesPorCuota(r) {
-  return opcionesVisibles(r).map((o) => `<tr class="${o.cuotas === r.cuotas ? 'elegido' : ''}"><td>${o.cuotas} ${o.cuotas === 1 ? 'cuota' : 'cuotas'}</td><td class="num">${plata(o.monto)}</td><td class="num">${plata(o.cuota)}</td></tr>`).join('');
-}
-
 /** Lo que explica de dónde sale el monto: la cuota pedida (cuentas con lo que escribió la agencia). */
 function avisosDeMonto(r) {
   const xs = [];
@@ -1185,9 +1180,8 @@ function vistaResultado(r) {
       ${MOSTRADOR ? '' : `<tr><td>Gastos de otorgamiento (incluidos en las cuotas)</td><td class="num">${plata(r.gastos_otorgamiento)}</td></tr>`}
     </tbody></table>
     ${MOSTRADOR ? htmlGastosMutual(r) : ''}
-    ${r.cuota_max
-      ? `<div class="scroll"><table><thead><tr><th>Con una cuota de hasta ${plata(r.cuota_max)}</th><th class="num">Monto</th><th class="num">Cuota</th></tr></thead><tbody>${opcionesPorCuota(r)}</tbody></table></div>`
-      : teclasDePlazo(r, 'data-plazo', 'Elegí el plazo', S.cargando === 'cotizar')}
+    ${r.cuota_max ? `<p class="hint m0 no-imprimir">Con una cuota de hasta ${plata(r.cuota_max)}: cada botón muestra la cuota y hasta qué monto llega.</p>` : ''}
+    ${teclasDePlazo(r, 'data-plazo', 'Elegí el plazo', S.cargando === 'cotizar')}
     ${r.contacto ? `<p class="leyenda m0">${esc(r.contacto)}</p>` : ''}
     ${hojaImprimir(r, `${r.vehiculo} · ${etiquetaAnio(r.anio)}`)}
     <div class="acciones no-imprimir">
