@@ -1158,6 +1158,8 @@ de la solicitud, editables, y la lista de lo que va a salir en blanco.
 
 ### Chat «M» con la Mutual (migración 0038, pedido de la persona del 22/11/2026)
 
+**Cartel sobre la «M»** (29/11/2026, pedido y aprobado por la persona): un óvalo chico dibujado a mano, justo arriba del botón, que dice solo «Pregúntame» (Georgia), con la cruz de cerrar en blanco sobre círculo rojo. No volver a agrandarlo.
+
 Botón flotante «M» en el cotizador (`docs/agencias/chat.js`): abre un chat con un asistente que responde dudas básicas y, si la
 agencia lo pide («Hablar con un representante»), avisa a la Mutual; ahí contesta la persona desde Créditos y Cobros → Agencias →
 **Chats** (`htmlChats` en `docs/cobranzas/agencias.js`). **Arranca apagado**: se prende con «Chat con la Mutual» en Parámetros

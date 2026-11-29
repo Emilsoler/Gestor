@@ -230,13 +230,15 @@ tr.elegido td{background:#e9e9e9;color:#000;font-weight:600}
 .btn-m:hover{transform:scale(1.06)}
 .btn-m:focus-visible{outline:3px solid #000;outline-offset:4px;border-radius:12px}
 .btn-m .punto{position:absolute;top:-2px;right:-2px;width:16px;height:16px;border-radius:50%;background:var(--bad);border:2px solid #fff}
-/* Cartel sobre el botón: un óvalo y una flecha curva dibujados a mano (trazos irregulares) que señalan la «M», y un trazo de marcador tenue detrás de la letra. */
-.cartel-m{position:fixed;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));width:300px;height:230px;pointer-events:none}
-.cartel-dibujo{position:absolute;inset:0;width:300px;height:230px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
-.cartel-texto{position:absolute;left:52px;top:20px;width:200px;height:84px;display:grid;place-items:center;text-align:center;color:#111;font:700 15px/1.22 Georgia,"Times New Roman",serif}
+/* Cartel sobre el botón: un óvalo chico dibujado a mano, justo arriba de la «M», para no tapar la pantalla. La cruz, roja y blanca, para que se vea. */
+.cartel-m{position:fixed;right:6px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:160px;height:96px;pointer-events:none}
+.cartel-dibujo{position:absolute;inset:0;width:160px;height:96px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+.cartel-texto{position:absolute;left:11px;top:13px;width:134px;height:54px;display:grid;place-items:center;text-align:center;color:#111;font:700 18px/1.2 Georgia,"Times New Roman",serif}
 .cartel-texto p{margin:0}
-.cartel-texto b{font-size:20px;letter-spacing:-.02em}
-.cartel-x{pointer-events:auto;position:absolute;left:244px;top:0;width:32px;height:32px;padding:0;border:0;background:none;color:#111;font:700 22px/1 Georgia,serif;cursor:pointer}
+.cartel-x{pointer-events:auto;position:absolute;right:0;top:-8px;width:36px;height:36px;padding:3px;border:0;background:none;cursor:pointer}
+.cartel-x svg{display:block;width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.cartel-x circle{fill:#d3121a;stroke:#fff;stroke-width:2}
+.cartel-x path{stroke:#fff;stroke-width:3;stroke-linecap:round}
 .chat-panel{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(390px,calc(100vw - 32px));height:min(560px,calc(100dvh - 96px));display:flex;flex-direction:column;
   background:#fff;border:1.5px solid #000;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.3);overflow:hidden}
 .chat-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#000;color:#fff}
