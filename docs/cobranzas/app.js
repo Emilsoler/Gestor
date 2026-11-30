@@ -2516,8 +2516,8 @@ function renderMenu() {
   m.innerHTML = `<div class="scrim claro" data-m="cerrar"></div>
   <div class="menu" role="menu" aria-label="Cuenta y opciones">
    <div class="menu-quien"><b>${esc(D.acceso?.nombre || 'Mi cuenta')}</b><span class="hint">${esc(D.usuario?.email || '')}</span></div>
-   <button class="op solo-movil" role="menuitem" data-m="mensajes">Modelos de mensaje</button>
-   <button class="op solo-movil" role="menuitem" data-m="ajustes">Ajustes</button>
+   <button class="op" role="menuitem" data-m="mensajes">Modelos de mensaje</button>
+   <button class="op" role="menuitem" data-m="ajustes">Ajustes</button>
    <button class="op" role="menuitem" data-m="exportar">Descargar deudores en Excel</button>
    <a class="op" role="menuitem" href="${JUICIOS}" target="_blank" rel="noopener">Abrir el gestor de juicios</a>
    ${S.instalar ? '<button class="op" role="menuitem" data-m="instalar">Instalar la app en este dispositivo</button>' : ''}
@@ -2722,8 +2722,6 @@ document.addEventListener('keydown', (e) => {
 $('#fOrden').innerHTML = opciones([['deuda', 'Mayor deuda'], ['mora', 'Más días de mora'], ['proximo', 'Lo más urgente'], ['pago', 'Último pago más viejo'], ['nombre', 'Nombre (A–Z)']], S.orden);
 for (const v of Object.keys(VISTAS)) $('#v_' + v).onclick = () => verVista(v);
 $('#btnNuevo').onclick = $('#fabNuevo').onclick = () => abrirPanel('nuevo');
-$('#btnMensajes').onclick = () => abrirPanel('mensajes');
-$('#btnAjustes').onclick = () => abrirPanel('ajustes');
 $('#btnChat').onclick = () => { S.menu = false; renderMenu(); abrirChat(S.abierto ? deudor(S.abierto) : null); };
 $('#btnCuenta').onclick = () => { S.menu = !S.menu; renderMenu(); };
 movil.addEventListener('change', () => render());

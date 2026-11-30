@@ -403,7 +403,8 @@ test('nuevo deudor con sus cuotas impagas', async () => {
 });
 
 test('modelos de mensaje y ajustes', async () => {
-  await page.click('#btnMensajes');
+  await page.click('#btnCuenta');
+  await page.click('[data-m="mensajes"]');
   await page.waitForSelector('[data-k="modelos.aviso.titulo"]');
   assert.doesNotMatch(await page.locator('.campos').textContent(), /deuda_sistema/);
   await page.fill('[data-k="modelos.aviso.titulo"]', 'Aviso de deuda (1)');
@@ -411,7 +412,8 @@ test('modelos de mensaje y ajustes', async () => {
   await toast(page, 'Modelo guardado');
   assert.equal(sql(`select titulo from public.modelos_mensaje where id = 'aviso'`), 'Aviso de deuda (1)');
   await cerrar(page);
-  await page.click('#btnAjustes');
+  await page.click('#btnCuenta');
+  await page.click('[data-m="ajustes"]');
   await page.waitForSelector('[data-k="aj.contado_pct"]');
   assert.equal(await page.locator('[data-k="aj.tasa_sistema"]').count(), 0, 'sin la tasa del sistema de la Mutual');
   await page.fill('[data-k="aj.contado_pct"]', '75');
