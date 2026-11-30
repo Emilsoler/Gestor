@@ -1311,3 +1311,13 @@ Sellado y Arancel del Registro. Arancel mínimo, seguro, administrativos, cuota 
 **Cuotas en botones y texto de la Mutual** (29/11/2026, pedido de la persona): con «cuota que quiere pagar», los plazos ya no salen
 en una tabla: son las mismas teclas de «Elegí el plazo», cada una con la cuota y el monto al que llega (reemplaza lo que dicen las notas
 anteriores sobre la tabla). En el panel, el plegado «Cambiar el monto o la tasa» ya no lleva «(solo la Mutual)».
+
+**Solapa «Vehículos» del panel máster** (30/11/2026, pedido de la persona): consulta del precio de InfoAuto, solo para las cuentas
+máster y los miembros, con la misma búsqueda que Créditos y Cobros → Vehículo (`docs/agencias/master/vehiculos.js`; Marca → Modelo →
+Año → Versión → Precio y búsqueda por nombre). No guarda nada. Usa la función `infoauto`, que ahora pregunta con `panel_acceso`: una
+cuenta «solo panel» llega únicamente a las rutas de búsqueda y precios (`SOLO_PRECIOS`); las agencias siguen sin acceso. Publicar:
+`deploy_edge_function` de `infoauto` (`verify_jwt: true`, `index.ts` y `foto.js`) y subir la app.
+**Foto** (mismo día, pedido de la persona): arriba a la derecha, la foto del modelo (en el celular, debajo del buscador). Se pide con
+`/models/{codia}/foto`, que no es una ruta de InfoAuto: la función la devuelve como `data:image/…`, sin la dirección original (la CSP
+no cambia). `infoauto/foto.js` es copia exacta de `agencias/foto.js`; `AGENCIAS_FOTOS=no` también la apaga acá. Prueba: `panel-vehiculos.test.mjs` (stack y
+`serve.mjs`).

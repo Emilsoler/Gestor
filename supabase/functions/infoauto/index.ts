@@ -9,6 +9,9 @@
 // El token se guarda en public.infoauto_token y se reutiliza (dura 1 hora; se renueva con el refresh token
 // de 24 horas). Pedir un token nuevo en cada consulta se considera mal uso de la API.
 // No se permiten las rutas que bajan el catálogo completo (/batch/, /brands/download/).
+// foto.js es copia exacta de supabase/functions/agencias/foto.js (lo comprueban las pruebas).
+import { MAX_FOTO, base64, tipoImagen, urlDeFoto } from './foto.js';
+
 const URL_BASE = Deno.env.get('SUPABASE_URL') || '';
 const CLAVE_SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const API = (Deno.env.get('INFOAUTO_API') || 'https://api.infoauto.com.ar').replace(/\/+$/, '');
@@ -43,9 +46,43 @@ const PERMITIDAS = [
   /^\/models\/\d{1,10}\/(list_price|prices\/|as_codia|photos\/|features\/)$/, /^\/features\/$/, /^\/features\/\d+\/choices\/$/,
 ];
 
-/** El pedido a la base con la sesión de la persona (misma barrera que el resto de la app). */
+// Una cuenta «solo panel máster» (migración 0057) usa la solapa «Vehículos»: solo la búsqueda y los precios. El resto de
+// lo permitido arriba (fichas, fotos…) queda para los miembros del gestor.
+const SOLO_PRECIOS = [
+  /^\/brands\/$/, /^\/brands\/\d+\/groups\/$/, /^\/brands\/\d+\/groups\/\d+\/models\/$/, /^\/search\/$/,
+  /^\/models\/\d{1,10}\/(list_price|prices\/)$/,
+];
+
+// «/models/{codia}/foto» no es una ruta de InfoAuto: pide la foto ya convertida en imagen. La app no puede mostrar
+// direcciones de otros sitios (CSP), y así tampoco recibe la dirección original.
+const PEDIDO_FOTO = /^\/models\/(\d{1,10})\/foto$/;
+// El mismo corte que las agencias: si InfoAuto pide no usar las fotos, AGENCIAS_FOTOS=no las apaga en los dos lados.
+const FOTOS = (Deno.env.get('AGENCIAS_FOTOS') || 'si').toLowerCase() !== 'no';
+
+/** La foto del modelo como data:image/…;base64, o null. Cualquier falla es «sin foto»: el precio no depende de esto. */
+async function fotoDe(codia: string): Promise<string | null> {
+  if (!FOTOS) return null;
+  try {
+    const { status, cuerpo } = await consulta(`/models/${codia}/photos/`, {});
+    const url = status < 400 ? urlDeFoto(cuerpo, `${API}/`) : null;
+    if (!url) return null;
+    // Si la foto está en la misma API, va con el token; si es de otro servidor, sin nada.
+    const mismaApi = new URL(url).host === new URL(API).host;
+    const r = await fetch(url, { headers: mismaApi ? { authorization: `Bearer ${await accessToken()}` } : {}, signal: AbortSignal.timeout(15_000) });
+    if (!r.ok || Number(r.headers.get('content-length') || 0) > MAX_FOTO) return null;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    const tipo = bytes.length <= MAX_FOTO ? tipoImagen(bytes) : null;
+    return tipo ? `data:${tipo};base64,${base64(bytes)}` : null;
+  } catch (e) {
+    console.error(JSON.stringify({ infoauto: 'foto', error: (e as Error)?.name }));
+    return null;
+  }
+}
+
+/** El pedido a la base con la sesión de la persona. `panel_acceso` autoriza a los miembros y a las cuentas máster;
+ *  a cualquier otra cuenta (una agencia, por ejemplo) la puerta de la API la rechaza antes. */
 async function miAcceso(jwt: string) {
-  const r = await fetch(`${URL_BASE}/rest/v1/rpc/mi_acceso`, {
+  const r = await fetch(`${URL_BASE}/rest/v1/rpc/panel_acceso`, {
     method: 'POST',
     headers: { apikey: clavePublica(), authorization: `Bearer ${jwt}`, 'content-type': 'application/json', accept: 'application/json' },
     body: '{}',
@@ -153,6 +190,7 @@ export async function manejar(req: Request): Promise<Response> {
   if (!jwt) return responder({ error: 'sin_sesion', mensaje: 'Falta iniciar sesión.' }, 401, cors);
   const a = await miAcceso(jwt);
   if (a.status === 401) return responder({ error: 'sin_sesion', mensaje: 'La sesión venció: volvé a ingresar.' }, 401, cors);
+  if (a.status === 403) return responder({ error: 'sin_acceso', mensaje: 'Esta cuenta no está autorizada para usar la app.' }, 403, cors);
   if (a.status !== 200) return responder({ error: 'base', mensaje: 'No se pudo consultar la base de datos. Probá de nuevo en un momento.' }, 502, cors);
   if (!a.acceso?.autorizado) return responder({ error: 'sin_acceso', mensaje: 'Esta cuenta no está autorizada para usar la app.' }, 403, cors);
   if (a.acceso.clave_temporal) return responder({ error: 'clave_temporal', mensaje: 'Antes de consultar, elegí tu contraseña definitiva.' }, 403, cors);
@@ -160,7 +198,10 @@ export async function manejar(req: Request): Promise<Response> {
   let pedido: any;
   try { pedido = await req.json(); } catch { return responder({ error: 'pedido', mensaje: 'El pedido no se pudo leer.' }, 400, cors); }
   const ruta = String(pedido?.ruta ?? '');
-  if (!PERMITIDAS.some((re) => re.test(ruta))) return responder({ error: 'ruta', mensaje: 'Esa consulta no está permitida.' }, 400, cors);
+  const permitidas = a.acceso.miembro === true ? PERMITIDAS : SOLO_PRECIOS;
+  const foto = ruta.match(PEDIDO_FOTO);
+  if (foto) return responder({ ruta, resultado: { foto: await fotoDe(foto[1]) } }, 200, cors);
+  if (!permitidas.some((re) => re.test(ruta))) return responder({ error: 'ruta', mensaje: 'Esa consulta no está permitida.' }, 400, cors);
 
   try {
     const r = await consulta(ruta, pedido?.params || {});

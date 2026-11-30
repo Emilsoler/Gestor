@@ -162,3 +162,39 @@ label.f{min-width:0}
 .ag-logo-botones label:focus-within{outline:2px solid #2563eb;outline-offset:2px}
 .ag-tabla .tabla.ag-lista td.num{white-space:nowrap;width:1%;overflow-wrap:normal}
 .ag-tabla .tabla.ag-lista td{padding-left:4px;padding-right:4px}
+
+/* Vehículos (precio InfoAuto): cinco columnas como en Créditos y Cobros; en el celular se apilan. */
+.va-card{display:grid;gap:12px}
+.va-cab{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;justify-content:space-between}
+.va-cab-izq{flex:1 1 260px;display:flex;flex-direction:column;gap:12px;justify-content:center;min-width:0}
+.va-foto{flex:0 0 100%;display:grid;place-items:center;align-content:center;gap:2px;margin:0;min-height:150px;padding:6px;border:1px solid var(--line-soft);border-radius:var(--r-s);background:var(--sunken);color:var(--muted);font-size:13px;text-align:center}
+.va-foto img{max-width:100%;height:170px;object-fit:contain;border-radius:6px}
+.va-foto figcaption{font-size:11px}
+.va-foto.con-foto{background:#fff}
+.va-foto-vacia{display:none;border-style:dashed}
+@media (min-width:620px){.va-foto{flex:0 0 280px}.va-foto-vacia{display:grid}}
+.va-buscar{display:flex;gap:8px;align-items:center;max-width:460px}
+.va-buscar input{flex:1;min-width:0}
+.va-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.va-col{display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-s);padding:10px 8px}
+.va-col h4{margin:0 4px;font-size:15px}
+.va-col .va-filtro{width:100%;min-height:0;padding:7px 10px;font-size:16px;border:1px solid var(--line);border-radius:var(--r-s);background:#fff;color:#000}
+.va-lista{display:grid;align-content:start;gap:1px;max-height:260px;overflow-y:auto;position:relative}
+.va-item{display:grid;gap:1px;border:0;background:none;color:var(--fg);padding:7px 8px;border-radius:6px;cursor:pointer;text-align:left;width:100%;font:inherit;font-size:14px;overflow-wrap:anywhere}
+.va-item:hover{background:#e7e7e7}
+.va-item.elegida,.va-item.elegida:hover{background:#000;color:#fff;font-weight:600}
+.va-item b{font-weight:500}
+.va-item .sub{font-size:12px;color:var(--muted);font-weight:400}
+.va-item.elegida .sub{color:#d9d9d9}
+.va-item[data-a="vh-precio"]{grid-template-columns:auto 1fr;gap:10px}
+.va-item[data-a="vh-precio"] .mono{white-space:nowrap}
+.va-plata{text-align:right}
+.va-item .mono{white-space:nowrap}
+.va-nada{margin:4px;font-size:13px}
+.va-resumen{display:grid;gap:3px;text-align:center;background:#000;color:#fff;border-radius:16px;padding:14px 12px;overflow-wrap:anywhere}
+.va-resumen .hint{color:#d9d9d9}
+.va-resumen strong{font-size:clamp(30px,9vw,44px);line-height:1.15;color:#ffc61a}
+@media (min-width:900px){
+  .va-cols{grid-template-columns:minmax(0,.9fr) minmax(0,.9fr) minmax(78px,.55fr) minmax(0,1.5fr) minmax(190px,1.15fr)}
+  .va-lista{max-height:min(60vh,500px)}
+}

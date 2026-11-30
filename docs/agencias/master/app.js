@@ -6,19 +6,22 @@ import {
   D, modoPanel, iniciar, reconectar, entrar, salir, cambiarClave, alCambiar, mensaje,
   leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   logosAgencias, guardarLogoAgencia, quitarLogoAgencia,
+  consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130a';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130a';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130a';
-import { armarAsentimiento } from './asentimiento.js?v=20261130a';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130b';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130b';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130b';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130b';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130b';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130b';
+import { armarAsentimiento } from './asentimiento.js?v=20261130b';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
 const agVacio = () => ({
   rap: nuevaRapida(),
+  veh: nuevoVehiculos(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
   datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
@@ -83,7 +86,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261130a');
+    nuevo ||= import('../app.js?v=20261130b');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -107,6 +110,15 @@ function render() {
   else if (!S.ag.datos) {
     if (!S.ag.cargando && !S.ag.error) setTimeout(cargarAgencias);
     if (S.ag.error) { main.hidden = false; main.innerHTML = vistaAgencias(); }
+  }
+  if (S.ag.tab === 'vehiculos' && S.ag.datos) {
+    // Las marcas se piden recién al abrir la solapa; si fallan, queda el botón «Reintentar».
+    if (!S.ag.veh.marcas && !S.ag.veh.marcasCargando && !S.ag.veh.marcasError) setTimeout(vehiculos.marcas);
+    // Cada lista muestra lo que está elegido (si no, una marca del fondo queda fuera de vista).
+    main.querySelectorAll('.va-lista').forEach((l) => {
+      const x = l.querySelector('.elegida');
+      if (x) l.scrollTop = Math.max(0, x.offsetTop - l.clientHeight / 2);
+    });
   }
   // Las barras se dibujan sin estilos en línea (la política de seguridad no los deja): el ancho va después.
   main.querySelectorAll('[data-ancho]').forEach((el) => { el.style.width = Math.max(0, Math.min(100, +el.dataset.ancho || 0)) + '%'; });
@@ -169,7 +181,7 @@ function vistaAgencias() {
   const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
   // El estado y las agencias conectadas van debajo de las solapas, para que las solapas no se muevan de lugar.
   const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
-  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx) : '') + htmlAgencias(G.datos, { ...G, vistas: { rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
+  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx) : '') + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
 }
 
 async function cargarAgencias() {
@@ -328,7 +340,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130b');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -626,6 +638,13 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[data-dirgastos]')) S.ag.dir.gastosAbierto = e.target.open; }, true);
 
+// ───────────────────────── Vehículos (precio InfoAuto) ─────────────────────────
+const vehiculos = controlVehiculos({
+  veh: () => S.ag.veh, render: () => render(),
+  limpiar: () => { S.ag.veh = { ...nuevoVehiculos(), marcas: S.ag.veh.marcas }; render(); window.scrollTo({ top: 0 }); },
+  api: { una: consultarInfoAuto, todo: consultarInfoAutoTodo, mensaje },
+});
+
 // ───────────────────────── Cotización rápida ─────────────────────────
 function accionRapida(act) {
   const R = S.ag.rap, a = S.ag.datos?.ajustes || {};
@@ -651,6 +670,8 @@ document.addEventListener('submit', async (e) => {
     await unaVez(b, async () => {
       try { mostrar(await entrar($('#i_email').value, $('#i_clave').value)); } catch (err) { errorIngreso(mensaje(err, 'no se pudo ingresar')); }
     });
+  } else if (f.id === 'fVehiculoPanel') {
+    await vehiculos.buscar();
   } else if (f.id === 'fClave') {
     const a = $('#n_clave').value, r = $('#n_clave2').value;
     if (a.length < CLAVE_MIN) { errorIngreso(`La contraseña tiene que tener al menos ${CLAVE_MIN} caracteres.`); return; }
@@ -671,6 +692,7 @@ document.addEventListener('click', async (e) => {
   const act = a?.dataset.a || '';
   if (act.startsWith('ag-')) await unaVez(a, (b) => accionAgencias(act, b));
   else if (act.startsWith('mr-')) accionRapida(act);
+  else if (act.startsWith('vh-')) await vehiculos.accion(act, a);
   else if (act.startsWith('dr-')) await directa.accion(act, a);
 });
 
@@ -682,6 +704,8 @@ function escrito(el) {
 }
 document.addEventListener('input', (e) => {
   const k = escrito(e.target);
+  // Los dos buscadores de las listas filtran mientras se escribe (el foco y el cursor se conservan al redibujar).
+  if (k === 'ag.veh.fm' || k === 'ag.veh.fv') render();
   if (k?.startsWith('ag.gen.p.vehiculo.') && S.ag.gen) guardarVehiculo(S.ag.gen);
   if (k?.startsWith('ag.gen.')) { const f = $('#genFaltan'); if (f && S.ag.gen) f.innerHTML = htmlFaltanGen(S.ag.gen); }
 });

@@ -2,18 +2,18 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261130a';
-import { icono, rotuloMenu } from '../iconos.js?v=20261130a';
+import { esLogo, iniciales } from '../perfil.js?v=20261130b';
+import { icono, rotuloMenu } from '../iconos.js?v=20261130b';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261130a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130b';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130b';
+import { faltanAsentimiento } from './asentimiento.js?v=20261130b';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
 export const MOSTRADOR = '00000000-0000-0000-0000-000000000000';
-export const TABS_AGENCIAS = [['nuevo', 'Nuevo crédito'], ['directo', 'Prenda directa'], ['rapida', 'Cotización rápida'], ['solicitudes', 'Solicitudes'], ['chats', 'Chats'], ['parametros', 'Parámetros'], ['agencias', 'Agencias'], ['cotizaciones', 'Cotizaciones'], ['estadisticas', 'Estadísticas']];
+export const TABS_AGENCIAS = [['nuevo', 'Nuevo crédito'], ['directo', 'Prenda directa'], ['rapida', 'Cotización rápida'], ['vehiculos', 'Vehículos'], ['solicitudes', 'Solicitudes'], ['chats', 'Chats'], ['parametros', 'Parámetros'], ['agencias', 'Agencias'], ['cotizaciones', 'Cotizaciones'], ['estadisticas', 'Estadísticas']];
 
 /** El color del BCRA como un círculo (pedido de la persona, nov 2026: sin el texto de lo que vio la agencia).
  *  Sin antecedentes va en amarillo, como la agencia lo ve («Sujeto a revisión»); el nombre queda para lectores de pantalla. */
@@ -346,6 +346,8 @@ export function htmlAgencias(A, est) {
     cuerpo = est.vistas.directa(est.dir, A.ajustes);
   } else if (est.tab === 'rapida') {
     cuerpo = est.vistas.rapida(est.rap, A);
+  } else if (est.tab === 'vehiculos') {
+    cuerpo = est.vistas.vehiculos(est.veh);
   } else if (est.tab === 'chats') {
     cuerpo = htmlChats(est.chat || {}, A.ajustes, A);
   } else if (est.tab === 'parametros') {
