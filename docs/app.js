@@ -5,7 +5,6 @@ import {
   crearAcuerdo, actualizarAcuerdo, borrarAcuerdo,
   crearPlantilla, guardarPlantilla, borrarPlantilla,
   crearEscrito, actualizarAgenda, preguntarAClaude, leerChat, guardarChat, leerDeudor,
-  leerJueces, guardarJueces,
 } from './datos.js';
 import { leerArchivo, buscar as buscarJuez, htmlResultados } from './jueces.js';
 import { idNuevo, nuevaLiquidacion, cobradoRubro, totalPago, liqNormal, liqCalc, importe, pesos, enCelda, planillaExcel } from './liquidacion.js';
@@ -464,41 +463,30 @@ function vistaLiq() {
   }).join('') + `</div>`;
 }
 
-// Jueces de Paz: el listado se pide la primera vez que se abre la pantalla y queda en memoria (no en el dispositivo).
-const JP = { lista: undefined, error: '', pidiendo: false, uid: '' };
+// Jueces de Paz: el listado es público y viaja con la app; se lee la primera vez que se abre la pantalla.
+const JP = { lista: null, error: false, pidiendo: false };
 const MAX_ABIERTAS = 3; // con pocos resultados se muestran ya desplegados
 async function pedirJueces() {
   if (JP.pidiendo) return;
-  JP.pidiendo = true; JP.error = '';
-  try { JP.lista = await leerJueces(); } catch (e) { console.error(e); JP.error = mensaje(e, 'no se pudo leer el listado'); }
+  JP.pidiendo = true; JP.error = false;
+  try {
+    const r = await fetch('jueces-de-paz.json');
+    if (!r.ok) throw new Error(`jueces-de-paz.json: ${r.status}`);
+    JP.lista = leerArchivo(await r.text());
+  } catch (e) { console.error(e); JP.error = true; }
   JP.pidiendo = false;
   if (S.view === 'jueces') render();
 }
-const botonCargarJueces = (texto) => `<label class="btn juez-carga">${texto}<input type="file" id="fJueces" class="vh" accept=".json,application/json"></label>`;
 function vistaJueces() {
-  if (JP.uid !== (D.usuario?.id || '')) { JP.uid = D.usuario?.id || ''; JP.lista = undefined; JP.error = ''; }
-  if (JP.error) return `<div class="empty"><b>No se pudo abrir el listado</b>${esc(JP.error)} <button type="button" class="btn" data-jueces="reintentar">Probar de nuevo</button></div>`;
-  if (JP.lista === undefined) { pedirJueces(); return '<div class="empty"><b>Cargando el listado…</b></div>'; }
-  if (!JP.lista) return `<div class="empty"><b>Falta cargar el listado</b>Elegí el archivo «jueces-de-paz.json». Se hace una sola vez y queda para todos tus dispositivos. ${botonCargarJueces('Cargar listado')}</div>`;
+  if (JP.error) return '<div class="empty"><b>No se pudo abrir el listado</b>Revisá la conexión. <button type="button" class="btn" data-jueces="reintentar">Probar de nuevo</button></div>';
+  if (!JP.lista) { pedirJueces(); return '<div class="empty"><b>Cargando el listado…</b></div>'; }
   const hallados = buscarJuez(JP.lista.entradas, S.q);
   // Si la pantalla se redibuja sola, lo que estaba desplegado sigue desplegado.
   const desplegadas = new Set([...document.querySelectorAll('#main details.juez[open] summary')].map((s) => s.textContent));
   setTimeout(() => document.querySelectorAll('#main details.juez summary').forEach((s) => { if (desplegadas.has(s.textContent)) s.parentElement.open = true; }));
-  return `<p class="hint">${esc(JP.lista.fuente)}. Los datos pueden haber cambiado desde esa fecha.</p>${htmlResultados(hallados, !!S.q.trim() && hallados.length <= MAX_ABIERTAS)}<p>${botonCargarJueces('Reemplazar listado')}</p>`;
+  return `<p class="hint">${esc(JP.lista.fuente)}. Los datos pueden haber cambiado desde esa fecha.</p>${htmlResultados(hallados, !!S.q.trim() && hallados.length <= MAX_ABIERTAS)}`;
 }
-async function cargarJueces(input) {
-  const archivo = input.files?.[0];
-  if (!archivo) return;
-  let nuevo;
-  try { nuevo = leerArchivo(await archivo.text()); } catch (e) { toast(e.message); input.value = ''; return; }
-  try {
-    await guardarJueces(nuevo);
-    JP.lista = nuevo; toast('Listado cargado');
-  } catch (e) { console.error(e); toast(mensaje(e, 'no se pudo cargar el listado')); }
-  render();
-}
-document.addEventListener('change', (e) => { if (e.target.id === 'fJueces') cargarJueces(e.target); });
-document.addEventListener('click', (e) => { if (e.target.closest('[data-jueces="reintentar"]')) { JP.error = ''; render(); } });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-jueces="reintentar"]')) { JP.error = false; render(); } });
 
 function irA(v) {
   if (v === 'plantillas') { abrirPlantillas(); return; }

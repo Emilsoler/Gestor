@@ -333,9 +333,12 @@ Tarjeta «Jueces de Paz» del inicio (pedido de la persona del 29/11/2026, con l
 listado de Juzgados de Paz del Poder Judicial de Córdoba, con buscador por localidad, juez o departamento (sin tildes; primero la
 localidad). Cada juzgado se despliega con sus datos tal como figuran en el PDF, con teléfonos y correos para tocar.
 
-- **Los datos no van al repositorio** (traen celulares y correos, algunos personales): viven en `public.listado_jueces` (una fila,
-  `entradas` jsonb, solo miembros; sin historial). Se cargan o reemplazan desde la pantalla («Cargar listado» / «Reemplazar listado»)
-  con un archivo `jueces-de-paz.json`: `{formato: 'jueces-paz-1', fuente, entradas: [{n, d, t, r}]}` (`r`: remisión «X ver Y»).
+- **Los datos van en el repositorio** (`docs/jueces-de-paz.json`, decisión de la persona del 29/11/2026): el listado es público,
+  lo publica el Poder Judicial en justiciacordoba.gob.ar (OficinasJudiciales/juecesPaz). Es la única excepción a «acá no van datos»:
+  no sumar nada que no esté publicado ahí. Formato: `{formato: 'jueces-paz-1', fuente, entradas: [{n, d, t, r}]}` (`r`: «X ver Y»).
+- La tabla `public.listado_jueces` (0059) quedó sin uso: la primera versión cargaba los datos en la base (borrarla pide confirmación).
+- Para actualizarlo: rehacer el archivo con el PDF nuevo y subir `VERSION` en `sw.js`. El sitio oficial ya tenía en 11/2026 una versión
+  titulada junio 2026.
 - El archivo se arma por programa desde el PDF de Drive «Listado de jueces de paz.pdf» (`pdftotext -layout`), sin retipear datos.
   La primera versión es la de **mayo 2025**: 330 juzgados y 95 remisiones.
 - Código: `docs/jueces.js` (archivo, búsqueda y HTML) y `app.js` (`vistaJueces`). Prueba sin stack: `node --test tests/jueces.test.mjs`.

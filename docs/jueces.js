@@ -1,5 +1,4 @@
-// Jueces de Paz: el listado del Poder Judicial de Córdoba. Los datos no están en el repositorio (es público y el
-// listado trae celulares y correos, algunos personales): viven en `public.listado_jueces` y se cargan desde la app.
+// Jueces de Paz: el listado que publica el Poder Judicial de Córdoba (jueces-de-paz.json).
 // Acá, lo que no toca la red: controlar el archivo, buscar y dibujar.
 
 const FORMATO = 'jueces-paz-1';

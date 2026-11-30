@@ -665,7 +665,6 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .juez-txt{margin-top:8px;white-space:pre-line;overflow-wrap:anywhere;color:var(--soft);line-height:1.5}
 .juez-txt a{color:var(--accent)}
 .juez-ref{color:var(--muted);font-size:13px;padding:8px 14px}
-.juez-carga{display:inline-block;cursor:pointer}
 
 /* Bandas de las pantallas */
 .banda{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);height:clamp(96px,14vw,150px);background:#0b121c}
