@@ -910,3 +910,23 @@ body:has(#drawer:not([hidden])) #btnClaudeWeb,body:has(#menu:not([hidden])) #btn
 .ag-ver-datos{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:8px 0 0}
 .ag-ver-datos dt{color:var(--muted, #8a9a94);font-size:12.5px}
 .ag-ver-datos dd{margin:0}
+
+/* El plan vigente: cada cuota con su «Pagó»; el pago se abre debajo de la cuota. */
+.tabla td.cuota-acc{text-align:right;white-space:nowrap}
+.tabla tr.cuota-abre td{padding:4px 0 12px;white-space:normal}
+.tabla-plan .solo-cel{display:none}
+.cuota-pago{display:grid;gap:10px;background:var(--surface);border:1px solid rgba(166,224,126,.35);border-radius:var(--r-s);padding:12px}
+@media (max-width:640px){
+  .tabla.tabla-plan{min-width:0}
+  .tabla-plan .solo-cel{display:inline}
+  .tabla-plan thead{display:none}
+  .tabla-plan,.tabla-plan tbody{display:block;width:100%}
+  .tabla-plan tr[data-cuota-n]{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);align-items:center}
+  .tabla-plan tr[data-cuota-n] td{display:block;border:0;padding:0}
+  .tabla-plan tr[data-cuota-n] td:nth-child(1){min-width:22px;font-weight:600}
+  .tabla-plan tr[data-cuota-n] td:nth-child(2){text-align:left}
+  .tabla-plan tr[data-cuota-n] td:nth-child(4){display:none}
+  .tabla-plan tr[data-cuota-n] td:nth-child(5){grid-column:1/3}
+  .tabla-plan tr[data-cuota-n] td:nth-child(6){grid-column:3}
+  .tabla-plan tr.cuota-abre,.tabla-plan tr.cuota-abre td{display:block}
+}

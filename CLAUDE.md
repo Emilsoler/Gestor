@@ -508,6 +508,13 @@ una está adentro de la otra), `config.js`, `vendor/`, las tipografías, `liquid
   original: pagos, caída, liquidación y pase a juicio no cambian). Anularlo sin pagos saca esas cuotas; editar sus importes cambia las
   dos listas. Si ya tenía deuda, no se agregan cuotas: el acuerdo queda sobre esa deuda. Un deudor nuevo toma el interés de Ajustes
   (corre solo sobre cuotas vencidas). Por SQL, respetar la misma forma.
+- **«Pagó» en cada cuota del plan** (pedido de la persona del 30/11/2026: imputar directo a la cuota, como en los acuerdos del
+  gestor): en la pestaña Plan, cada cuota abre su pago ya completo (fecha de hoy, lo que falta, medio, recibo). El pago lleva
+  `cuota` (su número; 0, el anticipo) y `estadoPlan` lo aplica primero a esa cuota; lo que sobra y los pagos sin `cuota` cubren en
+  orden. Los rubros salen «como el plan» (`imputacionDelPlan`: en proporción a `base`; en un acuerdo directo, todo capital) y se
+  ven antes de guardar; es la única imputación que la app propone sola, porque la persona la pidió así. «Elegir los rubros» lleva
+  al formulario de Pagos con la cuota puesta. «Deshacer» elimina (con confirmación) los pagos cargados desde esa cuota; los demás
+  se eliminan en Pagos. En la liquidación original el capital sigue cancelando las cuotas por orden de vencimiento.
 - **WhatsApp**: la app arma el mensaje y abre `wa.me` con el número y el texto; **lo envía la
   persona**. No hay envío automático: la política de WhatsApp Business (app y API) prohíbe la
   cobranza de deudas, y las APIs no oficiales arriesgan el número. Nunca mandar mensajes masivos.

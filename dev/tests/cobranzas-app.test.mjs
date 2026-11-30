@@ -530,8 +530,42 @@ test('cargar un acuerdo directo: deudor nuevo, cuotas, monto y vencimientos', as
   await page.waitForSelector('[data-a="editar"]');
   d = deudorDe('PRUEBA ACUERDO DIRECTO');
   assert.ok(d.cuotas.every((c) => c.plan === d.planes[0].id));
-  // Anularlo sin pagos no deja deuda.
+  // «Pagó» en una cuota: el pago va a esa cuota (la 2, salteando la 1) y se puede deshacer.
   await tab(page, 'plan');
+  await page.click('tr[data-cuota-n="2"] [data-a="cuota-pago"]');
+  assert.equal(await page.inputValue('[data-k="f.cuotaPago.monto"]'), '150.000');
+  assert.match(norm(await page.textContent('#cuotaImp')), /Capital.*150\.000/);
+  if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/cuota-abierta.png', animations: 'disabled' });
+  await page.click('[data-a="cuota-guardar"]');
+  await toast(page, 'registrado');
+  await page.waitForSelector('tr[data-cuota-n="2"] [data-que="cuota:2"]');
+  d = deudorDe('PRUEBA ACUERDO DIRECTO');
+  assert.deepEqual(d.pagos.map((p) => [p.cuota, p.imp.capital, p.plan]), [[2, 150000, d.planes[0].id]]);
+  assert.match(await page.textContent('tr[data-cuota-n="2"]'), /Pagada/);
+  assert.match(await page.textContent('tr[data-cuota-n="1"]'), /Pendiente/);
+  if (process.env.CAPTURAS) {
+    await page.screenshot({ path: process.env.CAPTURAS + '/cuota-pagada.png', animations: 'disabled' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('tr[data-cuota-n="1"] [data-a="cuota-pago"]');
+    await page.locator('.cuota-pago').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.CAPTURAS + '/cuota-celular.png', animations: 'disabled' });
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.cuota-pago input, .cuota-pago button, .tabla-plan [data-a="cuota-pago"]')].every((e) => e.getBoundingClientRect().right <= innerWidth)), 'las cuotas entran en el celular');
+    await page.click('[data-a="cuota-cancelar"]');
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  // «Elegir los rubros» lleva al formulario de Pagos con la cuota puesta.
+  await page.click('tr[data-cuota-n="3"] [data-a="cuota-pago"]');
+  await page.click('[data-a="cuota-rubros"]');
+  assert.match(await page.textContent('.pago-form'), /se imputa a la cuota 3/);
+  assert.equal(await page.inputValue('[data-k="f.pago.monto"]'), '200.000');
+  await page.click('[data-a="pago-cancelar"]');
+  await tab(page, 'plan');
+  await page.click('[data-que="cuota:2"]');
+  await page.click('[data-a="cuota-deshacer"]');
+  await toast(page, 'Pago eliminado');
+  await page.waitForSelector('tr[data-cuota-n="2"] [data-a="cuota-pago"]');
+  assert.equal(deudorDe('PRUEBA ACUERDO DIRECTO').pagos.length, 0);
+  // Anularlo sin pagos no deja deuda.
   await page.click('[data-que="anular"]');
   await page.click('[data-a="plan-anular"]');
   await page.waitForSelector('[data-a="acuerdo-ficha"]');

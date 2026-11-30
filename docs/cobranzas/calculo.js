@@ -198,17 +198,39 @@ export function estadoPlan(plan, pagos, hoy, gracia = 5, caducidadDef = 2) {
   if (centavos(plan.anticipo) > 0) items.push({ n: 0, vto: fechaDe(plan.anticipo_vto) || fechaDe(plan.fecha) || hoy, importe: centavos(plan.anticipo) });
   for (const q of plan.cuotas || []) items.push({ n: entero(q.n) ?? items.length + 1, vto: fechaDe(q.vto) || '', importe: centavos(q.importe) });
   const delPlan = (pagos || []).filter((p) => p.plan && p.plan === plan.id);
-  let resto = delPlan.reduce((a, p) => a + centavos(totalPago(p)), 0);
-  const pagado = resto;
+  const pagado = delPlan.reduce((a, p) => a + centavos(totalPago(p)), 0);
+  // Un pago cargado desde una cuota (`cuota`: su número; 0, el anticipo) va primero a esa cuota. Lo que
+  // sobra, y los pagos que no dicen cuota, cubren en orden lo que falta.
+  const partes = items.map(() => []), libres = [];
+  for (const p of delPlan.map((x, i) => ({ x, i })).sort((a, b) => (a.x.fecha || '').localeCompare(b.x.fecha || '') || a.i - b.i).map((o) => o.x)) {
+    let monto = centavos(totalPago(p));
+    const k = entero(p.cuota) === null ? -1 : items.findIndex((it) => it.n === entero(p.cuota));
+    if (k >= 0) {
+      const usa = Math.max(0, Math.min(monto, items[k].importe - partes[k].reduce((a, q) => a + q.monto, 0)));
+      if (usa > 0) { partes[k].push({ monto: usa, fecha: fechaDe(p.fecha) || '', propio: p.id }); monto -= usa; }
+    }
+    if (monto > 0) libres.push({ monto, fecha: fechaDe(p.fecha) || '' });
+  }
+  items.forEach((it, k) => {
+    let falta = it.importe - partes[k].reduce((a, q) => a + q.monto, 0);
+    while (falta > 0 && libres.length) {
+      const usa = Math.min(falta, libres[0].monto);
+      partes[k].push({ monto: usa, fecha: libres[0].fecha }); falta -= usa; libres[0].monto -= usa;
+      if (!libres[0].monto) libres.shift();
+    }
+  });
   let impagas = 0, atrasado = 0, proxima = null;
-  const detalle = items.map((it) => {
-    const cubierto = Math.min(it.importe, Math.max(0, resto));
-    resto -= cubierto;
+  const detalle = items.map((it, k) => {
+    const cubierto = partes[k].reduce((a, q) => a + q.monto, 0);
     const falta = it.importe - cubierto;
     const tarde = falta > 0 && !!it.vto && diasEntre(it.vto, hoy) > gracia;
     if (tarde) { impagas++; atrasado += falta; }
     if (falta > 0 && !proxima) proxima = { n: it.n, vto: it.vto, importe: pesos(falta) };
-    return { n: it.n, vto: it.vto, importe: pesos(it.importe), cubierto: pesos(cubierto), estado: falta === 0 ? 'pagada' : cubierto > 0 ? 'parcial' : 'pendiente', atrasada: tarde };
+    return {
+      n: it.n, vto: it.vto, importe: pesos(it.importe), cubierto: pesos(cubierto), estado: falta === 0 ? 'pagada' : cubierto > 0 ? 'parcial' : 'pendiente', atrasada: tarde,
+      pago: falta === 0 ? partes[k].map((q) => q.fecha).sort().pop() || '' : '', // el día en que quedó pagada
+      propios: partes[k].filter((q) => q.propio).map((q) => q.propio), // los pagos cargados desde esta cuota
+    };
   });
   const total = items.reduce((a, it) => a + it.importe, 0);
   const caducidad = Math.max(1, entero(plan.caducidad) || caducidadDef);
@@ -220,6 +242,19 @@ export function estadoPlan(plan, pagos, hoy, gracia = 5, caducidadDef = 2) {
     impagas, atrasado: pesos(atrasado), proxima, caducidad, situacion, ultimoPago,
     pagadas: detalle.filter((x) => x.estado === 'pagada').length,
   };
+}
+/**
+ * La imputación de un pago de un plan: en la proporción de la deuda con que se armó (`base`); lo que no
+ * cierra por redondeo va a capital. En un acuerdo directo es todo capital.
+ */
+export function imputacionDelPlan(monto, base = {}) {
+  const partes = { capital: +base.capital || 0, intereses: +base.intereses || 0, honorarios: +base.honorarios || 0, ...(base.gastos || {}) };
+  const total = Object.values(partes).reduce((a, v) => a + Math.max(0, centavos(v)), 0), m = centavos(monto);
+  if (!(total > 0)) return { capital: pesos(m) };
+  const imp = {}; let asignado = 0;
+  for (const [k, v] of Object.entries(partes)) if (v > 0) { imp[k] = Math.floor(m * centavos(v) / total); asignado += imp[k]; }
+  imp.capital = (imp.capital || 0) + m - asignado;
+  return Object.fromEntries(Object.entries(imp).filter(([, v]) => v > 0).map(([k, v]) => [k, pesos(v)]));
 }
 export const planVigente = (d) => (d.planes || []).find((p) => p.estado === 'vigente') || null;
 

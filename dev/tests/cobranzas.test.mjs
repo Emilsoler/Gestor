@@ -8,7 +8,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql, sqlFalla, anon, entrar, crearCuenta, servicio } from './helpers.mjs';
 import {
-  liquidar, armarPlan, estadoPlan, promesa, resumen, detalleCuotas, cuotasImpagas, nombrePropio, sumarMeses, diasEntre, totalPago, cuotasAcuerdo, aplicarAcuerdo,
+  liquidar, armarPlan, estadoPlan, promesa, resumen, detalleCuotas, cuotasImpagas, nombrePropio, sumarMeses, diasEntre, totalPago, cuotasAcuerdo, aplicarAcuerdo, imputacionDelPlan,
 } from '../../docs/cobranzas/calculo.js';
 import { leerListado, lotes, aSql, verificarSql } from '../importar-listado.mjs';
 
@@ -439,4 +439,22 @@ test('acuerdo directo: cuotas, deuda propia, pagos y caída', () => {
   assert.equal(p2.directo, false);
   assert.equal(p2.deuda, 500000);
   assert.equal(con.cuotas.length, 1);
+});
+
+test('un pago cargado desde una cuota va a esa cuota; lo que sobra y los demás cubren en orden', () => {
+  const plan = { id: 'p', fecha: '2026-01-01', estado: 'vigente', cuotas: [1, 2, 3].map((n) => ({ n, vto: `2026-0${n + 1}-10`, importe: 100 })) };
+  const pago = (id, fecha, monto, cuota) => ({ id, fecha, plan: 'p', imp: { capital: monto }, ...(cuota == null ? {} : { cuota }) });
+  const de = (pagos) => estadoPlan(plan, pagos, '2026-03-01', 5, 2).items.map((x) => [x.cubierto, x.estado, x.pago, x.propios]);
+  assert.deepEqual(de([pago('a', '2026-02-01', 100, 3)]), [[0, 'pendiente', '', []], [0, 'pendiente', '', []], [100, 'pagada', '2026-02-01', ['a']]]);
+  // sin cuota: en orden, salteando la ya pagada
+  assert.deepEqual(de([pago('a', '2026-02-01', 100, 2), pago('b', '2026-02-05', 150)]), [[100, 'pagada', '2026-02-05', []], [100, 'pagada', '2026-02-01', ['a']], [50, 'parcial', '', []]]);
+  // lo que sobra de un pago de cuota pasa a las que faltan
+  assert.deepEqual(de([pago('a', '2026-02-01', 130, 2)]), [[30, 'parcial', '', []], [100, 'pagada', '2026-02-01', ['a']], [0, 'pendiente', '', []]]);
+  assert.equal(estadoPlan(plan, [pago('a', '2026-02-01', 100, 3)], '2026-03-01').pagado, 100);
+});
+
+test('imputación como el plan: en proporción, el redondeo a capital', () => {
+  assert.deepEqual(imputacionDelPlan(1239170, { capital: 7435020, intereses: 0, honorarios: 0, gastos: {} }), { capital: 1239170 });
+  assert.deepEqual(imputacionDelPlan(100, { capital: 2, intereses: 1 }), { capital: 66.67, intereses: 33.33 });
+  assert.deepEqual(imputacionDelPlan(50, {}), { capital: 50 });
 });

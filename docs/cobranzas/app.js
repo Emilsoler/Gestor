@@ -14,7 +14,7 @@ import {
 import { nuevaRefi, vto1Efectivo, estadoRefi, htmlEstadoRefi, htmlPlanRefi, datosCaso, restaurarCaso } from './refinanciacion.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, valorDeReferencia, htmlSimulador, htmlSimuladorManual, estadoSimuladorManual, htmlSimulacion, estadoSimulador, GASTOS_DEFECTO } from './vehiculos.js';
 import {
-  liquidar, resumen, armarPlan, cuotasAcuerdo, aplicarAcuerdo, estadoPlan, planVigente, sumarMeses, totalPago, TRAMOS, tramoDe, CADAS, nombrePropio, detalleCuotas, ES_FECHA,
+  liquidar, resumen, armarPlan, cuotasAcuerdo, aplicarAcuerdo, imputacionDelPlan, estadoPlan, planVigente, sumarMeses, totalPago, TRAMOS, tramoDe, CADAS, nombrePropio, detalleCuotas, ES_FECHA,
 } from './calculo.js';
 import {
   esc, hoy, iso, fmt, fmtLargo, fmtDia, nombreMes, mesDe, mesMas, plata, compacto, porciento, cuantos, telefonos, TIPOS_OPERACION,
@@ -27,7 +27,7 @@ import { nuevaDemanda, nuevoDemandado, demandaDesdeDeudor, estadoDemanda, datosD
 import { abrirChat } from './chat.js';
 import { nuevoDescuento, nuevoCheque, formDeFila, filaDeForm, liquidarDescuento, cartera, resumenCartera, cuandoVence, bancoDe, htmlLiquidacionDescuento, hojaDescuento, ESTADOS_CHEQUE } from './descuento.js';
 
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 const CLAVE_MIN = 10;
 const TIPOS_GESTION = ['Llamada', 'WhatsApp', 'Visita', 'Email', 'Carta documento', 'Promesa de pago', 'Nota'];
 const MEDIOS = ['Efectivo', 'Transferencia', 'Depósito', 'Cheque', 'Débito', 'Otro'];
@@ -1412,7 +1412,7 @@ async function accionCredito(act, b) {
 function fichaNueva(d) {
   return {
     liq: { fecha: hoy(), aVencer: false },
-    pago: null, plan: null, msg: null, edit: null, gasto: null, trasPago: false,
+    pago: null, cuotaPago: null, plan: null, msg: null, edit: null, gasto: null, trasPago: false,
     gest: { tipo: 'Llamada', fecha: hoy(), texto: '', pfecha: '', pmonto: '' },
     prox: { texto: d.proxima || '', vence: d.vence || '' },
     tasa: String(d.tasa), hon: String(d.hon_pct),
@@ -1583,7 +1583,7 @@ function tabPagos(d, r) {
         <label class="f">N° de recibo u OP<input ${atar('f.pago.recibo')} autocomplete="off"></label>
         <label class="f">Medio<select data-k="f.pago.medio">${opciones(MEDIOS, P.medio)}</select></label>
       </div>
-      ${r.plan ? `<label class="chk"><input type="checkbox" data-k="f.pago.plan" ${P.plan ? 'checked' : ''}> Es un pago del plan de pagos${r.ep.proxima ? ` (próxima: ${r.ep.proxima.n === 0 ? 'anticipo' : 'cuota ' + r.ep.proxima.n}, ${esc(plata(r.ep.proxima.importe))})` : ''}</label>` : ''}
+      ${r.plan ? `<label class="chk"><input type="checkbox" data-k="f.pago.plan" ${P.plan ? 'checked' : ''}> Es un pago del plan de pagos${P.cuota != null ? ` (se imputa a ${P.cuota === 0 ? 'el anticipo' : 'la cuota ' + P.cuota})` : r.ep.proxima ? ` (próxima: ${r.ep.proxima.n === 0 ? 'anticipo' : 'cuota ' + r.ep.proxima.n}, ${esc(plata(r.ep.proxima.importe))})` : ''}</label>` : ''}
       <p class="hint m0">Indicá a qué rubro corresponde cada parte del pago. El saldo es el de cada rubro al ${fmt(liq.fecha)}, antes de este pago (el capital incluye las cuotas que todavía no vencieron).</p>
       <div class="imp-lista">
         ${liq.rubros.map((rb) => `<div class="imp-fila"><div class="imp-n"><b>${esc(rb.nombre)}</b><span class="hint">Saldo ${esc(plata(rb.saldo))}</span></div><input class="celda-imp" ${atar('f.pago.imp.' + rb.id)} inputmode="decimal" data-importe data-saldo="${rb.saldo}" autocomplete="off" placeholder="0" aria-label="Imputar a ${esc(rb.nombre)}"><button class="btn small" data-a="pago-completar" data-id="${esc(rb.id)}" ${rb.saldo > 0 ? '' : 'disabled'}>Completar</button></div>`).join('')}
@@ -1598,7 +1598,7 @@ function tabPagos(d, r) {
     <p class="hint m0">Pagos totales o parciales: en cada uno indicás a qué rubros corresponde (capital, intereses, honorarios, gastos).</p></div>`}
   <div class="sec"><h4>Historial de pagos · ${esc(plata(suma(d.pagos, totalPago)))}</h4>
     ${lista.length ? `<ul class="pagos">${lista.map(({ p }) => `<li>
-      <div class="pago-top"><span class="mono">${fmt(p.fecha)}</span><b class="mono">${esc(plata(totalPago(p)))}</b>${p.plan ? '<span class="tag t-plan">plan</span>' : ''}<span class="hint">${esc([p.recibo ? 'Recibo ' + p.recibo : '', p.medio].filter(Boolean).join(' · '))}</span>
+      <div class="pago-top"><span class="mono">${fmt(p.fecha)}</span><b class="mono">${esc(plata(totalPago(p)))}</b>${p.plan ? `<span class="tag t-plan">plan${p.cuota != null ? ` · ${p.cuota === 0 ? 'anticipo' : 'cuota ' + p.cuota}` : ''}</span>` : ''}<span class="hint">${esc([p.recibo ? 'Recibo ' + p.recibo : '', p.medio].filter(Boolean).join(' · '))}</span>
         ${S.confirmar === 'pago:' + p.id ? `<span class="confirma"><button class="btn small danger" data-a="pago-borrar" data-id="${esc(p.id)}">Eliminar pago</button><button class="btn small" data-a="no">No</button></span>` : `<button class="x" data-a="confirmar" data-que="pago:${esc(p.id)}" aria-label="Eliminar el pago del ${fmt(p.fecha)}">×</button>`}</div>
       <div class="imps">${Object.entries(p.imp || {}).map(([k, v]) => `<span class="tag">${esc(nombreRubro(k))} ${esc(plata(+v || 0))}</span>`).join('')}</div>
       ${p.nota ? `<div class="hint">${esc(p.nota)}</div>` : ''}</li>`).join('')}</ul>` : '<p class="hint m0">Todavía no hay pagos registrados.</p>'}
@@ -1708,16 +1708,32 @@ function planVigenteHtml(d, r) {
   const estadoCuota = (x) => (x.estado === 'pagada' ? pill('Pagada', 's-ok') : x.atrasada ? pill(x.estado === 'parcial' ? 'Atrasada (parcial)' : 'Atrasada', 's-bad') : x.estado === 'parcial' ? pill('Parcial', 's-warn') : pill('Pendiente'));
   const confirma = S.confirmar === 'caer' ? `<div class="confirm"><span>${plan.directo ? '¿Dar por caído el acuerdo? Quedan como deuda sus cuotas (con intereses las vencidas), descontando los pagos que hizo.' : '¿Dar por caído el plan? Vuelve la deuda original (con sus intereses), descontando los pagos que hizo.'}</span><button class="btn small danger" data-a="plan-caer">Sí, dar por caído</button><button class="btn small" data-a="no">Cancelar</button></div>`
     : S.confirmar === 'anular' ? `<div class="confirm"><span>¿Anular el plan? Es para un plan cargado por error: los pagos quedan, imputados como estaban.${plan.directo ? (d.pagos.some((g) => g.plan === plan.id) ? ' La deuda de este acuerdo queda, descontados los pagos.' : ' Como no tiene pagos, también se saca la deuda de este acuerdo.') : ''}</span><button class="btn small danger" data-a="plan-anular">Sí, anular</button><button class="btn small" data-a="no">Cancelar</button></div>` : '';
+  const nombreCuota = (n) => (n === 0 ? 'el anticipo' : 'la cuota ' + n);
+  // Lo que se hace sobre una cuota, en su renglón: cargar su pago o deshacer el que se cargó desde ahí.
+  const accionCuota = (x) => {
+    if (x.estado !== 'pagada') return `<button class="btn small donebtn m0" data-a="cuota-pago" data-n="${x.n}" aria-label="Pagó ${nombreCuota(x.n)}">Pagó</button>`;
+    return x.propios.length ? `<button class="btn small" data-a="confirmar" data-que="cuota:${x.n}" aria-label="Deshacer el pago de ${nombreCuota(x.n)}">Deshacer</button>` : '';
+  };
+  const bajoCuota = (x) => {
+    if (S.f.cuotaPago?.n === x.n) return cuotaPagoHtml(d, r, x);
+    if (S.confirmar !== 'cuota:' + x.n) return '';
+    const suyos = d.pagos.filter((p) => x.propios.includes(p.id));
+    return `<div class="confirm"><span>¿Deshacer? Se elimina ${suyos.map((p) => `el pago de ${esc(plata(totalPago(p)))} del ${fmt(p.fecha)}`).join(' y ')}.</span><button class="btn small danger" data-a="cuota-deshacer" data-n="${x.n}">Sí, eliminar el pago</button><button class="btn small" data-a="no">No</button></div>`;
+  };
+  const filaPlan = (x) => {
+    const abajo = bajoCuota(x);
+    return `<tr data-cuota-n="${x.n}"><td>${x.n === 0 ? 'Anticipo' : x.n}</td><td class="mono">${fmt(x.vto)}</td><td class="num mono">${S.f.planImp && x.n > 0 ? `<input class="imp-cuota mono" data-k="f.planImp.${x.n}" value="${esc(S.f.planImp[x.n] ?? '')}" inputmode="decimal" data-importe autocomplete="off" aria-label="Importe de la cuota ${x.n}">` : esc(plata(x.importe))}</td><td class="num mono">${x.cubierto ? esc(plata(x.cubierto)) : '—'}</td><td>${estadoCuota(x)}${x.pago ? ` <span class="hint mono">${fmt(x.pago)}</span>` : ''}${x.estado === 'parcial' ? ` <span class="hint solo-cel">pagó ${esc(plata(x.cubierto))}</span>` : ''}</td><td class="cuota-acc">${S.f.planImp ? '' : accionCuota(x)}</td></tr>${abajo ? `<tr class="cuota-abre"><td colspan="6">${abajo}</td></tr>` : ''}`;
+  };
   return `<div class="sec">
     <div class="sec-cab"><h4>Plan del ${fmt(plan.fecha)}</h4>${pill(ep.situacion === 'atrasado' ? `${txt} · ${cuantos(ep.impagas, 'cuota', 'cuotas')}` : txt, cls)}</div>
     <p class="m0"><b>${esc(planDetalle(plan))}</b></p>
     <div class="progreso"><span class="barra"><i data-ancho="${pct.toFixed(1)}"></i></span><span class="mono">${esc(plata(ep.pagado))} de ${esc(plata(ep.total))}</span></div>
     <dl class="cifras"><div><dt>${plan.directo ? 'Total del acuerdo' : 'Deuda al armarlo'}</dt><dd>${esc(plata(+plan.deuda || 0))}</dd></div>${+plan.quita ? `<div><dt>Quita</dt><dd>${esc(plata(+plan.quita))}</dd></div>` : ''}${+plan.tasa ? `<div><dt>Interés de financiación</dt><dd>${porciento(plan.tasa)} mensual</dd></div>` : ''}<div><dt>Saldo del plan</dt><dd>${esc(plata(ep.saldo))}</dd></div></dl>
-    <div class="scrollx"><table class="tabla"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th><th class="num">Pagado</th><th>Estado</th></tr></thead><tbody>
-      ${ep.items.map((x) => `<tr><td>${x.n === 0 ? 'Anticipo' : x.n}</td><td class="mono">${fmt(x.vto)}</td><td class="num mono">${S.f.planImp && x.n > 0 ? `<input class="imp-cuota mono" data-k="f.planImp.${x.n}" value="${esc(S.f.planImp[x.n] ?? '')}" inputmode="decimal" data-importe autocomplete="off" aria-label="Importe de la cuota ${x.n}">` : esc(plata(x.importe))}</td><td class="num mono">${x.cubierto ? esc(plata(x.cubierto)) : '—'}</td><td>${estadoCuota(x)}</td></tr>`).join('')}
+    <div class="scrollx"><table class="tabla tabla-plan"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th><th class="num">Pagado</th><th>Estado</th><th aria-label="Pago"></th></tr></thead><tbody>
+      ${ep.items.map(filaPlan).join('')}
     </tbody></table></div>
     <div class="actions">${S.f.planImp ? '<button class="btn small primary" data-a="plan-guardar-imp">Guardar importes</button><button class="btn small" data-a="plan-editar-imp-no">Cancelar</button>' : '<button class="btn small" data-a="plan-editar-imp">Editar importes de las cuotas</button>'}</div>
-    <p class="hint m0">Cae con ${cuantos(ep.caducidad, 'cuota impaga', 'cuotas impagas')} (una cuota cuenta como impaga a los ${cuantos(aj.gracia, 'día', 'días')} de su vencimiento). Los pagos marcados “del plan” se aplican a sus cuotas en orden.${plan.nota ? ' ' + esc(plan.nota) : ''}</p>
+    <p class="hint m0">Cae con ${cuantos(ep.caducidad, 'cuota impaga', 'cuotas impagas')} (una cuota cuenta como impaga a los ${cuantos(aj.gracia, 'día', 'días')} de su vencimiento). Con «Pagó» el pago va a esa cuota; los demás pagos del plan cubren las cuotas en orden.${plan.nota ? ' ' + esc(plan.nota) : ''}</p>
     ${ep.situacion === 'para-caer' ? `<div class="nota choque" role="alert"><p><b>El plan está en condiciones de caer:</b> ${esc(cuantos(ep.impagas, 'cuota impaga', 'cuotas impagas'))}.</p></div>` : ''}
     ${ep.situacion === 'cumplido' ? '<div class="nota" role="status"><p><b>El plan está pagado.</b> Cerralo como cumplido: la deuda queda cancelada.</p></div>' : ''}
     <div class="actions">
@@ -1729,6 +1745,50 @@ function planVigenteHtml(d, r) {
     </div>
     ${confirma}
   </div>`;
+}
+
+/** El pago de una cuota, abierto debajo de ella: viene completo, solo hay que confirmarlo. */
+function cuotaPagoHtml(d, r, x) {
+  const C = S.f.cuotaPago;
+  return `<div class="cuota-pago"><b>Pago de ${x.n === 0 ? 'el anticipo' : 'la cuota ' + x.n}</b>
+    <div class="grid4">
+      <label class="f">Fecha<input type="date" ${atar('f.cuotaPago.fecha')} max="${hoy()}"></label>
+      <label class="f">Monto ($)<input ${atar('f.cuotaPago.monto')} inputmode="decimal" data-importe autocomplete="off"></label>
+      <label class="f">Medio<select data-k="f.cuotaPago.medio">${opciones(MEDIOS, C.medio)}</select></label>
+      <label class="f">N° de recibo u OP<input ${atar('f.cuotaPago.recibo')} autocomplete="off" placeholder="Opcional"></label>
+    </div>
+    <p class="hint m0" id="cuotaImp" aria-live="polite">${esc(textoImputacion(d, r))}</p>
+    <div class="actions"><button class="btn small primary" data-a="cuota-guardar">Guardar pago</button><button class="btn small" data-a="cuota-cancelar">Cancelar</button><span class="sep"></span><button class="btn small" data-a="cuota-rubros">Elegir los rubros</button></div></div>`;
+}
+const nombreImp = (d, k) => (k === 'capital' ? 'Capital' : k === 'intereses' ? 'Intereses' : k === 'honorarios' ? 'Honorarios' : d.gastos.find((g) => g.id === k)?.concepto || 'Gasto');
+/** A qué rubros va a ir el pago de la cuota, a la vista antes de guardarlo. */
+function textoImputacion(d, r) {
+  const monto = importe(S.f.cuotaPago?.monto);
+  if (!(monto > 0)) return '';
+  return 'Se imputa a: ' + Object.entries(imputacionDelPlan(monto, r.plan?.base || {})).map(([k, v]) => `${nombreImp(d, k)} ${plata(v)}`).join(' · ');
+}
+
+async function guardarCuota(d, b) {
+  const C = S.f.cuotaPago, plan = planVigente(d); if (!C || !plan) return;
+  if (!ES_FECHA.test(C.fecha || '')) { toast('Indicá la fecha del pago'); return; }
+  if (C.fecha > hoy()) { toast('La fecha del pago no puede ser posterior a hoy'); return; }
+  const monto = importe(C.monto);
+  if (!(monto > 0)) { toast('Indicá el monto del pago'); return; }
+  const pago = { id: idNuevo(), creado: ahora(), fecha: C.fecha, recibo: (C.recibo || '').trim(), medio: C.medio || '', imp: imputacionDelPlan(monto, plan.base || {}), plan: plan.id, cuota: C.n, nota: '' };
+  await conBoton(b, 'Guardando…', async () => {
+    try {
+      const res_ = await cambiarDeudor(d.id, (x) => {
+        // Si en otro dispositivo ya se pagó esa cuota o cambió el plan, no se carga dos veces.
+        const p = x.planes.find((y) => y.id === plan.id && y.estado === 'vigente');
+        const cuota = p && estadoPlan(p, x.pagos, hoy()).items.find((y) => y.n === pago.cuota);
+        if (!cuota || cuota.estado === 'pagada') return false;
+        x.pagos.push(pago);
+      });
+      S.f.cuotaPago = null; S.f.trasPago = !res_.sinCambios && telefonos(d).some((t) => t.wa);
+      toast(res_.sinCambios ? 'Esa cuota ya figura pagada: no se cargó otro pago' : `Pago de ${plata(monto)} registrado`);
+      renderFicha(false, true);
+    } catch (e) { toast(mensaje(e)); }
+  });
 }
 
 // ── Gestiones ──
@@ -1991,6 +2051,24 @@ async function accionFicha(a, b) {
       renderFicha(); return;
     }
     case 'pago-guardar': await guardarPago(d, b); return;
+    case 'cuota-pago': {
+      const x = res(d).ep?.items.find((y) => y.n === +b.dataset.n); if (!x) return;
+      S.confirmar = ''; F.trasPago = false;
+      F.cuotaPago = { n: x.n, fecha: hoy(), monto: enCelda(r2(x.importe - x.cubierto)), medio: 'Efectivo', recibo: '' };
+      renderFicha(); return;
+    }
+    case 'cuota-cancelar': F.cuotaPago = null; renderFicha(); return;
+    case 'cuota-guardar': await guardarCuota(d, b); return;
+    case 'cuota-rubros': { // el formulario de Pagos, con la cuota puesta, para repartir a mano
+      const C = F.cuotaPago, r = res(d); if (!C || !r.plan) return;
+      F.pago = { ...pagoNuevo(d, true), fecha: C.fecha, monto: C.monto, medio: C.medio, recibo: C.recibo, cuota: C.n };
+      F.cuotaPago = null; irATab('pagos'); return;
+    }
+    case 'cuota-deshacer': {
+      const x = res(d).ep?.items.find((y) => y.n === +b.dataset.n); if (!x?.propios.length) return;
+      S.confirmar = '';
+      await guardarDeudor((y) => { y.pagos = y.pagos.filter((p) => !x.propios.includes(p.id)); }, 'Pago eliminado', b); return;
+    }
     case 'pago-borrar': S.confirmar = ''; await guardarDeudor((x) => { x.pagos = x.pagos.filter((p) => p.id !== b.dataset.id); }, 'Pago eliminado', b); return;
 
     // Plan
@@ -2072,16 +2150,8 @@ async function accionFicha(a, b) {
   }
 }
 
-/** Reparte un monto en la proporción de la deuda con que se armó el plan (lo que no cierra por redondeo, a capital). */
-function repartir(monto, base) {
-  const partes = { capital: +base.capital || 0, intereses: +base.intereses || 0, honorarios: +base.honorarios || 0, ...(base.gastos || {}) };
-  const total = Object.values(partes).reduce((a, v) => a + Math.max(0, v), 0);
-  if (!(total > 0)) return { capital: enCelda(monto) };
-  const imp = {}; let asignado = 0;
-  for (const [k, v] of Object.entries(partes)) { if (v > 0) { const x = r2(Math.floor(monto * v / total * 100) / 100); imp[k] = x; asignado = r2(asignado + x); } }
-  imp.capital = r2((imp.capital || 0) + r2(monto - asignado));
-  return Object.fromEntries(Object.entries(imp).filter(([, v]) => v > 0).map(([k, v]) => [k, enCelda(v)]));
-}
+/** La imputación "como el plan", escrita como en los campos del formulario. */
+const repartir = (monto, base) => Object.fromEntries(Object.entries(imputacionDelPlan(monto, base)).map(([k, v]) => [k, enCelda(v)]));
 
 async function guardarPago(d, b) {
   const P = S.f.pago, dia = hoy();
@@ -2094,6 +2164,7 @@ async function guardarPago(d, b) {
   if (monto > 0 && Math.abs(monto - total) > 0.004) { toast(`La imputación suma ${plata(total)} y el pago es de ${plata(monto)}`); return; }
   const plan = P.plan ? planVigente(d) : null;
   const pago = { id: idNuevo(), creado: ahora(), fecha: P.fecha, recibo: (P.recibo || '').trim(), medio: P.medio || '', imp, plan: plan ? plan.id : '', nota: (P.nota || '').trim() };
+  if (plan && P.cuota != null) pago.cuota = P.cuota;
   await conBoton(b, 'Guardando…', async () => {
     try {
       await cambiarDeudor(d.id, (x) => { x.pagos.push(pago); });
@@ -2788,6 +2859,7 @@ document.addEventListener('input', (e) => {
   if (k === 'cred.filtro' || k === 'cred.chFiltro' || k === 'cred.veh.fm' || k === 'cred.veh.fv') { render(); return; }
   if (el.dataset.re) return; // fechas, casillas y listas: se redibuja con "change"
   if (k.startsWith('f.pago.')) actualizarPie();
+  if (k === 'f.cuotaPago.monto') { const x = deudor(S.abierto), el = $('#cuotaImp'); if (x && el) el.textContent = textoImputacion(x, res(x)); }
   else if (k.startsWith('f.plan.')) {
     // Quita en % o en pesos: al escribir una, la otra se borra (vale la última que se escribió).
     if (k === 'f.plan.quitaPct') { S.f.plan.quitaMonto = ''; const o = $('#pl_qm'); if (o) o.value = ''; }
