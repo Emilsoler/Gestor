@@ -2,13 +2,13 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261130g';
-import { icono, rotuloMenu } from '../iconos.js?v=20261130g';
+import { esLogo, iniciales } from '../perfil.js?v=20261130h';
+import { icono, rotuloMenu } from '../iconos.js?v=20261130h';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130g';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130g';
-import { faltanAsentimiento } from './asentimiento.js?v=20261130g';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130h';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130h';
+import { faltanAsentimiento } from './asentimiento.js?v=20261130h';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -349,7 +349,7 @@ export function htmlAgencias(A, est) {
   } else if (est.tab === 'vehiculos') {
     cuerpo = est.vistas.vehiculos(est.veh, A.ajustes);
   } else if (est.tab === 'chats') {
-    cuerpo = htmlChats(est.chat || {}, A.ajustes, A, est.logos);
+    cuerpo = htmlChats(est.chat || {}, A.ajustes, A, est.logos, est.conx);
   } else if (est.tab === 'parametros') {
     const p = est.p, campo = (k, t, extra = '') => `<label class="f">${esc(t)}<input data-k="ag.p.${k}" value="${esc(p[k] ?? '')}" inputmode="decimal" autocomplete="off"${extra}></label>`;
     cuerpo = `<section class="card">
@@ -522,14 +522,16 @@ function htmlHilo(C) {
 
 /** El formulario para escribirle primero a una agencia: se toca su tarjeta (con el logo) y se escribe el mensaje.
  *  Hay una tarjeta por vendedor activo; con más de uno en la agencia, abajo dice cuál es. */
-function htmlNuevoChat(C, A, logos) {
+function htmlNuevoChat(C, A, logos, conx) {
   const N = C.nuevo;
   if (!N) return '';
   const agencias = (A?.agencias || []).filter((x) => x.activa).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  // El punto es de cada vendedor, porque el mensaje le llega a ese usuario.
+  const conectado = (id) => (conx?.filas ? conx.filas.some((f) => f.vendedor_id === id && f.conectado) : null);
   const tarjetas = agencias.flatMap((x) => {
     const todos = vendedoresDe(A, x.id);
     return todos.filter((v) => v.activo).map((v) => `<button type="button" class="ag-dest" data-a="ag-chat-destino" data-id="${esc(v.id)}" aria-pressed="${N.vendedor === v.id}">
-      ${miniLogo(x, logos?.[x.id])}<span class="ag-dest-nombre">${esc(x.nombre)}</span>${todos.length > 1 ? `<span class="ag-dest-vend">${esc(v.nombre)}</span>` : ''}</button>`);
+      ${logoConPunto(x, logos?.[x.id], conectado(v.id))}<span class="ag-dest-nombre">${esc(x.nombre)}</span>${todos.length > 1 ? `<span class="ag-dest-vend">${esc(v.nombre)}</span>` : ''}</button>`);
   }).join('');
   return `<div class="ag-nuevo-chat">
     <span class="ag-dest-tit" id="agDestTit">Para: tocá una agencia</span>
@@ -539,7 +541,7 @@ function htmlNuevoChat(C, A, logos) {
     <div class="actions"><button class="btn primary" data-a="ag-chat-iniciar"${N.enviando ? ' disabled' : ''}>Enviar</button><button class="btn" data-a="ag-chat-nuevo">Cancelar</button></div></div>`;
 }
 
-export function htmlChats(C, ajustes, A, logos) {
+export function htmlChats(C, ajustes, A, logos, conx) {
   if (C.hilo) return htmlHilo(C);
   const apagado = ajustes && !ajustes.chat_habilitado;
   const filas = (C.lista || []).map((x) => {
@@ -557,7 +559,7 @@ export function htmlChats(C, ajustes, A, logos) {
   }).join('');
   return `${htmlAvisos(C)}
     <section class="card"><div class="card-cab"><h3>Conversaciones con las agencias</h3><div class="actions"><button class="btn small primary" data-a="ag-chat-nuevo">${C.nuevo ? 'Cancelar' : 'Nueva conversación'}</button><button class="btn small" data-a="ag-recargar">Actualizar</button></div></div>
-      ${htmlNuevoChat(C, A, logos)}
+      ${htmlNuevoChat(C, A, logos, conx)}
       ${apagado ? '<p class="aviso-chico m0">El chat está apagado: las agencias no ven el botón «M». Se prende en Parámetros → «Chat con la Mutual».</p>' : ''}
       ${C.error ? `<p class="aviso-chico" role="alert">${esc(C.error)}</p>` : ''}
       ${filas ? `<div class="ag-chats">${filas}</div>` : '<p class="hint m0">Todavía no hay conversaciones. Cuando una agencia te escriba desde el botón «M», aparece acá.</p>'}
@@ -592,22 +594,25 @@ export function haceTexto(seg) {
   return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
 }
 
-/** El cartel «3 agencias conectadas» con su luz (verde si hay alguna, roja si ninguna); al tocarlo se despliega quiénes son.
- *  `C = { filas, abierto }`; sin filas (la base todavía no lo tiene) no se muestra nada. Lleva `id="agConx"` para repintarlo solo. */
-export function htmlConectadas(C) {
+/** El logo con su punto arriba a la derecha: verde si está conectada, rojo si no. Sin el dato (`conectada` vacío), el logo solo. */
+const logoConPunto = (x, logo, conectada, detalle = '') => {
+  if (conectada == null) return miniLogo(x, logo);
+  const texto = detalle || (conectada ? 'Conectada ahora' : 'No está conectada');
+  return `<span class="ag-logo-punto">${miniLogo(x, logo)}<span class="ag-punto ${conectada ? 'verde' : 'roja'}" role="img" aria-label="${esc(texto)}" title="${esc(texto)}"></span></span>`;
+};
+
+/** Los logos de las agencias activas, siempre a la vista, cada uno con su punto (pedido de la persona del 30/11/2026: reemplaza la
+ *  lista desplegable). Van por nombre, así no cambian de lugar al conectarse. `C = { filas }`; sin filas (la base todavía no lo tiene)
+ *  no se muestra nada. Lleva `id="agConx"` para repintarlo solo. */
+export function htmlConectadas(C, logos) {
   if (!C || !C.filas) return '';
   const R = resumenConectadas(C.filas), n = R.conectadas.length;
   const titulo = n === 0 ? 'Ninguna agencia conectada' : n === 1 ? '1 agencia conectada' : `${n} agencias conectadas`;
   // Con más de una cuenta en la agencia, se dice cuáles de sus vendedores están (con una sola, el nombre sería el de la agencia otra vez).
   const quien = (g) => (g.vendedores.length > 1 ? g.vendedores.filter((v) => v.conectado).map((v) => v.vendedor).join(', ') : '');
-  const renglon = (g) => `<li class="ag-conx-fila"><span class="luz ${g.conectada ? 'verde' : 'roja'}" aria-hidden="true"></span>
-    <span class="ag-conx-quien"><b>${esc(g.nombre)}</b>${g.conectada && quien(g) ? `<span class="hint">${esc(quien(g))}</span>` : ''}</span>
-    <span class="hint">${g.conectada ? 'conectada ahora' : esc(haceTexto(g.hace))}</span></li>`;
-  const lista = C.abierto
-    ? (R.total ? `<ul class="ag-conx-lista">${[...R.conectadas, ...R.otras].map(renglon).join('')}</ul>` : '<p class="hint ag-conx-vacio">Todavía no hay agencias activas.</p>')
-    : '';
-  return `<section class="card ag-conx" id="agConx"><button type="button" class="ag-conx-cab" data-a="ag-conx" aria-expanded="${C.abierto ? 'true' : 'false'}">
-    <span class="luz ${n ? 'verde' : 'roja'}" aria-hidden="true"></span>
-    <span class="ag-conx-t"><b>${titulo}</b><span class="hint">usando el cotizador ahora · ${C.abierto ? 'tocá para cerrar' : 'tocá para ver quiénes son'}</span></span>
-    <span class="ag-conx-flecha" aria-hidden="true">${C.abierto ? '▲' : '▼'}</span></button>${lista}</section>`;
+  const detalle = (g) => `${g.nombre}: ${g.conectada ? `conectada ahora${quien(g) ? ` (${quien(g)})` : ''}` : haceTexto(g.hace)}`;
+  const tarjetas = [...R.conectadas, ...R.otras].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map((g) => `<li class="ag-conx-item" title="${esc(detalle(g))}">${logoConPunto(g, logos?.[g.id], g.conectada, detalle(g))}<span class="ag-conx-nombre">${esc(g.nombre)}</span></li>`).join('');
+  return `<section class="card ag-conx" id="agConx"><div class="card-cab"><h3>${titulo}</h3><span class="hint">verde: usando el cotizador ahora · rojo: no</span></div>
+    ${tarjetas ? `<ul class="ag-conx-logos">${tarjetas}</ul>` : '<p class="hint m0">Todavía no hay agencias activas.</p>'}</section>`;
 }

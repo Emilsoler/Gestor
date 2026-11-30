@@ -71,15 +71,14 @@ label.f{min-width:0}
 .luz{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none}
 .luz.verde{background:var(--ok);box-shadow:0 0 0 4px var(--ok-soft),0 0 10px var(--ok)}
 .luz.roja{background:var(--bad);box-shadow:0 0 0 4px var(--bad-soft)}
-.ag-conx.card{padding:0}
-.ag-conx-cab{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:inherit}
-.ag-conx-t{display:grid;gap:2px;flex:1;min-width:0}
-.ag-conx-flecha{color:var(--muted);font-size:12px}
-.ag-conx-lista{list-style:none;margin:0;padding:4px 16px 12px;display:grid;gap:2px;border-top:1px solid var(--line-soft)}
-.ag-conx-fila{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-soft)}
-.ag-conx-fila:last-child{border-bottom:0}
-.ag-conx-quien{display:grid;gap:1px;flex:1;min-width:0;overflow-wrap:anywhere}
-.ag-conx-vacio{margin:0;padding:4px 16px 14px}
+.ag-conx-logos{list-style:none;margin:0;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:14px 8px}
+.ag-conx-item{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
+.ag-conx-item .ag-logo{width:64px;height:64px;font-size:20px}
+.ag-conx-nombre{font-size:12.5px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.ag-logo-punto{position:relative;display:inline-flex}
+.ag-punto{position:absolute;top:0;right:0;width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.ag-punto.verde{background:#16a34a}
+.ag-punto.roja{background:#dc2626}
 .sem-punto{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;background:var(--soft)}
 .sem-punto.verde{background:var(--ok)}
 .sem-punto.amarillo{background:var(--warn)}
@@ -101,7 +100,7 @@ label.f{min-width:0}
 .ag-dest:focus-visible{outline:3px solid #000;outline-offset:2px}
 .ag-dest[aria-pressed="true"]{background:#000;border-color:#000;color:#fff}
 .ag-dest[aria-pressed="true"] .ag-logo{border-color:#fff;box-shadow:0 0 0 2px #fff}
-.ag-dest[aria-pressed="true"]::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;font:700 14px/22px sans-serif}
+.ag-dest[aria-pressed="true"]::after{content:"✓";position:absolute;top:6px;left:6px;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;font:700 14px/22px sans-serif}
 .ag-chat-fila.espera{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
 .ag-chat-quien{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ag-chat-ultimo{overflow-wrap:anywhere;font-size:14px}

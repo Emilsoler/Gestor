@@ -9,13 +9,13 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130g';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130g';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130g';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130g';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130g';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130g';
-import { armarAsentimiento } from './asentimiento.js?v=20261130g';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130h';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130h';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130h';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130h';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130h';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130h';
+import { armarAsentimiento } from './asentimiento.js?v=20261130h';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -24,7 +24,7 @@ const agVacio = () => ({
   veh: nuevoVehiculos(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null, abierto: false }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
@@ -86,7 +86,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261130g');
+    nuevo ||= import('../app.js?v=20261130h');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -104,7 +104,7 @@ function render() {
   $('#nuevo').hidden = !esNuevo;
   main.hidden = esNuevo;
   main.innerHTML = esNuevo ? '' : vistaAgencias();
-  if ((S.ag.tab === 'agencias' || (S.ag.tab === 'chats' && S.ag.chat.nuevo)) && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
+  if ((S.ag.tab === 'solicitudes' || S.ag.tab === 'agencias' || (S.ag.tab === 'chats' && S.ag.chat.nuevo)) && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
   if (!esNuevo) nuevoAbierto = false;
   else if (!nuevoAbierto && S.ag.datos) { nuevoAbierto = true; abrirNuevo(); }
   else if (!S.ag.datos) {
@@ -179,7 +179,7 @@ function vistaAgencias() {
   const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
   // El estado y las agencias conectadas van debajo de las solapas, para que las solapas no se muevan de lugar.
   const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
-  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx) : '') + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
+  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx, G.logos) : '') + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
 }
 
 async function cargarAgencias() {
@@ -199,7 +199,7 @@ async function cargarAgencias() {
   if (G.tab === 'estadisticas') cargarEstadisticas(); // la solapa se recuerda: si se abrió en esa, se calcula al entrar
 }
 
-/** Los logos se piden solo al abrir la solapa Agencias o «Nueva conversación». Si fallan, quedan las iniciales. */
+/** Los logos se piden solo donde se ven: Solicitudes, Agencias y «Nueva conversación». Si fallan, quedan las iniciales. */
 async function cargarLogos() {
   const G = S.ag;
   G.logosPidiendo = true;
@@ -338,7 +338,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130g');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130h');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -478,7 +478,6 @@ async function accionAgencias(act, b) {
   if (act === 'ag-push-activar') { await activarAvisos(); return; }
   if (act === 'ag-push-quitar') { await quitarAvisosAca(); return; }
   if (act === 'ag-push-probar') { await probarAvisosAca(); return; }
-  if (act === 'ag-conx') { G.conx.abierto = !G.conx.abierto; pintarConectadas(); return; }
   if (act === 'ag-tab') {
     G.tab = b.dataset.tab; G.msg = ''; G.nueva = null; G.borrarCot = ''; G.verCot = ''; G.selCot.clear(); G.chat.hilo = null; G.chat.error = '';
     recordar(G.tab);
@@ -749,10 +748,17 @@ setInterval(async () => {
   if ((C.mensajes.length ? C.mensajes[C.mensajes.length - 1].id : 0) !== antes) { render(); const m = $('#agMsgs'); if (m) m.scrollTop = m.scrollHeight; }
 }, 10_000);
 
-/** Repinta solo el cartel «agencias conectadas», sin tocar lo que se esté escribiendo en la pantalla. */
+/** Repinta solo los logos de «agencias conectadas» y los puntos de «Nueva conversación», sin tocar lo que se esté escribiendo. */
 function pintarConectadas() {
   const el = document.getElementById('agConx');
-  if (el) el.outerHTML = htmlConectadas(S.ag.conx);
+  if (el) el.outerHTML = htmlConectadas(S.ag.conx, S.ag.logos);
+  document.querySelectorAll('.ag-dest').forEach((b) => {
+    const punto = b.querySelector('.ag-punto');
+    if (!punto) return;
+    const si = S.ag.conx.filas.some((f) => f.vendedor_id === b.dataset.id && f.conectado), texto = si ? 'Conectada ahora' : 'No está conectada';
+    punto.className = `ag-punto ${si ? 'verde' : 'roja'}`;
+    punto.title = texto; punto.setAttribute('aria-label', texto);
+  });
 }
 
 /** Lee quiénes tienen el cotizador abierto. Si el cartel ya está en pantalla lo repinta en el lugar; si no estaba, dibuja. */
@@ -762,8 +768,9 @@ async function cargarConectadas() {
   if (f === null || S.pantalla !== 'listo') return; // sin la función o sin red: queda lo último que se vio
   const antes = !!S.ag.conx.filas;
   S.ag.conx.filas = f;
-  if (document.getElementById('agConx')) pintarConectadas();
-  else if (!antes && (S.vista === 'inicio' || S.vista === 'agencias')) render();
+  // La primera vez hay que dibujar la pantalla: todavía no están ni los logos ni sus puntos.
+  if (!antes) render();
+  else pintarConectadas();
 }
 
 setInterval(() => { if (document.visibilityState === 'visible') contarPendientes(); }, 60_000);

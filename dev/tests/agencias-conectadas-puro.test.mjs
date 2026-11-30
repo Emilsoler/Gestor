@@ -30,30 +30,23 @@ test('cuánto hace que entró', () => {
   assert.equal(haceTexto(null), 'todavía no entró');
 });
 
-test('el cartel: cuántas hay, la luz, quiénes son al abrirlo y nada si la base no lo tiene', () => {
-  const cerrado = htmlConectadas({ filas: FILAS, abierto: false });
-  assert.match(cerrado, /2 agencias conectadas/);
-  assert.match(cerrado, /class="luz verde"/);
-  assert.ok(!cerrado.includes('ag-conx-lista'), 'cerrado no muestra la lista');
-  assert.match(cerrado, /aria-expanded="false"/);
+test('los logos: todos a la vista, cada uno con su punto, y nada si la base no lo tiene', () => {
+  const h = htmlConectadas({ filas: FILAS }, {});
+  assert.match(h, /2 agencias conectadas/);
+  assert.ok(!h.includes('aria-expanded') && !h.includes('<button'), 'no hay nada para desplegar');
+  assert.equal((h.match(/class="ag-conx-item"/g) || []).length, 4);
+  assert.equal((h.match(/class="ag-punto verde"/g) || []).length, 2);
+  assert.equal((h.match(/class="ag-punto roja"/g) || []).length, 2);
+  assert.match(h, /Auto Sur: conectada ahora \(Ana\)/, 'con dos vendedores se dice cuál está conectado');
+  assert.ok(!h.includes('Beto'), 'el que no está conectado no se nombra');
+  assert.match(h, /hace 10 min/);
+  assert.match(h, /todavía no entró/);
+  assert.ok(h.includes('Norte &lt;b&gt;') && !h.includes('Norte <b>'), 'los nombres se escapan');
+  assert.ok(h.indexOf('Auto Sur') < h.indexOf('Centro') && h.indexOf('Centro') < h.indexOf('Norte'), 'por nombre: no se mueven al conectarse');
 
-  const abierto = htmlConectadas({ filas: FILAS, abierto: true });
-  assert.match(abierto, /aria-expanded="true"/);
-  assert.match(abierto, /Auto Sur/);
-  assert.match(abierto, /Ana/, 'con dos vendedores se dice cuál está conectado');
-  assert.ok(!abierto.includes('Beto'), 'el que no está conectado no se nombra');
-  assert.match(abierto, /hace 10 min/);
-  assert.match(abierto, /todavía no entró/);
-  assert.match(abierto, /conectada ahora/);
-  assert.ok(abierto.includes('Norte &lt;b&gt;') && !abierto.includes('Norte <b>'), 'los nombres se escapan');
-  assert.equal((abierto.match(/class="luz verde"/g) || []).length, 3, 'la del cartel y las dos conectadas');
-  assert.equal((abierto.match(/class="luz roja"/g) || []).length, 2);
-
-  assert.match(htmlConectadas({ filas: [fila('a', 'Auto Sur', 'Ana', 20, true)], abierto: false }), /1 agencia conectada/);
-  const ninguna = htmlConectadas({ filas: [fila('b', 'Norte', 'Cris', 600, false)], abierto: false });
-  assert.match(ninguna, /Ninguna agencia conectada/);
-  assert.match(ninguna, /class="luz roja"/);
-  assert.match(htmlConectadas({ filas: [], abierto: true }), /Todavía no hay agencias activas/);
-  assert.equal(htmlConectadas({ filas: null, abierto: true }), '');
+  assert.match(htmlConectadas({ filas: [fila('a', 'Auto Sur', 'Ana', 20, true)] }), /1 agencia conectada/);
+  assert.match(htmlConectadas({ filas: [fila('b', 'Norte', 'Cris', 600, false)] }), /Ninguna agencia conectada/);
+  assert.match(htmlConectadas({ filas: [] }), /Todavía no hay agencias activas/);
+  assert.equal(htmlConectadas({ filas: null }), '');
   assert.equal(htmlConectadas(undefined), '');
 });

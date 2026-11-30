@@ -1036,9 +1036,9 @@ Mutual y no nombra a InfoAuto.
 
 - **Estadísticas por agencia** (migración 0044, pedido de la persona del 23/11/2026): solapa «Estadísticas» de Créditos y Cobros → Agencias. Función `public.estadisticas_agencias(p_dias)` (SECURITY INVOKER: solo los miembros ven filas, por las políticas de las tablas; `null` = desde siempre) con, por agencia, cotizaciones, solicitudes mandadas, aprobadas, rechazadas, abiertas, monto aprobado y última cotización. La pantalla (`htmlAgencias`, `cargarEstadisticas` en `app.js`) ofrece 30 días, 90 días o desde siempre y muestra qué parte de las cotizaciones terminó en solicitud. Con gráficos de barras en SVG (`graficoBarras` en `agencias.js`, clases `.gr-*`): cotizaciones, solicitudes y aprobadas por agencia, y monto aprobado. Prueba: «estadísticas» de `agencias-admin.test.mjs`. Publicar: migración 0044 y subir la app (la función `agencias` no cambia).
 
-- **Agencias conectadas** (migración 0051, pedido de la persona del 25/11/2026): en Inicio y en la solapa Agencias de Créditos y Cobros, un cartel con una luz
-  («3 agencias conectadas», verde; «Ninguna agencia conectada», roja) que al tocarlo despliega la lista de agencias, cada una con su luz y «conectada ahora» o
-  «hace 10 min» (`htmlConectadas`, `resumenConectadas`, `haceTexto` en `docs/cobranzas/agencias.js`; el cartel se repinta solo, sin tocar lo que se escribe,
+- **Agencias conectadas** (migración 0051, pedido de la persona del 25/11/2026): en las solapas Solicitudes y Agencias del panel máster, los logos de las agencias activas, siempre a la vista y por nombre, cada uno con un punto
+  arriba a la derecha (verde: conectada; rojo: no) y el título «3 agencias conectadas»; el «hace 10 min» queda al pasar el mouse. **Sin lista desplegable** (pedido de la persona del 30/11/2026).
+  «Nueva conversación» lleva el mismo punto, por vendedor (`htmlConectadas`, `resumenConectadas`, `haceTexto` en `docs/agencias/master/panel.js`; se repinta solo, sin tocar lo que se escribe,
   `cargarConectadas`/`pintarConectadas` en `app.js`, cada 30 s). **Conectada = tiene el cotizador abierto y a la vista ahora**: el cotizador manda un `latido`
   (acción de la función `agencias`) al entrar y cada 60 s mientras la pestaña está visible (`latir` en `docs/agencias/app.js`; escondida o con el celular bloqueado no
   avisa), y la función lo anota con `public.agencia_latido` en `public.agencia_presencia` (una fila por vendedor, solo la hora del último latido: **sin `sello`,
