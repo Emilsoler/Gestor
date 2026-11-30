@@ -819,6 +819,7 @@ body:has(#drawer:not([hidden])) #btnClaudeWeb,body:has(#menu:not([hidden])) #btn
 
 /* Importe de cada cuota del plan, editable en la tabla. */
 .tabla input.imp-cuota{width:130px;max-width:100%;text-align:right;padding:6px 8px;font-size:13px}
+.tabla input.vto-cuota{width:150px;max-width:100%;padding:6px 8px;font-size:13px}
 
 /* Descuento de cheques: un bloque por cheque y, en la cartera, los botones al lado de cada cheque. */
 .dc-cheque{border-top:1px solid var(--line-soft);padding-top:6px}

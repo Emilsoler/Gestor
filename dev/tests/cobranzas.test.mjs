@@ -8,7 +8,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql, sqlFalla, anon, entrar, crearCuenta, servicio } from './helpers.mjs';
 import {
-  liquidar, armarPlan, estadoPlan, promesa, resumen, detalleCuotas, cuotasImpagas, nombrePropio, sumarMeses, diasEntre, totalPago,
+  liquidar, armarPlan, estadoPlan, promesa, resumen, detalleCuotas, cuotasImpagas, nombrePropio, sumarMeses, diasEntre, totalPago, cuotasAcuerdo, aplicarAcuerdo,
 } from '../../docs/cobranzas/calculo.js';
 import { leerListado, lotes, aSql, verificarSql } from '../importar-listado.mjs';
 
@@ -407,4 +407,36 @@ test('listado de la Mutual: se lee, se carga en lotes y verificar.sql confirma q
   assert.match(sql(verificarSql(r.deudores)), /902\|DISTRIBUIDORA EJEMPLO SAS\|distinto/);
   sql(`delete from public.deudores where socio in ('901', '902')`);
   assert.match(sql(verificarSql(r.deudores)), /901\|PEREZ JUANA DE LAS NIEVES\|falta/);
+});
+
+test('acuerdo directo: cuotas, deuda propia, pagos y caída', () => {
+  // El total se reparte y la última absorbe los centavos; lo escrito a mano manda.
+  assert.deepEqual(cuotasAcuerdo({ n: 3, monto: 1000, esTotal: true, primerVto: '2026-01-31' }).map((c) => [c.vto, c.importe]),
+    [['2026-01-31', 333.33], ['2026-02-28', 333.33], ['2026-03-31', 333.34]]);
+  const qs = cuotasAcuerdo({ n: 3, monto: 100000, primerVto: '2026-12-10', vtos: { 2: '2027-01-15' }, importes: { 3: 120000 } });
+  assert.deepEqual(qs.map((c) => [c.vto, c.importe]), [['2026-12-10', 100000], ['2027-01-15', 100000], ['2027-02-10', 120000]]);
+  assert.deepEqual(cuotasAcuerdo({ n: 0, monto: 5 }), []);
+
+  let k = 0;
+  const d = { estado: 'En gestión', tasa: 5, hon_pct: 0, cuotas: [], pagos: [], planes: [], gastos: [] };
+  const p = aplicarAcuerdo(d, { id: 'p1', fecha: '2026-11-30', cuotas: qs, idCuota: () => 'c' + ++k });
+  assert.equal(p.directo, true);
+  assert.equal(p.deuda, 320000);
+  assert.deepEqual(p.base, { capital: 320000, intereses: 0, honorarios: 0, gastos: {} });
+  assert.equal(resumen(d, '2026-11-30').saldo, 320000);
+  assert.equal(liquidar(d, '2026-11-30').total.saldo, 0, 'antes de vencer no debe nada');
+  // Paga la primera en término: baja el plan y la deuda propia, sin intereses.
+  d.pagos.push({ id: 'g1', fecha: '2026-12-10', plan: 'p1', imp: { capital: 100000 } });
+  assert.equal(resumen(d, '2026-12-11').saldo, 220000);
+  assert.equal(liquidar(d, '2026-12-11').total.saldo, 0);
+  // Si cae, quedan como deuda las cuotas, menos lo pagado.
+  p.estado = 'caido';
+  assert.equal(liquidar(d, '2027-03-01', { aVencer: true }).cuotas.reduce((a, c) => a + c.saldo, 0), 220000);
+
+  // Con deuda ya cargada no se agregan cuotas: el acuerdo queda sobre esa deuda.
+  const con = { estado: 'En gestión', tasa: 0, cuotas: [{ id: 'a', n: 1, vto: '2026-10-01', importe: 500000 }], pagos: [], planes: [] };
+  const p2 = aplicarAcuerdo(con, { id: 'p2', fecha: '2026-11-30', cuotas: qs, idCuota: () => 'x' });
+  assert.equal(p2.directo, false);
+  assert.equal(p2.deuda, 500000);
+  assert.equal(con.cuotas.length, 1);
 });

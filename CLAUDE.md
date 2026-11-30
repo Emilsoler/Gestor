@@ -501,6 +501,13 @@ una está adentro de la otra), `config.js`, `vendor/`, las tipografías, `liquid
   tabla es un campo (`f.plan.cuota` y `f.plan.imp`, aplicados en `borradorPlan`; lo escrito manda sobre la cuenta y la suma puede
   diferir de lo financiado, la app lo avisa). En un plan vigente, «Editar importes de las cuotas» (`guardarImportesPlan`) cambia solo
   los importes y anota una gestión. Desde el listado, «Eliminar» en cada fila borra al deudor (con confirmación en la fila).
+- **Acuerdo directo** («Cargar acuerdo», pedido de la persona del 30/11/2026: sin indicar antes una deuda): deudor (existente o nuevo),
+  cantidad de cuotas, monto (de cada cuota o total) y vencimientos, editables cuota por cuota. Se abre desde el encabezado, Inicio,
+  Planes y la ficha («Cargar acuerdo ya cerrado»). Cuentas en `cuotasAcuerdo` y `aplicarAcuerdo` (`calculo.js`). Si el deudor no
+  debe nada, el plan lleva `directo: true` y las mismas cuotas se agregan a `deudores.cuotas` marcadas con `plan: <id>` (son la deuda
+  original: pagos, caída, liquidación y pase a juicio no cambian). Anularlo sin pagos saca esas cuotas; editar sus importes cambia las
+  dos listas. Si ya tenía deuda, no se agregan cuotas: el acuerdo queda sobre esa deuda. Un deudor nuevo toma el interés de Ajustes
+  (corre solo sobre cuotas vencidas). Por SQL, respetar la misma forma.
 - **WhatsApp**: la app arma el mensaje y abre `wa.me` con el número y el texto; **lo envía la
   persona**. No hay envío automático: la política de WhatsApp Business (app y API) prohíbe la
   cobranza de deudas, y las APIs no oficiales arriesgan el número. Nunca mandar mensajes masivos.

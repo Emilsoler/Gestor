@@ -145,6 +145,51 @@ export function armarPlan({ deuda = 0, quita = 0, anticipo = 0, n = 1, tasa = 0,
 }
 
 /**
+ * Las cuotas de un acuerdo que se carga directo (pedido de la persona, nov 2026): cantidad, un importe
+ * (de cada cuota, o el total a repartir: la última absorbe los centavos) y los vencimientos. Lo escrito
+ * cuota por cuota (`vtos`, `importes`, por número de cuota) manda sobre la cuenta.
+ */
+export function cuotasAcuerdo({ n, monto = 0, esTotal = false, primerVto, cada = 'mes', vtos = {}, importes = {} }) {
+  const cant = Math.min(120, Math.max(0, Math.trunc(+n || 0)));
+  const m = centavos(+monto || 0), parte = cant ? (esTotal ? Math.floor(m / cant) : m) : 0;
+  return Array.from({ length: cant }, (_, k) => {
+    const auto = esTotal && k === cant - 1 ? m - parte * (cant - 1) : parte;
+    const propio = +importes[k + 1];
+    return {
+      n: k + 1,
+      vto: fechaDe(vtos[k + 1]) || (fechaDe(primerVto) ? sumarPeriodo(primerVto, k, cada) : ''),
+      importe: propio > 0 ? pesos(centavos(propio)) : pesos(auto),
+    };
+  });
+}
+
+/**
+ * Lo que se guarda al cargar un acuerdo directo en el deudor `d` (lo modifica). Si no debe nada, la deuda
+ * son las propias cuotas del acuerdo (marcadas con su id): así los pagos, la caída, la liquidación y el
+ * pase a juicio funcionan igual que con cualquier plan. Si ya tenía deuda cargada, el acuerdo queda sobre esa.
+ */
+export function aplicarAcuerdo(d, { id, fecha, cuotas, cada = 'mes', caducidad = 2, nota = '', idCuota }) {
+  const liq = liquidar(d, fecha, { aVencer: true });
+  const total = pesos(cuotas.reduce((a, q) => a + centavos(q.importe), 0));
+  const directo = !(liq.total.saldo > 0);
+  const saldo = (r) => Math.max(0, liq.rubros.find((x) => x.id === r)?.saldo || 0);
+  const gastos = Object.fromEntries(liq.rubros.filter((x) => !['capital', 'intereses', 'honorarios'].includes(x.id) && x.saldo > 0).map((x) => [x.id, x.saldo]));
+  const plan = {
+    id, fecha, estado: 'vigente', directo,
+    deuda: directo ? total : liq.total.saldo,
+    base: directo ? { capital: total, intereses: 0, honorarios: 0, gastos: {} }
+      : { capital: saldo('capital'), intereses: saldo('intereses'), honorarios: saldo('honorarios'), gastos },
+    quita: 0, anticipo: 0, anticipo_vto: '', n: cuotas.length, cada, tasa: 0,
+    primer_vto: cuotas[0]?.vto || '', caducidad: Math.max(1, Math.trunc(+caducidad) || 2),
+    cuotas: cuotas.map((q) => ({ n: q.n, vto: q.vto, importe: q.importe })), nota,
+  };
+  if (directo) d.cuotas = [...(d.cuotas || []), ...cuotas.map((q) => ({ id: idCuota(), op: '', n: q.n, de: cuotas.length, vto: q.vto, importe: q.importe, doc: '', plan: id }))];
+  d.planes = [...(d.planes || []), plan];
+  if (d.estado === 'Cancelado' || d.estado === 'Archivado') d.estado = 'En gestión';
+  return plan;
+}
+
+/**
  * Cómo va un plan: lo pagado (los pagos que lo nombran) se aplica en orden al anticipo y a las
  * cuotas. Una cuota está atrasada si pasaron más de `gracia` días de su vencimiento sin cubrirla.
  */

@@ -498,6 +498,67 @@ test('celular: tarjetas, ficha a pantalla completa y nada se sale de costado', a
   await c.close();
 });
 
+test('cargar un acuerdo directo: deudor nuevo, cuotas, monto y vencimientos', async () => {
+  await page.click('#v_inicio');
+  await page.click('[data-inicio="acuerdo"]');
+  await page.waitForSelector('[data-k="ac.nombre"]');
+  await page.fill('[data-k="ac.nombre"]', 'Prueba Acuerdo Directo');
+  assert.match(await page.textContent('#acQuien'), /Deudor nuevo/);
+  await page.locator('[data-k="ac.n"]').pressSequentially('3');
+  await page.locator('[data-k="ac.monto"]').pressSequentially('150000');
+  await page.fill('[data-k="ac.primerVto"]', dia(10));
+  assert.equal(await page.locator('#acVista tbody tr').count(), 3);
+  await page.fill('[data-k="ac.vto.2"]', dia(45));
+  await page.fill('[data-k="ac.imp.3"]', '200000');
+  await page.locator('[data-k="ac.nota"]').focus();
+  assert.match(norm(await page.textContent('#acTotal')), /500\.000 en 3 cuotas/);
+  if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/acuerdo-panel.png' });
+  await page.click('[data-a="acuerdo-guardar"]');
+  await page.waitForSelector('.panel.ficha .tabla');
+  assert.match(norm(await page.textContent('.panel.ficha')), /Total del acuerdo/);
+  if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/acuerdo-ficha.png' });
+  let d = deudorDe('PRUEBA ACUERDO DIRECTO');
+  assert.equal(d.planes.length, 1);
+  assert.equal(d.planes[0].directo, true);
+  assert.deepEqual(d.planes[0].cuotas.map((c) => [c.vto, c.importe]), [[dia(10), 150000], [dia(45), 150000], [d.planes[0].cuotas[2].vto, 200000]]);
+  assert.equal(d.cuotas.length, 3);
+  // Guardar «Datos» no le saca a las cuotas la marca del acuerdo.
+  await tab(page, 'datos');
+  await page.click('[data-a="editar"]');
+  await page.fill('[data-k="f.edit.domicilio"]', 'Calle 1');
+  await page.click('[data-a="editar-guardar"]');
+  await page.waitForSelector('[data-a="editar"]');
+  d = deudorDe('PRUEBA ACUERDO DIRECTO');
+  assert.ok(d.cuotas.every((c) => c.plan === d.planes[0].id));
+  // Anularlo sin pagos no deja deuda.
+  await tab(page, 'plan');
+  await page.click('[data-que="anular"]');
+  await page.click('[data-a="plan-anular"]');
+  await page.waitForSelector('[data-a="acuerdo-ficha"]');
+  assert.equal(deudorDe('PRUEBA ACUERDO DIRECTO').cuotas.length, 0);
+  // Desde la ficha viene con el deudor puesto.
+  await page.click('[data-a="acuerdo-ficha"]');
+  await page.waitForSelector('[data-k="ac.nombre"]');
+  assert.match(await page.textContent('#acQuien'), /Ya está cargado/);
+  await cerrar(page);
+  // Un deudor con deuda: el acuerdo queda sobre esa deuda, sin sumar cuotas.
+  await page.click('#v_planes');
+  await page.click('#main [data-inicio="acuerdo"]');
+  await page.fill('[data-k="ac.nombre"]', 'prueba pagador');
+  assert.match(await page.textContent('#acQuien'), /queda sobre esa deuda/);
+  await cerrar(page);
+  // En el celular el panel entra en el ancho.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#v_inicio');
+  await page.click('[data-inicio="acuerdo"]');
+  await page.fill('[data-k="ac.n"]', '4');
+  await page.fill('[data-k="ac.monto"]', '1250000');
+  assert.ok(await page.evaluate(() => { const p = document.querySelector('.panel'); return p.scrollWidth <= p.clientWidth + 1; }), 'entra en el celular');
+  if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/acuerdo-celular.png' });
+  await cerrar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
 test('sin errores en la consola', () => {
   assert.deepEqual(errores, []);
 });

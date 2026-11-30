@@ -14,7 +14,7 @@ import {
 import { nuevaRefi, vto1Efectivo, estadoRefi, htmlEstadoRefi, htmlPlanRefi, datosCaso, restaurarCaso } from './refinanciacion.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, valorDeReferencia, htmlSimulador, htmlSimuladorManual, estadoSimuladorManual, htmlSimulacion, estadoSimulador, GASTOS_DEFECTO } from './vehiculos.js';
 import {
-  liquidar, resumen, armarPlan, estadoPlan, planVigente, sumarMeses, totalPago, TRAMOS, tramoDe, CADAS, nombrePropio, detalleCuotas, ES_FECHA,
+  liquidar, resumen, armarPlan, cuotasAcuerdo, aplicarAcuerdo, estadoPlan, planVigente, sumarMeses, totalPago, TRAMOS, tramoDe, CADAS, nombrePropio, detalleCuotas, ES_FECHA,
 } from './calculo.js';
 import {
   esc, hoy, iso, fmt, fmtLargo, fmtDia, nombreMes, mesDe, mesMas, plata, compacto, porciento, cuantos, telefonos, TIPOS_OPERACION,
@@ -27,7 +27,7 @@ import { nuevaDemanda, nuevoDemandado, demandaDesdeDeudor, estadoDemanda, datosD
 import { abrirChat } from './chat.js';
 import { nuevoDescuento, nuevoCheque, formDeFila, filaDeForm, liquidarDescuento, cartera, resumenCartera, cuandoVence, bancoDe, htmlLiquidacionDescuento, hojaDescuento, ESTADOS_CHEQUE } from './descuento.js';
 
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 const CLAVE_MIN = 10;
 const TIPOS_GESTION = ['Llamada', 'WhatsApp', 'Visita', 'Email', 'Carta documento', 'Promesa de pago', 'Nota'];
 const MEDIOS = ['Efectivo', 'Transferencia', 'Depósito', 'Cheque', 'Débito', 'Otro'];
@@ -47,7 +47,7 @@ const S = {
   pantalla: 'arranque', vista: 'inicio', q: '', chip: 'activos', tramo: '', orden: 'deuda', mes: mesDe(hoy()),
   borrarFila: '', // el deudor del listado que espera confirmar la baja
   abierto: null, tab: 'resumen', f: null, confirmar: '', // la ficha abierta y lo que se escribe en ella
-  panel: '', nuevo: null, aj: null, modelos: {}, // paneles: 'nuevo' | 'mensajes' | 'ajustes' | 'clave'
+  panel: '', nuevo: null, ac: null, aj: null, modelos: {}, // paneles: 'nuevo' | 'acuerdo' | 'mensajes' | 'ajustes' | 'clave'
   menu: false, instalar: null, ocupado: false, maxi: false,
   // Aprobación de créditos: por CUIT (el que se escribe, la consulta que se está viendo y su estado) o
   // por cheque (ch…: el banco y el número que se escriben, la consulta abierta, la lista de bancos).
@@ -312,7 +312,7 @@ function presentacion() {
   </section>`;
 }
 const ACCIONES_INICIO = [
-  ['deudor', 'Nuevo deudor'], ['cuit', 'Consultar el BCRA'], ['descuento', 'Descontar cheques'], ['refi', 'Armar una refinanciación'],
+  ['acuerdo', 'Cargar un acuerdo'], ['deudor', 'Nuevo deudor'], ['cuit', 'Consultar el BCRA'], ['descuento', 'Descontar cheques'], ['refi', 'Armar una refinanciación'],
 ];
 const accionesRapidas = () => `<aside class="acciones-rapidas" aria-label="Acciones rápidas"><h3>Acciones rápidas</h3>${
   ACCIONES_INICIO.map(([k, t]) => `<button type="button" class="btn" data-inicio="${k}"><span class="mas" aria-hidden="true">+</span>${esc(t)}</button>`).join('')}</aside>`;
@@ -490,7 +490,8 @@ function vistaPlanes(todos) {
       <div class="actions"><button class="btn small primary" data-abrir="${esc(d.id)}" data-tab="pagos" data-con="pago-plan">Registrar pago</button><button class="btn small" data-abrir="${esc(d.id)}" data-tab="mensaje" data-con="${ep.impagas ? 'atraso' : 'recordatorio'}">${ep.impagas ? 'Avisar atraso' : 'Recordar cuota'}</button></div>
     </article>`;
   };
-  return `${conPlan.length ? `<div class="planes">${conPlan.map(tarjeta).join('')}</div>` : vacio('No hay planes vigentes', 'Los planes de pago se arman desde la ficha de cada deudor, en “Plan”.')}
+  return `<div class="actions"><button class="btn primary" type="button" data-inicio="acuerdo">+ Cargar acuerdo</button></div>
+    ${conPlan.length ? `<div class="planes">${conPlan.map(tarjeta).join('')}</div>` : vacio('No hay planes vigentes', 'Tocá “+ Cargar acuerdo”, o armá un plan desde la ficha de un deudor, en “Plan”.')}
     ${cerrados.length ? `<section class="card cerrados"><div class="card-cab"><h3>Planes cerrados</h3><span class="hint">${cerrados.length}</span></div>
       <div class="mini">${cerrados.map(({ d, p, ep }) => `<button class="mini-f" data-abrir="${esc(d.id)}" data-tab="plan"><span class="mono">${fmt(p.cierre?.fecha || p.fecha)}</span><span class="mini-n">${esc(nombre(d))} · ${esc((SITUACION_PLAN[p.estado] || [p.estado])[0])}</span><span class="mono">${esc(plata(ep.pagado))} de ${esc(plata(ep.total))}</span></button>`).join('')}</div></section>` : ''}`;
 }
@@ -1654,7 +1655,7 @@ function tabPlan(d, r) {
   const historial = cerrados.length ? `<div class="sec"><h4>Planes anteriores</h4><ul class="hist">${cerrados.map((p) => { const ep = estadoPlan(p, d.pagos, hoy()); return `<li><span class="mono">${fmt(p.fecha)}</span><span>${esc((SITUACION_PLAN[p.estado] || [p.estado])[0])}${p.cierre?.fecha ? ' el ' + esc(fmt(p.cierre.fecha)) : ''} · ${esc(planDetalle(p))} · pagado ${esc(plata(ep.pagado))} de ${esc(plata(ep.total))}${p.cierre?.motivo ? ` <span class="hint">(${esc(p.cierre.motivo)})</span>` : ''}</span><span></span></li>`; }).join('')}</ul></div>` : '';
   if (r.plan) return planVigenteHtml(d, r) + historial;
   if (!S.f.plan) {
-    return `<div class="sec"><div class="sec-cab"><h4>Plan de pagos</h4><button class="btn small primary" data-a="plan-nuevo">Armar un plan</button></div>
+    return `<div class="sec"><div class="sec-cab"><h4>Plan de pagos</h4><button class="btn small" data-a="acuerdo-ficha">Cargar acuerdo ya cerrado</button><button class="btn small primary" data-a="plan-nuevo">Armar un plan</button></div>
       <p class="hint m0">Simulá un plan (anticipo, quita, cuotas con o sin interés), mandale la propuesta por WhatsApp y, si la acepta, guardalo. Si deja de pagar, el plan cae y vuelve la deuda original, con los pagos que hizo.</p></div>${historial}`;
   }
   const P = S.f.plan, b = borradorPlan(d), saldoDe = (id) => b.liq.rubros.find((x) => x.id === id)?.saldo || 0;
@@ -1705,13 +1706,13 @@ function planResumenHtml(d, r) {
 function planVigenteHtml(d, r) {
   const plan = r.plan, ep = r.ep, aj = ajustes(), [txt, cls] = SITUACION_PLAN[ep.situacion] || [ep.situacion, ''], pct = ep.total ? ep.pagado / ep.total * 100 : 0;
   const estadoCuota = (x) => (x.estado === 'pagada' ? pill('Pagada', 's-ok') : x.atrasada ? pill(x.estado === 'parcial' ? 'Atrasada (parcial)' : 'Atrasada', 's-bad') : x.estado === 'parcial' ? pill('Parcial', 's-warn') : pill('Pendiente'));
-  const confirma = S.confirmar === 'caer' ? `<div class="confirm"><span>¿Dar por caído el plan? Vuelve la deuda original (con sus intereses), descontando los pagos que hizo.</span><button class="btn small danger" data-a="plan-caer">Sí, dar por caído</button><button class="btn small" data-a="no">Cancelar</button></div>`
-    : S.confirmar === 'anular' ? `<div class="confirm"><span>¿Anular el plan? Es para un plan cargado por error: los pagos quedan, imputados como estaban.</span><button class="btn small danger" data-a="plan-anular">Sí, anular</button><button class="btn small" data-a="no">Cancelar</button></div>` : '';
+  const confirma = S.confirmar === 'caer' ? `<div class="confirm"><span>${plan.directo ? '¿Dar por caído el acuerdo? Quedan como deuda sus cuotas (con intereses las vencidas), descontando los pagos que hizo.' : '¿Dar por caído el plan? Vuelve la deuda original (con sus intereses), descontando los pagos que hizo.'}</span><button class="btn small danger" data-a="plan-caer">Sí, dar por caído</button><button class="btn small" data-a="no">Cancelar</button></div>`
+    : S.confirmar === 'anular' ? `<div class="confirm"><span>¿Anular el plan? Es para un plan cargado por error: los pagos quedan, imputados como estaban.${plan.directo ? (d.pagos.some((g) => g.plan === plan.id) ? ' La deuda de este acuerdo queda, descontados los pagos.' : ' Como no tiene pagos, también se saca la deuda de este acuerdo.') : ''}</span><button class="btn small danger" data-a="plan-anular">Sí, anular</button><button class="btn small" data-a="no">Cancelar</button></div>` : '';
   return `<div class="sec">
     <div class="sec-cab"><h4>Plan del ${fmt(plan.fecha)}</h4>${pill(ep.situacion === 'atrasado' ? `${txt} · ${cuantos(ep.impagas, 'cuota', 'cuotas')}` : txt, cls)}</div>
     <p class="m0"><b>${esc(planDetalle(plan))}</b></p>
     <div class="progreso"><span class="barra"><i data-ancho="${pct.toFixed(1)}"></i></span><span class="mono">${esc(plata(ep.pagado))} de ${esc(plata(ep.total))}</span></div>
-    <dl class="cifras"><div><dt>Deuda al armarlo</dt><dd>${esc(plata(+plan.deuda || 0))}</dd></div>${+plan.quita ? `<div><dt>Quita</dt><dd>${esc(plata(+plan.quita))}</dd></div>` : ''}${+plan.tasa ? `<div><dt>Interés de financiación</dt><dd>${porciento(plan.tasa)} mensual</dd></div>` : ''}<div><dt>Saldo del plan</dt><dd>${esc(plata(ep.saldo))}</dd></div></dl>
+    <dl class="cifras"><div><dt>${plan.directo ? 'Total del acuerdo' : 'Deuda al armarlo'}</dt><dd>${esc(plata(+plan.deuda || 0))}</dd></div>${+plan.quita ? `<div><dt>Quita</dt><dd>${esc(plata(+plan.quita))}</dd></div>` : ''}${+plan.tasa ? `<div><dt>Interés de financiación</dt><dd>${porciento(plan.tasa)} mensual</dd></div>` : ''}<div><dt>Saldo del plan</dt><dd>${esc(plata(ep.saldo))}</dd></div></dl>
     <div class="scrollx"><table class="tabla"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th><th class="num">Pagado</th><th>Estado</th></tr></thead><tbody>
       ${ep.items.map((x) => `<tr><td>${x.n === 0 ? 'Anticipo' : x.n}</td><td class="mono">${fmt(x.vto)}</td><td class="num mono">${S.f.planImp && x.n > 0 ? `<input class="imp-cuota mono" data-k="f.planImp.${x.n}" value="${esc(S.f.planImp[x.n] ?? '')}" inputmode="decimal" data-importe autocomplete="off" aria-label="Importe de la cuota ${x.n}">` : esc(plata(x.importe))}</td><td class="num mono">${x.cubierto ? esc(plata(x.cubierto)) : '—'}</td><td>${estadoCuota(x)}</td></tr>`).join('')}
     </tbody></table></div>
@@ -1812,7 +1813,7 @@ function aFormulario(d) {
     domicilio: d.domicilio || '', email: d.email || '', notas: d.notas || '',
     telefonos: d.telefonos.map((t) => ({ numero: t.numero || '', nota: t.nota || '' })),
     operaciones: d.operaciones.map((o) => ({ ...opVacia(), ...o, cuotas: o.cuotas ? String(o.cuotas) : '', importe: o.importe ? enCelda(o.importe) : '', vehiculo: { marca: '', modelo: '', anio: '', dominio: '', ...(o.vehiculo || {}) } })),
-    cuotas: d.cuotas.map((q) => ({ id: q.id, op: q.op || '', n: q.n == null ? '' : String(q.n), de: q.de ? String(q.de) : '', vto: q.vto || '', importe: enCelda(+q.importe || 0), doc: q.doc || '', nota: q.nota || '' })),
+    cuotas: d.cuotas.map((q) => ({ id: q.id, op: q.op || '', n: q.n == null ? '' : String(q.n), de: q.de ? String(q.de) : '', vto: q.vto || '', importe: enCelda(+q.importe || 0), doc: q.doc || '', nota: q.nota || '', plan: q.plan || '' })),
   };
 }
 /** Del formulario a los datos guardados. */
@@ -1823,7 +1824,7 @@ function deFormulario(e) {
     domicilio: e.domicilio.trim(), email: e.email.trim(), notas: e.notas,
     telefonos: e.telefonos.filter((t) => t.numero.trim()).map((t) => ({ numero: t.numero.trim(), nota: t.nota.trim() })),
     operaciones: e.operaciones.map((o) => ({ ...o, numero: o.numero.trim(), cuotas: ent(o.cuotas), importe: importe(o.importe), vehiculo: { marca: o.vehiculo.marca.trim(), modelo: o.vehiculo.modelo.trim(), anio: String(o.vehiculo.anio).trim(), dominio: o.vehiculo.dominio.trim().toUpperCase() } })),
-    cuotas: e.cuotas.map((q) => ({ id: q.id || idNuevo(), op: q.op || '', n: ent(q.n), de: ent(q.de) || null, vto: q.vto, importe: importe(q.importe), doc: q.doc.trim(), ...(q.nota ? { nota: q.nota } : {}) })),
+    cuotas: e.cuotas.map((q) => ({ id: q.id || idNuevo(), op: q.op || '', n: ent(q.n), de: ent(q.de) || null, vto: q.vto, importe: importe(q.importe), doc: q.doc.trim(), ...(q.nota ? { nota: q.nota } : {}), ...(q.plan ? { plan: q.plan } : {}) })),
   };
 }
 const normal = (d) => JSON.stringify(EDITABLES.map((k) => d[k] ?? null));
@@ -1994,6 +1995,7 @@ async function accionFicha(a, b) {
 
     // Plan
     case 'plan-nuevo': F.plan = planNuevo(d); renderFicha(); return;
+    case 'acuerdo-ficha': cerrarFicha(); abrirPanel('acuerdo'); Object.assign(S.ac, { id: d.id, nombre: d.nombre }); renderPanel(); return;
     case 'plan-cancelar': F.plan = null; if (F.msg?.propuesta) F.msg = null; renderFicha(); return;
     case 'plan-whatsapp': F.msg = msgNuevo(d, 'plan'); F.msg.propuesta = true; F.msg.texto = F.msg.base = generar(d, F.msg); irATab('mensaje'); return;
     case 'plan-guardar': await guardarPlan(d, b); return;
@@ -2009,6 +2011,8 @@ async function accionFicha(a, b) {
       await guardarDeudor((x) => {
         const p = x.planes.find((y) => y.id === plan.id); if (!p || p.estado !== 'vigente') return false;
         p.estado = estado; p.cierre = { fecha: dia, motivo };
+        // Un acuerdo directo cargado por error y sin pagos no deja deuda.
+        if (estado === 'anulado' && p.directo && !x.pagos.some((g) => g.plan === p.id)) x.cuotas = x.cuotas.filter((q) => q.plan !== p.id);
         if (estado === 'cumplido') x.estado = 'Cancelado';
         x.gestiones.push({ id: idNuevo(), creado: ahora(), fecha: dia, tipo: 'Nota', texto: { caido: `Plan de pagos caído (${motivo}): vuelve la deuda original.`, anulado: 'Plan de pagos anulado.', cumplido: 'Plan de pagos cumplido: deuda cancelada.' }[estado] });
       }, { caido: 'Plan dado por caído', anulado: 'Plan anulado', cumplido: 'Plan cumplido: deuda cancelada' }[estado], b);
@@ -2141,6 +2145,10 @@ async function guardarImportesPlan(d, b) {
       await cambiarDeudor(d.id, (x) => {
         const p = x.planes.find((y) => y.id === pv.id && y.estado === 'vigente'); if (!p) return false;
         p.cuotas = p.cuotas.map((q) => ({ ...q, importe: nuevos[q.n] ?? q.importe }));
+        if (p.directo) { // la deuda de un acuerdo directo son sus propias cuotas
+          x.cuotas = x.cuotas.map((q) => (q.plan === p.id ? { ...q, importe: nuevos[q.n] ?? q.importe } : q));
+          p.deuda = suma(p.cuotas, (q) => q.importe); p.base = { ...p.base, capital: p.deuda };
+        }
         x.gestiones.push({ id: idNuevo(), creado: ahora(), fecha: hoy(), tipo: 'Nota', texto: `Se cambiaron los importes de las cuotas del plan: ${planDetalle(p)}.` });
       });
       S.f.planImp = null; toast('Importes guardados'); renderFicha(false, true);
@@ -2375,6 +2383,7 @@ function abrirPanel(p) {
   S.abierto = null; S.f = null; S.confirmar = ''; S.panel = p;
   const aj = ajustes();
   if (p === 'nuevo') S.nuevo = { nombre: '', dni: '', socio: '', telefono: '', domicilio: '', acreedor: aj.acreedor, tasa: String(aj.tasa), hon: '0', tipo: 'Ayuda económica con prenda', numero: '', n0: '1', de: '', vto: '', importe: '', cant: '' };
+  if (p === 'acuerdo') S.ac = { nombre: '', dni: '', telefono: '', n: '', monto: '', tipo: 'cuota', primerVto: sumarMeses(hoy(), 1), cada: 'mes', nota: '', vto: {}, imp: {} };
   if (p === 'ajustes') S.aj = { tasa: String(aj.tasa), contado_pct: String(aj.contado_pct), oferta_dias: String(aj.oferta_dias), gracia: String(aj.gracia), caducidad: String(aj.caducidad), acreedor: aj.acreedor, firma: aj.firma };
   if (p === 'mensajes') S.modelos = {};
   renderPanel(true);
@@ -2382,7 +2391,7 @@ function abrirPanel(p) {
 function renderPanel(entra = false) {
   const box = $('#drawer'), antes = box.querySelector('.panel'), sc = antes && !entra ? antes.scrollTop : 0, foco = guardarFoco(box);
   box.hidden = false; document.body.style.overflow = 'hidden';
-  const cuerpo = { nuevo: panelNuevo, mensajes: panelMensajes, ajustes: panelAjustes, clave: panelClave }[S.panel]();
+  const cuerpo = { nuevo: panelNuevo, acuerdo: panelAcuerdo, mensajes: panelMensajes, ajustes: panelAjustes, clave: panelClave }[S.panel]();
   box.innerHTML = `<div class="scrim" data-a="cerrar"></div><aside class="panel${entra ? ' entra' : ''}" role="dialog" aria-modal="true">${cuerpo}<div class="pfin"></div></aside>`;
   if (sc) box.querySelector('.panel').scrollTop = sc;
   devolverFoco(foco);
@@ -2435,6 +2444,105 @@ async function crearNuevo(b) {
   };
   await conBoton(b, 'Creando…', async () => {
     try { const d = await crearDeudor(fila); toast('Deudor creado'); S.nuevo = null; abrirDeudor(d.id, 'resumen'); } catch (e) { toast(mensaje(e)); }
+  });
+}
+
+// ── Cargar un acuerdo directo: deudor, cantidad de cuotas, monto y vencimientos, sin cargar antes una deuda ──
+
+const claveNombre = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
+const deudoresDeNombre = (s) => (claveNombre(s) ? D.deudores.filter((d) => claveNombre(d.nombre) === claveNombre(s)) : []);
+/** El deudor del acuerdo: el elegido desde su ficha, o el que ya está cargado con ese nombre. */
+const deudorDelAcuerdo = () => (S.ac.id && claveNombre(deudor(S.ac.id)?.nombre) === claveNombre(S.ac.nombre) ? deudor(S.ac.id) : deudoresDeNombre(S.ac.nombre)[0] || null);
+
+function cuotasDelAcuerdo() {
+  const A = S.ac, escritos = Object.fromEntries(Object.entries(A.imp).map(([k, v]) => [k, importe(v)]));
+  return cuotasAcuerdo({ n: parseInt(A.n, 10), monto: importe(A.monto) || 0, esTotal: A.tipo === 'total', primerVto: A.primerVto, cada: A.cada, vtos: A.vto, importes: escritos });
+}
+function avisoDeudorAcuerdo() {
+  if (!claveNombre(S.ac.nombre)) return 'Escribí el nombre. Si ya está cargado, aparece en la lista.';
+  const d = deudorDelAcuerdo();
+  if (!d) return 'Deudor nuevo: se crea al guardar el acuerdo.';
+  if (planVigente(d)) return `${nombre(d)} ya tiene un acuerdo vigente: anulalo o cerralo desde su ficha antes de cargar otro.`;
+  const saldo = liquidar(d, hoy(), { aVencer: true }).total.saldo;
+  return `Ya está cargado${deudoresDeNombre(S.ac.nombre).length > 1 ? ' (hay más de uno con ese nombre: entrá a la ficha del que corresponde, en “Plan”)' : ''}. ${saldo > 0 ? `Tiene una deuda de ${plata(saldo)}: el acuerdo queda sobre esa deuda.` : 'No tiene deuda cargada: la deuda va a ser la del acuerdo.'}`;
+}
+function totalAcuerdoTexto(qs) {
+  if (!qs.length || !(suma(qs, (q) => q.importe) > 0)) return 'Completá la cantidad de cuotas y el monto.';
+  return `Total del acuerdo: ${plata(suma(qs, (q) => q.importe))} en ${cuantos(qs.length, 'cuota', 'cuotas')}.`;
+}
+function tablaAcuerdo(qs) {
+  if (!qs.length) return '';
+  return `<div class="scrollx"><table class="tabla"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th></tr></thead><tbody>${qs.map((q) => `<tr><td>${q.n}</td><td><input type="date" class="vto-cuota mono" data-k="ac.vto.${q.n}" value="${esc(q.vto)}" aria-label="Vencimiento de la cuota ${q.n}"></td><td class="num"><input class="imp-cuota mono" data-k="ac.imp.${q.n}" value="${esc(String(S.ac.imp[q.n] ?? '').trim() ? S.ac.imp[q.n] : q.importe > 0 ? enCelda(q.importe) : '')}" inputmode="decimal" data-importe autocomplete="off" aria-label="Importe de la cuota ${q.n}"></td></tr>`).join('')}</tbody></table></div>`;
+}
+function panelAcuerdo() {
+  const A = S.ac, qs = cuotasDelAcuerdo(), nuevo = !deudorDelAcuerdo();
+  return `${cabPanel('Créditos y Cobros', 'Cargar acuerdo')}
+  <div class="sec"><h4>Deudor</h4><div class="grid2">
+    <label class="f ancho">Apellido y nombre<input ${atar('ac.nombre')} list="acDeudores" autocomplete="off"></label>
+    <datalist id="acDeudores">${D.deudores.map((d) => `<option value="${esc(d.nombre)}">`).join('')}</datalist>
+  </div>
+  <p class="hint m0" id="acQuien" aria-live="polite">${esc(avisoDeudorAcuerdo())}</p>
+  <div class="grid2" id="acNuevo"${nuevo ? '' : ' hidden'}>
+    <label class="f">DNI / CUIT (opcional)<input ${atar('ac.dni')}></label>
+    <label class="f">Celular (opcional)<input ${atar('ac.telefono')} inputmode="tel" placeholder="Con código de área, sin 0 ni 15"></label>
+  </div></div>
+  <div class="sec"><h4>Acuerdo</h4><div class="grid2">
+    <label class="f">Cantidad de cuotas<input ${atar('ac.n')} inputmode="numeric" maxlength="3" autocomplete="off"></label>
+    <label class="f">Monto ($)<input ${atar('ac.monto')} inputmode="decimal" data-importe autocomplete="off"></label>
+    <label class="f">El monto es<select data-k="ac.tipo">${opciones([['cuota', 'De cada cuota'], ['total', 'El total del acuerdo']], A.tipo)}</select></label>
+    <label class="f">Frecuencia<select data-k="ac.cada">${opciones(Object.entries(CADAS), A.cada)}</select></label>
+    <label class="f">Vence la 1ª cuota<input type="date" ${atar('ac.primerVto')}></label>
+    <label class="f">Nota (opcional)<input ${atar('ac.nota')}></label>
+  </div>
+  <p class="m0"><b id="acTotal" aria-live="polite">${esc(totalAcuerdoTexto(qs))}</b></p>
+  <div id="acVista">${tablaAcuerdo(qs)}</div>
+  <p class="hint m0">En la tabla podés cambiar el vencimiento o el importe de cualquier cuota.</p></div>
+  <div class="ppie"><button class="btn primary" data-a="acuerdo-guardar">Guardar acuerdo</button><button class="btn" data-a="cerrar">Cancelar</button></div>`;
+}
+/** Mientras se escribe en el panel: se actualiza lo calculado sin redibujar el campo en uso. */
+function actualizarAcuerdo(k) {
+  const deLaTabla = /^ac\.(vto|imp)\./.test(k);
+  // Si cambia algo que rehace las cuotas, lo escrito cuota por cuota ya no corresponde.
+  if (['ac.n', 'ac.monto', 'ac.tipo'].includes(k)) S.ac.imp = {};
+  if (['ac.n', 'ac.primerVto', 'ac.cada'].includes(k)) S.ac.vto = {};
+  if (k === 'ac.nombre') { $('#acQuien').textContent = avisoDeudorAcuerdo(); $('#acNuevo').hidden = !!deudorDelAcuerdo(); return; }
+  const qs = cuotasDelAcuerdo();
+  $('#acTotal').textContent = totalAcuerdoTexto(qs);
+  if (!deLaTabla) $('#acVista').innerHTML = tablaAcuerdo(qs);
+}
+async function guardarAcuerdo(b) {
+  const A = S.ac, escrito = (A.nombre || '').trim(), d = deudorDelAcuerdo(), qs = cuotasDelAcuerdo(), dia = hoy();
+  if (!escrito) { toast('Falta el deudor'); return; }
+  if (!d && deudoresDeNombre(escrito).length) { toast('Revisá el deudor'); return; }
+  if (d && !S.ac.id && deudoresDeNombre(escrito).length > 1) { toast('Hay más de un deudor con ese nombre: cargalo desde su ficha, en “Plan”'); return; }
+  if (d && planVigente(d)) { toast('Ya tiene un acuerdo vigente'); return; }
+  const cant = Number(String(A.n).trim());
+  if (!Number.isInteger(cant) || cant < 1 || cant > 120) { toast('Indicá la cantidad de cuotas (de 1 a 120)'); return; }
+  const mala = qs.find((q) => !(q.importe > 0) || !ES_FECHA.test(q.vto));
+  if (mala) { toast(!(mala.importe > 0) ? `Falta el importe de la cuota ${mala.n}` : `Falta el vencimiento de la cuota ${mala.n}`); return; }
+  const datos = { id: idNuevo(), fecha: dia, cuotas: qs, cada: A.cada, caducidad: ajustes().caducidad, nota: (A.nota || '').trim(), idCuota: idNuevo };
+  const mutar = (x) => {
+    if (planVigente(x)) return false; // otro lo cargó mientras tanto
+    const plan = aplicarAcuerdo(x, datos);
+    x.gestiones = [...(x.gestiones || []), { id: idNuevo(), creado: ahora(), fecha: dia, tipo: 'Nota', texto: `Acuerdo de pago cargado: ${planDetalle(plan)}.` }];
+  };
+  await conBoton(b, 'Guardando…', async () => {
+    try {
+      let id = d?.id;
+      if (d) {
+        const r = await cambiarDeudor(d.id, mutar);
+        if (r.sinCambios) { toast('Ya tenía un acuerdo vigente: no se guardó otro'); return; }
+      } else {
+        const aj = ajustes();
+        const fila = {
+          nombre: escrito.toUpperCase(), dni: (A.dni || '').trim(), acreedor: aj.acreedor, tasa: +aj.tasa || 0, hon_pct: 0,
+          telefonos: (A.telefono || '').trim() ? [{ numero: A.telefono.trim(), nota: '' }] : [], operaciones: [], cuotas: [], planes: [], gestiones: [],
+        };
+        mutar(fila);
+        id = (await crearDeudor(fila)).id;
+      }
+      S.ac = null; toast('Acuerdo guardado'); abrirDeudor(id, 'plan');
+    } catch (e) { toast(mensaje(e)); }
   });
 }
 
@@ -2580,6 +2688,7 @@ const verVista = (v) => {
 
 // Las acciones rápidas de Inicio: cargar un deudor o abrir esa herramienta de «Créditos».
 function accionDeInicio(k) {
+  if (k === 'acuerdo') { abrirPanel('acuerdo'); return; }
   if (k === 'deudor') { abrirPanel('nuevo'); return; }
   if (!['cuit', 'descuento', 'refi'].includes(k)) return;
   S.cred.modo = k;
@@ -2645,6 +2754,7 @@ document.addEventListener('click', async (e) => {
   }
   if (S.panel) {
     if (act === 'nuevo-crear') { await unaVez(a, crearNuevo); return; }
+    if (act === 'acuerdo-guardar') { await unaVez(a, guardarAcuerdo); return; }
     if (act === 'ajustes-guardar') { await unaVez(a, guardarAjustesPanel); return; }
     if (act === 'modelo-guardar' || act === 'modelo-borrar') { await unaVez(a, (b) => accionModelo(act, b)); return; }
     if (act === 'confirmar') { S.confirmar = a.dataset.que; renderPanel(); return; }
@@ -2662,6 +2772,7 @@ document.addEventListener('input', (e) => {
   if (el.id === 'q') { S.q = el.value; render(); return; }
   const k = el.dataset?.k; if (!k) return;
   poner(k, el.type === 'checkbox' ? el.checked : el.value);
+  if (k.startsWith('ac.')) { actualizarAcuerdo(k); return; }
   if (k.startsWith('cred.veh.sim.') || k.startsWith('cred.simMan.')) { actualizarSimulador(k); return; }
   if (k === 'cred.refi.q' || k === 'cred.dp.q') { render(); return; }
   if (k.startsWith('cred.refi.')) { actualizarRefi(k); return; }
@@ -2693,6 +2804,8 @@ document.addEventListener('change', (e) => {
   if (el.id === 'fOrden') { S.orden = el.value; render(); return; }
   if (el.id === 'f_tasa' || el.id === 'f_hon') { guardarTasa(el.id === 'f_tasa' ? 'tasa' : 'hon', el); return; }
   if (!k) return;
+  // En el panel del acuerdo todo se resuelve con "input" (las listas, que no siempre lo avisan, acá).
+  if (k.startsWith('ac.')) { if (el.tagName === 'SELECT') { poner(k, el.value); actualizarAcuerdo(k); } return; }
   poner(k, el.type === 'checkbox' ? el.checked : el.value);
   if (k.startsWith('cred.veh.sim.') || k.startsWith('cred.simMan.')) { actualizarSimulador(k); return; }
   if (k === 'cred.refi.moraTipo') { S.cred.refi.mora = ''; render(); return; } // la fecha y el N° de cuota son campos distintos
@@ -2722,6 +2835,7 @@ document.addEventListener('keydown', (e) => {
 $('#fOrden').innerHTML = opciones([['deuda', 'Mayor deuda'], ['mora', 'Más días de mora'], ['proximo', 'Lo más urgente'], ['pago', 'Último pago más viejo'], ['nombre', 'Nombre (A–Z)']], S.orden);
 for (const v of Object.keys(VISTAS)) $('#v_' + v).onclick = () => verVista(v);
 $('#btnNuevo').onclick = $('#fabNuevo').onclick = () => abrirPanel('nuevo');
+$('#btnAcuerdo').onclick = () => abrirPanel('acuerdo');
 $('#btnChat').onclick = () => { S.menu = false; renderMenu(); abrirChat(S.abierto ? deudor(S.abierto) : null); };
 $('#btnCuenta').onclick = () => { S.menu = !S.menu; renderMenu(); };
 movil.addEventListener('change', () => render());
