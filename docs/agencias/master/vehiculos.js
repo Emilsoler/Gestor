@@ -4,7 +4,7 @@
 // No se guarda nada: es una consulta de referencia.
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130e';
+import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130f';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -41,13 +41,13 @@ export function simulacionesRapidas(capital, anio, ajustes) {
   if (!ajustes?.gastos) return null;
   const g = gastosDe(ajustes), tasa = tasaHabitual(anio, ajustes);
   const cuotas = [12, 24].map((n) => ({ n, cuota: simularCredito({ capital, cuotas: n, g, tasa })?.cuota }));
-  return cuotas.every((c) => c.cuota) ? { tasa, gestoria: g.gestoria, cuotas } : null;
+  return cuotas.every((c) => c.cuota) ? { tasa, cuotas } : null;
 }
 
 function htmlCuotas(s) {
   if (!s) return '<div class="va-cuotas"><p>No se pudieron calcular las cuotas: revisá Parámetros.</p></div>';
   return `<div class="va-cuotas">${s.cuotas.map((c) => `<div><span>${c.n} cuotas de</span><b class="mono">${esc(plata(c.cuota))}</b></div>`).join('')}
-        <small>Con gastos (gestoría ${esc(plata(s.gestoria))}) · tasa ${esc(s.tasa.toLocaleString('es-AR'))} % mensual</small></div>`;
+        <small>Con gastos incluidos</small></div>`;
 }
 
 export function htmlVehiculos(V, ajustes) {

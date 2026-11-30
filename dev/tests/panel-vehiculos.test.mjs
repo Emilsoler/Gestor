@@ -104,7 +104,7 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.click('[data-a="vh-fab"][data-v="2020"]');
     await p.click('[data-a="vh-version"][data-v="500001"]');
     await p.waitForSelector('#vhResumen');
-    assert.match(norm(await p.innerText('#vhResumen')), /SEDAN 1\.6 BASE L\/24 Año 2020 \(usado\) \$\s?18\.000\.000 El 45 % es \$\s?8\.100\.000 12 cuotas de\s*.*24 cuotas de\s*.*gestoría \$\s?27\.000/);
+    assert.match(norm(await p.innerText('#vhResumen')), /SEDAN 1\.6 BASE L\/24 Año 2020 \(usado\) \$\s?18\.000\.000 El 45 % es \$\s?8\.100\.000 12 cuotas de\s*.*24 cuotas de\s*.*Con gastos incluidos/);
     await p.waitForSelector('.va-foto img');
     assert.equal(await p.evaluate(() => document.querySelector('.va-foto img').naturalWidth > 0), true, 'la foto se dibuja');
     await p.click('[data-a="vh-precio"][data-v="0km"]');
