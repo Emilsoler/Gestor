@@ -5,7 +5,9 @@ import {
   crearAcuerdo, actualizarAcuerdo, borrarAcuerdo,
   crearPlantilla, guardarPlantilla, borrarPlantilla,
   crearEscrito, actualizarAgenda, preguntarAClaude, leerChat, guardarChat, leerDeudor,
+  leerJueces, guardarJueces,
 } from './datos.js';
+import { leerArchivo, buscar as buscarJuez, htmlResultados } from './jueces.js';
 import { idNuevo, nuevaLiquidacion, cobradoRubro, totalPago, liqNormal, liqCalc, importe, pesos, enCelda, planillaExcel } from './liquidacion.js';
 import { documentos, tipoMovimiento, TIPOS_MOV } from './seguimiento.js';
 import { MODELOS, ACCIONES, CAMPOS_OFICIO, esModeloOficio, rellenar, htmlOficio, pdfOficio, enLetras, cifra, ordinal, datosDeCausa, partirDomicilio, dniOficio, nombreArchivo } from './oficio.js';
@@ -58,8 +60,8 @@ const S = {
   menu: false, instalar: null, ocupado: false,
   chat: null, // la conversación con Claude (ver "Chat con Claude")
 };
-// La app abre siempre en el inicio; un enlace con #vista=lista (agenda, acuerdos, juris, liq) abre esa pantalla.
-S.view = (/^#vista=(lista|agenda|acuerdos|juris|liq)$/.exec(location.hash) || [])[1] || 'inicio';
+// La app abre siempre en el inicio; un enlace con #vista=lista (agenda, acuerdos, juris, liq, jueces) abre esa pantalla.
+S.view = (/^#vista=(lista|agenda|acuerdos|juris|liq|jueces)$/.exec(location.hash) || [])[1] || 'inicio';
 try { S.maxi = localStorage.getItem('gj.maxi') === '1'; } catch { /* sin almacenamiento */ }
 
 // ───────────────────────── Utilidades ─────────────────────────
@@ -401,8 +403,9 @@ const TILES = [
   { k: 'liquidaciones', t: 'Liquidaciones', ir: 'liq' }, { k: 'cobros', t: 'Créditos y Cobros', href: COBRANZAS },
   { k: 'jurisprudencia', t: 'Jurisprudencia', ir: 'juris' }, { k: 'sac', t: 'SAC', sac: true }, { k: 'planillas', t: 'Planillas Judiciales', img: 'justicia', href: PLANILLAS },
   { k: 'legislacion', t: 'Legislación', href: INFOLEG },
+  { k: 'jueces', t: 'Jueces de Paz', ir: 'jueces' },
 ];
-const BANDAS = { lista: ['justicia', 'Causas'], agenda: ['agenda', 'Agenda'], acuerdos: ['acuerdos', 'Acuerdos'], juris: ['jurisprudencia', 'Jurisprudencia'], liq: ['liquidaciones', 'Liquidaciones'] };
+const BANDAS = { lista: ['justicia', 'Causas'], agenda: ['agenda', 'Agenda'], acuerdos: ['acuerdos', 'Acuerdos'], juris: ['jurisprudencia', 'Jurisprudencia'], liq: ['liquidaciones', 'Liquidaciones'], jueces: ['jueces', 'Jueces de Paz'] };
 
 function vistaInicio() {
   const tile = (x) => {
@@ -461,6 +464,42 @@ function vistaLiq() {
   }).join('') + `</div>`;
 }
 
+// Jueces de Paz: el listado se pide la primera vez que se abre la pantalla y queda en memoria (no en el dispositivo).
+const JP = { lista: undefined, error: '', pidiendo: false, uid: '' };
+const MAX_ABIERTAS = 3; // con pocos resultados se muestran ya desplegados
+async function pedirJueces() {
+  if (JP.pidiendo) return;
+  JP.pidiendo = true; JP.error = '';
+  try { JP.lista = await leerJueces(); } catch (e) { console.error(e); JP.error = mensaje(e, 'no se pudo leer el listado'); }
+  JP.pidiendo = false;
+  if (S.view === 'jueces') render();
+}
+const botonCargarJueces = (texto) => `<label class="btn juez-carga">${texto}<input type="file" id="fJueces" class="vh" accept=".json,application/json"></label>`;
+function vistaJueces() {
+  if (JP.uid !== (D.usuario?.id || '')) { JP.uid = D.usuario?.id || ''; JP.lista = undefined; JP.error = ''; }
+  if (JP.error) return `<div class="empty"><b>No se pudo abrir el listado</b>${esc(JP.error)} <button type="button" class="btn" data-jueces="reintentar">Probar de nuevo</button></div>`;
+  if (JP.lista === undefined) { pedirJueces(); return '<div class="empty"><b>Cargando el listado…</b></div>'; }
+  if (!JP.lista) return `<div class="empty"><b>Falta cargar el listado</b>Elegí el archivo «jueces-de-paz.json». Se hace una sola vez y queda para todos tus dispositivos. ${botonCargarJueces('Cargar listado')}</div>`;
+  const hallados = buscarJuez(JP.lista.entradas, S.q);
+  // Si la pantalla se redibuja sola, lo que estaba desplegado sigue desplegado.
+  const desplegadas = new Set([...document.querySelectorAll('#main details.juez[open] summary')].map((s) => s.textContent));
+  setTimeout(() => document.querySelectorAll('#main details.juez summary').forEach((s) => { if (desplegadas.has(s.textContent)) s.parentElement.open = true; }));
+  return `<p class="hint">${esc(JP.lista.fuente)}. Los datos pueden haber cambiado desde esa fecha.</p>${htmlResultados(hallados, !!S.q.trim() && hallados.length <= MAX_ABIERTAS)}<p>${botonCargarJueces('Reemplazar listado')}</p>`;
+}
+async function cargarJueces(input) {
+  const archivo = input.files?.[0];
+  if (!archivo) return;
+  let nuevo;
+  try { nuevo = leerArchivo(await archivo.text()); } catch (e) { toast(e.message); input.value = ''; return; }
+  try {
+    await guardarJueces(nuevo);
+    JP.lista = nuevo; toast('Listado cargado');
+  } catch (e) { console.error(e); toast(mensaje(e, 'no se pudo cargar el listado')); }
+  render();
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'fJueces') cargarJueces(e.target); });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-jueces="reintentar"]')) { JP.error = ''; render(); } });
+
 function irA(v) {
   if (v === 'plantillas') { abrirPlantillas(); return; }
   S.view = v; S.q = ''; S.tag = TAG_INICIAL; S.quick = ''; S.arch = false; $('#q').value = '';
@@ -476,7 +515,7 @@ function dibujar() {
   renderStats(); renderFilters(); renderAvisos(); renderFranja();
   const inicial = (D.acceso?.nombre || D.usuario?.email || '?').trim().charAt(0).toUpperCase();
   $('#btnCuenta').textContent = inicial;
-  const main = $('#main'), v = S.view, isAc = v === 'acuerdos', isAg = v === 'agenda', conBuscador = v === 'lista' || isAg || isAc || v === 'liq';
+  const main = $('#main'), v = S.view, isAc = v === 'acuerdos', isAg = v === 'agenda', conBuscador = v === 'lista' || isAg || isAc || v === 'liq' || v === 'jueces';
   // Sin filtros ni resumen: el listado muestra todas las causas.
   ['#chips', '#btnFiltros', '#filtros'].forEach((k) => { $(k).hidden = true; });
   $('#stats').hidden = v !== 'lista'; // solo en Causas: Casillero, A despacho y Acuerdos, debajo del buscador
@@ -485,12 +524,14 @@ function dibujar() {
   const banda = BANDAS[v];
   $('#banda').innerHTML = banda ? `<section class="banda b-${banda[0]}" aria-label="${esc(banda[1])}">${v === 'agenda' ? `<img class="fondo" src="img/${banda[0]}.jpg" alt="">` : ''}<img class="${v === 'agenda' ? 'frente' : ''}" src="img/${banda[0]}.jpg" alt=""><h2>${esc(banda[1])}</h2></section>` : '';
   // En Acuerdos solo se busca (por demandado, deudor o expediente).
-  $('#q').placeholder = isAc ? 'Buscar acuerdo por demandado, deudor o expediente…' : 'Buscar por demandado, actor, expediente o acción…';
-  $('#tVista').textContent = { agenda: 'Agenda', acuerdos: 'Acuerdos', juris: 'Jurisprudencia', liq: 'Liquidaciones', inicio: 'Inicio' }[v] || 'Causas'; // título en la computadora, con la barra lateral
+  $('#q').placeholder = v === 'jueces' ? 'Buscar localidad, juez o departamento…' : isAc ? 'Buscar acuerdo por demandado, deudor o expediente…' : 'Buscar por demandado, actor, expediente o acción…';
+  $('#tVista').textContent = { agenda: 'Agenda', acuerdos: 'Acuerdos', juris: 'Jurisprudencia', liq: 'Liquidaciones', jueces: 'Jueces de Paz', inicio: 'Inicio' }[v] || 'Causas'; // título en la computadora, con la barra lateral
   if (v === 'inicio') {
     main.innerHTML = vistaInicio(); $('#sub').textContent = ''; ajustarNombre();
   } else if (v === 'juris') {
     main.innerHTML = vistaJuris(); $('#sub').textContent = '';
+  } else if (v === 'jueces') {
+    main.innerHTML = vistaJueces(); $('#sub').textContent = '';
   } else if (!D.cargado) {
     main.innerHTML = `<div class="empty"><b>Cargando tus causas…</b>Acá vas a ver el listado de juicios con su estado, última acción y próxima acción.</div>`;
     subtitulo('Cargando causas…');

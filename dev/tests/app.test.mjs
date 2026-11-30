@@ -139,7 +139,7 @@ test('inicio: nombre, frase con busto, acciones rápidas y las fotos; la app abr
   assert.ok((await p.textContent('.frase p')).length > 10);
   assert.match(await p.getAttribute('.busto', 'src'), /^img\/(socrates|platon|aristoteles)\.jpg$/);
   assert.deepEqual(await p.locator('.acciones-rapidas .btn').allTextContents(), ['+Nueva causa', '+Nuevo escrito para el SAC', '+Nuevo acuerdo de pago']);
-  assert.deepEqual(await p.locator('.tile span').allTextContents(), ['Causas', 'Agenda', 'Acuerdos', 'Plantillas', 'Liquidaciones', 'Créditos y Cobros', 'Jurisprudencia', 'SAC', 'Planillas Judiciales']);
+  assert.deepEqual(await p.locator('.tile span').allTextContents(), ['Causas', 'Agenda', 'Acuerdos', 'Plantillas', 'Liquidaciones', 'Créditos y Cobros', 'Jurisprudencia', 'SAC', 'Planillas Judiciales', 'Legislación', 'Jueces de Paz']);
   assert.equal(await p.getAttribute('.t-cobros', 'href'), 'cobranzas/');
   assert.match(await p.getAttribute('.t-sac', 'href'), /justiciacordoba\.gob\.ar/);
   assert.equal(await p.locator('#stats, #toolbar').evaluateAll((es) => es.every((e) => e.offsetParent === null)), true, 'sin resumen ni buscador en el inicio');

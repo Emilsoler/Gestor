@@ -327,6 +327,19 @@ completo en castellano). No hay datos de causas ni de personas.
   persona. De Gómez Leo están cargados todos los capítulos (I a XVIII); los I a XI y el XVIII como resumen por apartado (`gomez-leo:resumen-b01` a `b25`, el texto del libro no es literal y es de 2004, anterior al CCyC), no las 955 páginas enteras. El art. 340 (cómputo de la perención) sí está, dentro de `cpcc-cba:txt-309`.
 - Las cuentas de usuario no ven la tabla ni sus estadísticas: no hace falta `gestor.sin_estadisticas()` (no hay datos del estudio).
 
+## Jueces de Paz (migración 0059)
+
+Tarjeta «Jueces de Paz» del inicio (pedido de la persona del 29/11/2026, con la foto del busto que mandó; `#vista=jueces`): el
+listado de Juzgados de Paz del Poder Judicial de Córdoba, con buscador por localidad, juez o departamento (sin tildes; primero la
+localidad). Cada juzgado se despliega con sus datos tal como figuran en el PDF, con teléfonos y correos para tocar.
+
+- **Los datos no van al repositorio** (traen celulares y correos, algunos personales): viven en `public.listado_jueces` (una fila,
+  `entradas` jsonb, solo miembros; sin historial). Se cargan o reemplazan desde la pantalla («Cargar listado» / «Reemplazar listado»)
+  con un archivo `jueces-de-paz.json`: `{formato: 'jueces-paz-1', fuente, entradas: [{n, d, t, r}]}` (`r`: remisión «X ver Y»).
+- El archivo se arma por programa desde el PDF de Drive «Listado de jueces de paz.pdf» (`pdftotext -layout`), sin retipear datos.
+  La primera versión es la de **mayo 2025**: 330 juzgados y 95 remisiones.
+- Código: `docs/jueces.js` (archivo, búsqueda y HTML) y `app.js` (`vistaJueces`). Prueba sin stack: `node --test tests/jueces.test.mjs`.
+
 ## Hacer demanda (Nueva causa, migración 0053)
 
 En **Causas → Nueva causa**, la sección «Hacer demanda» (pedido de la persona del 25/11/2026) elige **Prendaria** o **Documentos**,

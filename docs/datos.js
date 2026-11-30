@@ -491,6 +491,20 @@ export async function leerTrazo() {
  * `archivos`: [{ nombre, tipo, bytes }]. Devuelve { ok: true, carpeta, url, creada, guardados } o { ok: false, motivo, mensaje }:
  * nunca tira error, porque la demanda ya está armada y el guardado en Drive es un agregado.
  */
+/** El listado de Juzgados de Paz: null si todavía no se cargó. Se pide recién al abrir la pantalla. */
+export async function leerJueces() {
+  if (!sb) throw new Error('La app no está conectada a su base de datos');
+  const { data, error } = await sb.from('listado_jueces').select('fuente,entradas').eq('id', 1).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+/** Reemplaza el listado entero (una sola fila). */
+export async function guardarJueces({ fuente, entradas }) {
+  if (!sb) throw new Error('La app no está conectada a su base de datos');
+  const { error } = await sb.from('listado_jueces').upsert({ id: 1, fuente, entradas });
+  if (error) throw error;
+}
+
 export async function guardarEnDrive(carpeta, archivos) {
   if (!sb) return { ok: false, motivo: 'sin_configurar', mensaje: 'La app no está conectada a su base de datos' };
   const lista = archivos.map((f) => {

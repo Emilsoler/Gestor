@@ -657,6 +657,15 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .t-causas img{object-position:50% 60%} .t-agenda img{object-position:45% 50%} .t-acuerdos img{object-position:70% 40%}
 .t-plantillas img{object-position:50% 30%} .t-liquidaciones img{object-position:50% 35%} .t-cobros img{object-position:50% 30%}
 .t-jurisprudencia img{object-position:50% 50%} .t-sac img{object-position:45% 35%} .t-planillas img{object-position:78% 18%} .t-legislacion img{object-position:70% 35%}
+.t-jueces img{object-position:50% 32%}
+.jueces{display:grid;gap:8px}
+.juez{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.juez summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.juez summary span{color:var(--muted);font-size:13px}
+.juez-txt{margin-top:8px;white-space:pre-line;overflow-wrap:anywhere;color:var(--soft);line-height:1.5}
+.juez-txt a{color:var(--accent)}
+.juez-ref{color:var(--muted);font-size:13px;padding:8px 14px}
+.juez-carga{display:inline-block;cursor:pointer}
 
 /* Bandas de las pantallas */
 .banda{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);height:clamp(96px,14vw,150px);background:#0b121c}
@@ -668,6 +677,8 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .b-agenda .frente{inset:0 auto 0 50%;height:100%;width:auto;aspect-ratio:4/3;max-width:none;transform:translateX(-50%);
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
 .b-acuerdos img{object-position:70% 40%} .b-liquidaciones img{object-position:50% 35%} .b-jurisprudencia img{object-position:50% 50%}
+.b-jueces{height:clamp(150px,21vw,240px)}
+.b-jueces img{object-fit:contain;object-position:85% 50%;background:#000}
 .banda h2{position:absolute;z-index:1;left:20px;bottom:14px;margin:0;color:#fff;font:700 clamp(24px,3vw,34px)/1.1 var(--f-foto);text-shadow:0 2px 14px rgba(0,0,0,.7)}
 
 /* Causas: próxima acción */
