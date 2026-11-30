@@ -900,7 +900,9 @@ Mutual y no nombra a InfoAuto.
   solo para la cuenta de la persona; a ninguna agencia real se le activa. Sigue sin llegar el CODIA a nadie. Para otra cuenta:
   `update public.agencias set ver_precios = … where email = '…'`, solo si la persona lo pide (y aclarando el riesgo con la licencia).
 - **Simulación rápida** (migración 0036, pedido de la persona del 19/11/2026): solapa «Simulación rápida» del cotizador, **solo para
-  la agencia con `agencias.simulacion_rapida = true`** (la cuenta «Emiliano Soler» y las agencias que la persona pidió; la lista está en la base: `select nombre from public.agencias where simulacion_rapida`). Capital, cuotas, tasa mensual y los gastos de
+  la agencia con `agencias.simulacion_rapida = true`**. **Desde la migración 0060 (30/11/2026) viene encendida en toda alta**: la persona
+  pidió que cada agencia nueva tenga las mismas funciones que las demás (en la versión básica). Una función nueva por agencia que sea para
+  todas tiene que arrancar encendida (`default true`); las excepciones (`simulacion_completa`, `todos_los_anios`, `ver_precios`) siguen apagadas. Capital, cuotas, tasa mensual y los gastos de
   `GASTOS_DEFECTO` escritos a mano (arrancan en la tasa del 0 km y los gastos de los parámetros), sin CUIT, sin BCRA y sin vehículo.
   Acción `rapida` de la función (a cualquier otra agencia o a la vista previa le contesta «Pedido desconocido»); no usa InfoAuto, no
   se registra en `cotizaciones_agencia` ni cuenta para el tope. `vistaRapida` y `simularRapida` en `docs/agencias/app.js`. Al lado del sellado y del arancel se ve el monto que dio la última simulación (la función devuelve `sellado` y `arancel`), y seguro, administrativos, cuota social e IGR van plegados en «Gastos que se reparten en las cuotas» (pedido del 19/11/2026). Para dársela
