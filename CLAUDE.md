@@ -1316,7 +1316,9 @@ anteriores sobre la tabla). En el panel, el plegado «Cambiar el monto o la tasa
 máster y los miembros, con la misma búsqueda que Créditos y Cobros → Vehículo (`docs/agencias/master/vehiculos.js`; Marca → Modelo →
 Año → Versión → Precio y búsqueda por nombre). No guarda nada. Usa la función `infoauto`, que ahora pregunta con `panel_acceso`: una
 cuenta «solo panel» llega únicamente a las rutas de búsqueda y precios (`SOLO_PRECIOS`); las agencias siguen sin acceso. Publicar:
-`deploy_edge_function` de `infoauto` (`verify_jwt: true`, `index.ts` y `foto.js`) y subir la app.
+subir los cambios y desplegar `infoauto` (`verify_jwt: true`) como `agencias`: un `index.ts` puente de una línea que
+importa `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit completo>/supabase/functions/infoauto/index.ts` (hoy
+`3ea5d6053b6b1af851be18fcfa679ade940495dd`, versión 12). Para volver atrás, el puente con `d6df800` (SHA completo).
 **Foto** (mismo día, pedido de la persona): arriba a la derecha, la foto del modelo (en el celular, debajo del buscador). Se pide con
 `/models/{codia}/foto`, que no es una ruta de InfoAuto: la función la devuelve como `data:image/…`, sin la dirección original (la CSP
 no cambia). `infoauto/foto.js` es copia exacta de `agencias/foto.js`; `AGENCIAS_FOTOS=no` también la apaga acá. Prueba: `panel-vehiculos.test.mjs` (stack y
