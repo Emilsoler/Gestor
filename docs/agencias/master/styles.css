@@ -163,7 +163,29 @@ label.f{min-width:0}
 .ag-tabla .tabla.ag-lista td.num{white-space:nowrap;width:1%;overflow-wrap:normal}
 .ag-tabla .tabla.ag-lista td{padding-left:4px;padding-right:4px}
 
-/* Vehículos (precio InfoAuto): cinco columnas como en Créditos y Cobros; en el celular se apilan. */
+/* Cotizaciones: los importes no se cortan y «Ver» y «Eliminar» van uno debajo del otro, con aire. */
+.ag-tabla .tabla.ag-cotiz th,.ag-tabla .tabla.ag-cotiz td{padding-left:5px;padding-right:5px}
+.ag-tabla .tabla .ag-importe,.ag-tabla .tabla td.ag-importe{white-space:nowrap;overflow-wrap:normal}
+.ag-cotiz td.mono{white-space:nowrap}
+.ag-cotiz .ag-acc{width:1%}
+.ag-cotiz .ag-acc div{display:flex;flex-direction:column;gap:8px;min-width:92px}
+.ag-cotiz .ag-acc .btn{width:100%;white-space:nowrap;color:#fff;font-weight:600}
+.ag-cotiz .ag-btn-ver,.ag-cotiz .ag-btn-ver:hover{background:#000;border-color:#000}
+.ag-cotiz .ag-btn-eliminar,.ag-cotiz .ag-btn-eliminar:hover{background:#c81e1e;border-color:#c81e1e}
+.ag-cotiz .ag-btn-ver:hover{background:#333}
+.ag-cotiz .ag-btn-eliminar:hover{background:#9b1414}
+
+/* En el celular, cada cotización es una ficha: los datos a la izquierda y los botones siempre a la vista. */
+@media (max-width:699px){
+  .ag-tabla .tabla.ag-cotiz,.ag-cotiz tbody,.ag-cotiz thead,.ag-cotiz thead tr{display:block}
+  .ag-cotiz thead th{display:none}
+  .ag-cotiz thead th.ag-chk{display:block}
+  .ag-cotiz tbody tr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;grid-auto-flow:row dense;align-content:start;border-bottom:1px solid var(--line-soft);padding:8px 0}
+  .ag-tabla .tabla.ag-cotiz tbody td{grid-column:2;border:0;padding:1px 4px;text-align:left;width:auto}
+  .ag-tabla .tabla.ag-cotiz tbody td.ag-chk{grid-column:1;grid-row:1/span 6}
+  .ag-tabla .tabla.ag-cotiz tbody td.ag-acc{grid-column:3;grid-row:1/span 6;align-self:center}
+}
+/* Vehículos (precio InfoAuto): Año, Versión y Precio; en el celular se apilan. */
 .va-card{display:grid;gap:12px}
 .va-cab{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;justify-content:space-between}
 .va-cab-izq{flex:1 1 260px;display:flex;flex-direction:column;gap:12px;justify-content:center;min-width:0}
@@ -194,7 +216,9 @@ label.f{min-width:0}
 .va-resumen{display:grid;gap:3px;text-align:center;background:#000;color:#fff;border-radius:16px;padding:14px 12px;overflow-wrap:anywhere}
 .va-resumen .hint{color:#d9d9d9}
 .va-resumen strong{font-size:clamp(30px,9vw,44px);line-height:1.15;color:#ffc61a}
+.va-45{margin-top:8px;padding-top:10px;border-top:3px solid #ffc61a;font-size:18px}
+.va-45 b{white-space:nowrap;font-size:24px;color:#ffc61a}
 @media (min-width:900px){
-  .va-cols{grid-template-columns:minmax(0,.9fr) minmax(0,.9fr) minmax(78px,.55fr) minmax(0,1.5fr) minmax(190px,1.15fr)}
+  .va-cols{grid-template-columns:minmax(96px,.55fr) minmax(0,2.2fr) minmax(200px,1.35fr)}
   .va-lista{max-height:min(60vh,500px)}
 }

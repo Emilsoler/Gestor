@@ -11,7 +11,7 @@
 // escritura pública del Registro).
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js; MIT), cargada recién al pedir el PDF. Nada sale de la app.
-import { deptoDe } from '../cp.js?v=20261130b';
+import { deptoDe } from '../cp.js?v=20261130c';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 
 let lib = null;

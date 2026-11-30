@@ -97,16 +97,14 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.goto(BASE + 'agencias/master/');
     await p.fill('#i_email', 'master-veh@test.local'); await p.fill('#i_clave', CLAVE); await p.click('#fIngreso button[type=submit]');
     await p.click('[data-tab="vehiculos"]');
-    await p.waitForSelector('[data-a="vh-marca"]');
-    // El buscador de marcas filtra al escribir sin perder el foco.
-    await p.click('[data-k="ag.veh.fm"]'); await p.keyboard.type('marca uno');
-    assert.equal(await p.locator('[data-a="vh-marca"]').count(), 1);
-    await p.click('[data-a="vh-marca"]');
-    await p.click('[data-a="vh-grupo"][data-v="10"]');
+    await p.waitForSelector('#fVehiculoPanel');
+    assert.equal(await p.locator('.va-col').count(), 3, 'solo Año, Versión y Precio');
+    await p.fill('[data-k="ag.veh.q"]', 'sedan'); await p.click('#fVehiculoPanel button[type=submit]');
+    await p.waitForSelector('[data-a="vh-version"]');
     await p.click('[data-a="vh-fab"][data-v="2020"]');
     await p.click('[data-a="vh-version"][data-v="500001"]');
     await p.waitForSelector('#vhResumen');
-    assert.match(norm(await p.innerText('#vhResumen')), /SEDAN 1\.6 BASE L\/24 Año 2020 \(usado\) \$\s?18\.000\.000/);
+    assert.match(norm(await p.innerText('#vhResumen')), /SEDAN 1\.6 BASE L\/24 Año 2020 \(usado\) \$\s?18\.000\.000 El 45 % es \$\s?8\.100\.000/);
     await p.waitForSelector('.va-foto img');
     assert.equal(await p.evaluate(() => document.querySelector('.va-foto img').naturalWidth > 0), true, 'la foto se dibuja');
     await p.click('[data-a="vh-precio"][data-v="0km"]');

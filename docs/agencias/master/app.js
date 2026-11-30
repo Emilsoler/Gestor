@@ -9,13 +9,13 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130b';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130b';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130b';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130b';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130b';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130b';
-import { armarAsentimiento } from './asentimiento.js?v=20261130b';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130c';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130c';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130c';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130c';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130c';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130c';
+import { armarAsentimiento } from './asentimiento.js?v=20261130c';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -86,7 +86,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261130b');
+    nuevo ||= import('../app.js?v=20261130c');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -112,9 +112,7 @@ function render() {
     if (S.ag.error) { main.hidden = false; main.innerHTML = vistaAgencias(); }
   }
   if (S.ag.tab === 'vehiculos' && S.ag.datos) {
-    // Las marcas se piden recién al abrir la solapa; si fallan, queda el botón «Reintentar».
-    if (!S.ag.veh.marcas && !S.ag.veh.marcasCargando && !S.ag.veh.marcasError) setTimeout(vehiculos.marcas);
-    // Cada lista muestra lo que está elegido (si no, una marca del fondo queda fuera de vista).
+    // Cada lista muestra lo que está elegido (si no, una versión del fondo queda fuera de vista).
     main.querySelectorAll('.va-lista').forEach((l) => {
       const x = l.querySelector('.elegida');
       if (x) l.scrollTop = Math.max(0, x.offsetTop - l.clientHeight / 2);
@@ -340,7 +338,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130b');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130c');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -641,7 +639,7 @@ document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[dat
 // ───────────────────────── Vehículos (precio InfoAuto) ─────────────────────────
 const vehiculos = controlVehiculos({
   veh: () => S.ag.veh, render: () => render(),
-  limpiar: () => { S.ag.veh = { ...nuevoVehiculos(), marcas: S.ag.veh.marcas }; render(); window.scrollTo({ top: 0 }); },
+  limpiar: () => { S.ag.veh = nuevoVehiculos(); render(); window.scrollTo({ top: 0 }); },
   api: { una: consultarInfoAuto, todo: consultarInfoAutoTodo, mensaje },
 });
 
