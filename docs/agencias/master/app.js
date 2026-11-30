@@ -9,13 +9,13 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130h';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130h';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130h';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130h';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130h';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130h';
-import { armarAsentimiento } from './asentimiento.js?v=20261130h';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130i';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130i';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130i';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130i';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130i';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130i';
+import { armarAsentimiento } from './asentimiento.js?v=20261130i';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -24,7 +24,7 @@ const agVacio = () => ({
   veh: nuevoVehiculos(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null }, borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
@@ -86,7 +86,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261130h');
+    nuevo ||= import('../app.js?v=20261130i');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -179,7 +179,7 @@ function vistaAgencias() {
   const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
   // El estado y las agencias conectadas van debajo de las solapas, para que las solapas no se muevan de lugar.
   const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
-  return estado + (G.tab === 'solicitudes' || G.tab === 'agencias' ? htmlConectadas(G.conx, G.logos) : '') + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
+  return estado + (G.tab === 'solicitudes' ? htmlConectadas(G.conx, G.logos) : '') + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
 }
 
 async function cargarAgencias() {
@@ -338,7 +338,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130h');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130i');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -478,7 +478,14 @@ async function accionAgencias(act, b) {
   if (act === 'ag-push-activar') { await activarAvisos(); return; }
   if (act === 'ag-push-quitar') { await quitarAvisosAca(); return; }
   if (act === 'ag-push-probar') { await probarAvisosAca(); return; }
+  if (act === 'ag-elegir') {
+    G.agElegida = G.agElegida === id ? '' : id; G.logoBorrar = ''; G.logo = null; G.msg = ''; render();
+    const ficha = document.getElementById('agFicha');
+    if (ficha) ficha.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   if (act === 'ag-tab') {
+    G.agElegida = ''; G.logoBorrar = '';
     G.tab = b.dataset.tab; G.msg = ''; G.nueva = null; G.borrarCot = ''; G.verCot = ''; G.selCot.clear(); G.chat.hilo = null; G.chat.error = '';
     recordar(G.tab);
     render(); window.scrollTo({ top: 0 }); if (G.tab === 'estadisticas') cargarEstadisticas(); if (G.tab === 'chats') entrarAChats(); return;
@@ -751,7 +758,11 @@ setInterval(async () => {
 /** Repinta solo los logos de «agencias conectadas» y los puntos de «Nueva conversación», sin tocar lo que se esté escribiendo. */
 function pintarConectadas() {
   const el = document.getElementById('agConx');
-  if (el) el.outerHTML = htmlConectadas(S.ag.conx, S.ag.logos);
+  if (el) {
+    const G = S.ag, conFoco = el.contains(document.activeElement) ? document.activeElement.dataset.id : '';
+    el.outerHTML = htmlConectadas(G.conx, G.logos, G.tab === 'agencias' && G.datos ? { agencias: G.datos.agencias, elegida: G.agElegida } : null);
+    if (conFoco) document.querySelector(`.ag-conx-boton[data-id="${CSS.escape(conFoco)}"]`)?.focus({ preventScroll: true });
+  }
   document.querySelectorAll('.ag-dest').forEach((b) => {
     const punto = b.querySelector('.ag-punto');
     if (!punto) return;

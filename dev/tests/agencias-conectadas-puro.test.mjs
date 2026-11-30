@@ -50,3 +50,16 @@ test('los logos: todos a la vista, cada uno con su punto, y nada si la base no l
   assert.equal(htmlConectadas({ filas: null }), '');
   assert.equal(htmlConectadas(undefined), '');
 });
+
+test('en la solapa Agencias cada logo es un botón: están también las pausadas, aun sin saber quién está conectada', () => {
+  const agencias = [{ id: 'a', nombre: 'Auto Sur', activa: true }, { id: 'z', nombre: 'Vieja', activa: false }];
+  const h = htmlConectadas({ filas: FILAS }, {}, { agencias, elegida: 'a' });
+  assert.equal((h.match(/data-a="ag-elegir"/g) || []).length, 2);
+  assert.match(h, /data-id="a" aria-pressed="true"/);
+  assert.match(h, /Pausada/);
+  assert.equal((h.match(/class="ag-punto /g) || []).length, 1, 'la pausada no lleva punto');
+  assert.match(h, /1 de 20 activas/);
+  const sin = htmlConectadas({ filas: null }, {}, { agencias, elegida: '' });
+  assert.equal((sin.match(/data-a="ag-elegir"/g) || []).length, 2);
+  assert.ok(!sin.includes('ag-punto'));
+});

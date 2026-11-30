@@ -1038,6 +1038,8 @@ Mutual y no nombra a InfoAuto.
 
 - **Agencias conectadas** (migración 0051, pedido de la persona del 25/11/2026): en las solapas Solicitudes y Agencias del panel máster, los logos de las agencias activas, siempre a la vista y por nombre, cada uno con un punto
   arriba a la derecha (verde: conectada; rojo: no) y el título «3 agencias conectadas»; el «hace 10 min» queda al pasar el mouse. **Sin lista desplegable** (pedido de la persona del 30/11/2026).
+  En la solapa Agencias **tampoco hay lista con renglones** (pedido del 30/11/2026): están todas, también las pausadas, y al tocar un logo se abre su ficha
+  (`htmlFichaAgencia`, acción `ag-elegir`): pausar o activar, subir, cambiar o quitar el logo y, con más de una cuenta, sus vendedores. No volver a sumar la lista.
   «Nueva conversación» lleva el mismo punto, por vendedor (`htmlConectadas`, `resumenConectadas`, `haceTexto` en `docs/agencias/master/panel.js`; se repinta solo, sin tocar lo que se escribe,
   `cargarConectadas`/`pintarConectadas` en `app.js`, cada 30 s). **Conectada = tiene el cotizador abierto y a la vista ahora**: el cotizador manda un `latido`
   (acción de la función `agencias`) al entrar y cada 60 s mientras la pestaña está visible (`latir` en `docs/agencias/app.js`; escondida o con el celular bloqueado no

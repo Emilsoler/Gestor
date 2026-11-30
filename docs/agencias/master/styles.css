@@ -75,6 +75,14 @@ label.f{min-width:0}
 .ag-conx-item{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
 .ag-conx-item .ag-logo{width:64px;height:64px;font-size:20px}
 .ag-conx-nombre{font-size:12.5px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.ag-conx-boton{width:100%;height:100%;justify-content:flex-start;font:inherit;color:inherit;background:none;border:2px solid transparent;border-radius:16px;padding:8px 2px;cursor:pointer}
+.ag-conx-boton:hover{border-color:#d5d7da}
+.ag-conx-boton:focus-visible{outline:3px solid #000;outline-offset:2px}
+.ag-conx-boton[aria-pressed="true"]{border-color:#000}
+.ag-conx-boton.pausada .ag-logo{opacity:.35}
+.ag-ficha-vend{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ag-ficha-vend li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line-soft);padding-top:8px}
+.ag-ficha-vend li>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .ag-logo-punto{position:relative;display:inline-flex}
 .ag-punto{position:absolute;top:0;right:0;width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .ag-punto.verde{background:#16a34a}
@@ -171,8 +179,6 @@ label.f{min-width:0}
 .ag-logo-botones label{position:relative;cursor:pointer}
 .ag-logo-botones input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .ag-logo-botones label:focus-within{outline:2px solid #2563eb;outline-offset:2px}
-.ag-tabla .tabla.ag-lista td.num{white-space:nowrap;width:1%;overflow-wrap:normal}
-.ag-tabla .tabla.ag-lista td{padding-left:4px;padding-right:4px}
 
 /* Cotizaciones: los importes no se cortan y «Ver» y «Eliminar» van uno debajo del otro, con aire. */
 .ag-tabla .tabla.ag-cotiz th,.ag-tabla .tabla.ag-cotiz td{padding-left:5px;padding-right:5px}
