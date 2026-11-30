@@ -1328,7 +1328,9 @@ importa `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit completo>/su
 `3ea5d6053b6b1af851be18fcfa679ade940495dd`, versión 12). Para volver atrás, el puente con `d6df800` (SHA completo).
 **Ajustes** (30/11/2026, pedido de la persona): se sacaron las columnas Marca y Modelo (se busca solo por nombre; quedan Año → Versión →
 Precio; reemplaza el recorrido de arriba) y el recuadro del precio lo cruza una línea amarilla en diagonal (de abajo hacia arriba): a la izquierda el precio y a la
-derecha «El 45 % es $ …» del precio elegido (redondeado al peso). La persona la quiere cruzada, no horizontal. En Cotizaciones, «Ver» es negro y «Eliminar» rojo, con letra blanca, uno debajo del otro, y los importes no se cortan.
+derecha «El 45 % es $ …» del precio elegido (redondeado al peso). La persona la quiere cruzada, no horizontal. A la derecha, arriba el 45 % y, bajo una raya horizontal
+(en el celular, a todo el ancho), el 45 % en 12 y en 24 cuotas (`simulacionesRapidas`): la cuenta de «Nuevo crédito» (tasa según
+el año del modelo; gastos de Parámetros con los de `GASTOS_MUTUAL`, gestoría $ 27.000). En Cotizaciones, «Ver» es negro y «Eliminar» rojo, con letra blanca, uno debajo del otro, y los importes no se cortan.
 **Foto** (mismo día, pedido de la persona): arriba a la derecha, la foto del modelo (en el celular, debajo del buscador). Se pide con
 `/models/{codia}/foto`, que no es una ruta de InfoAuto: la función la devuelve como `data:image/…`, sin la dirección original (la CSP
 no cambia). `infoauto/foto.js` es copia exacta de `agencias/foto.js`; `AGENCIAS_FOTOS=no` también la apaga acá. Prueba: `panel-vehiculos.test.mjs` (stack y

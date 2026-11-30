@@ -3,7 +3,8 @@
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
 import { esc, plata } from '../../cobranzas/textos.js';
-import { modeloSimple, preciosPorAnio, rangoAnios, enPesos } from '../../cobranzas/vehiculos.js';
+import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
+import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130e';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -31,7 +32,25 @@ function filasDePrecio(V) {
 /** El precio que se muestra en grande: el del año marcado; sin año marcado, ninguno. */
 const precioElegido = (V) => filasDePrecio(V).find(([k]) => k === V.anio) || null;
 
-export function htmlVehiculos(V) {
+/**
+ * Las dos simulaciones del recuadro (pedido de la persona): el capital en 12 y en 24 cuotas, con la misma cuenta que
+ * «Nuevo crédito»: tasa según el año del modelo y gastos de Parámetros con contratos, envío y gestoría de la Mutual.
+ * Sin Parámetros no hay cuenta: mejor no mostrar cuotas que mostrarlas sin gastos.
+ */
+export function simulacionesRapidas(capital, anio, ajustes) {
+  if (!ajustes?.gastos) return null;
+  const g = gastosDe(ajustes), tasa = tasaHabitual(anio, ajustes);
+  const cuotas = [12, 24].map((n) => ({ n, cuota: simularCredito({ capital, cuotas: n, g, tasa })?.cuota }));
+  return cuotas.every((c) => c.cuota) ? { tasa, gestoria: g.gestoria, cuotas } : null;
+}
+
+function htmlCuotas(s) {
+  if (!s) return '<div class="va-cuotas"><p>No se pudieron calcular las cuotas: revisá Parámetros.</p></div>';
+  return `<div class="va-cuotas">${s.cuotas.map((c) => `<div><span>${c.n} cuotas de</span><b class="mono">${esc(plata(c.cuota))}</b></div>`).join('')}
+        <small>Con gastos (gestoría ${esc(plata(s.gestoria))}) · tasa ${esc(s.tasa.toLocaleString('es-AR'))} % mensual</small></div>`;
+}
+
+export function htmlVehiculos(V, ajustes) {
   const item = (sel, datos, cuerpo) => `<button type="button" class="va-item${sel ? ' elegida' : ''}" ${datos} aria-pressed="${!!sel}">${cuerpo}</button>`;
   const nada = (t) => `<p class="hint va-nada">${esc(t)}</p>`;
   const col = (titulo, cuerpo, { filtro = '', ancho = false, id = '' } = {}) => `<div class="va-col${ancho ? ' va-ancha' : ''}"${id ? ` id="${id}"` : ''}><h4>${titulo}</h4>${filtro}<div class="va-lista">${cuerpo}</div></div>`;
@@ -63,6 +82,7 @@ export function htmlVehiculos(V) {
   const cPrecio = col('Precio', precio, { id: 'vhPrecios' });
 
   const e = V.sel && !V.cargando && !V.errorPrecios ? precioElegido(V) : null;
+  const financia = e ? Math.round(e[1] * 45 / 100) : 0;
   const resumen = e ? `<div class="va-resumen" id="vhResumen" role="status">
       <div class="va-res-precio">
       <span class="hint">${esc([V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '))}</span>
@@ -70,7 +90,8 @@ export function htmlVehiculos(V) {
       <span>${e[0] === '0km' ? '0km (precio de lista)' : `Año ${esc(e[0])} (usado)`}</span>
       <strong class="mono">${esc(plata(e[1]))}</strong></div>
       <span class="va-diagonal" aria-hidden="true"></span>
-      <span class="va-45">El 45 % es <b class="mono">${esc(plata(Math.round(e[1] * 45 / 100)))}</b></span></div>` : '';
+      <span class="va-45">El 45 % es <b class="mono">${esc(plata(financia))}</b></span>
+      ${htmlCuotas(simulacionesRapidas(financia, e[0], ajustes))}</div>` : '';
 
   // La foto es del modelo (InfoAuto no la separa por año). Sin versión elegida queda el lugar reservado.
   const fotoCaja = V.foto
