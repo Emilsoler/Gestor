@@ -337,10 +337,9 @@ localidad). Cada juzgado se despliega con sus datos tal como figuran en el PDF, 
   lo publica el Poder Judicial en justiciacordoba.gob.ar (OficinasJudiciales/juecesPaz). Es la única excepción a «acá no van datos»:
   no sumar nada que no esté publicado ahí. Formato: `{formato: 'jueces-paz-1', fuente, entradas: [{n, d, t, r}]}` (`r`: «X ver Y»).
 - La tabla `public.listado_jueces` (0059) quedó sin uso: la primera versión cargaba los datos en la base (borrarla pide confirmación).
-- Para actualizarlo: rehacer el archivo con el PDF nuevo y subir `VERSION` en `sw.js`. El sitio oficial ya tenía en 11/2026 una versión
-  titulada junio 2026.
-- El archivo se arma por programa desde el PDF de Drive «Listado de jueces de paz.pdf» (`pdftotext -layout`), sin retipear datos.
-  La primera versión es la de **mayo 2025**: 330 juzgados y 95 remisiones.
+- Para actualizarlo: rehacer el archivo con el listado nuevo y subir `VERSION` en `sw.js`. La versión actual salió del Word que la
+  persona adjuntó el 30/11/2026 (sin mes en el título, con novedades hasta octubre 2026): 341 juzgados y 95 remisiones.
+- El archivo se arma por programa desde el documento original (PDF o Word), sin retipear datos, y se controla contra el original.
 - Código: `docs/jueces.js` (archivo, búsqueda y HTML) y `app.js` (`vistaJueces`). Prueba sin stack: `node --test tests/jueces.test.mjs`.
 
 ## Hacer demanda (Nueva causa, migración 0053)
