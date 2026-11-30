@@ -2,13 +2,13 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261130f';
-import { icono, rotuloMenu } from '../iconos.js?v=20261130f';
+import { esLogo, iniciales } from '../perfil.js?v=20261130g';
+import { icono, rotuloMenu } from '../iconos.js?v=20261130g';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130f';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130f';
-import { faltanAsentimiento } from './asentimiento.js?v=20261130f';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130g';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130g';
+import { faltanAsentimiento } from './asentimiento.js?v=20261130g';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -349,7 +349,7 @@ export function htmlAgencias(A, est) {
   } else if (est.tab === 'vehiculos') {
     cuerpo = est.vistas.vehiculos(est.veh, A.ajustes);
   } else if (est.tab === 'chats') {
-    cuerpo = htmlChats(est.chat || {}, A.ajustes, A);
+    cuerpo = htmlChats(est.chat || {}, A.ajustes, A, est.logos);
   } else if (est.tab === 'parametros') {
     const p = est.p, campo = (k, t, extra = '') => `<label class="f">${esc(t)}<input data-k="ag.p.${k}" value="${esc(p[k] ?? '')}" inputmode="decimal" autocomplete="off"${extra}></label>`;
     cuerpo = `<section class="card">
@@ -520,23 +520,26 @@ function htmlHilo(C) {
     ${C.error ? `<p class="aviso-chico" role="alert">${esc(C.error)}</p>` : ''}</section>`;
 }
 
-/** El formulario para escribirle primero a una agencia: elige el vendedor (agencia · vendedor) y el mensaje. */
-function htmlNuevoChat(C, A) {
+/** El formulario para escribirle primero a una agencia: se toca su tarjeta (con el logo) y se escribe el mensaje.
+ *  Hay una tarjeta por vendedor activo; con más de uno en la agencia, abajo dice cuál es. */
+function htmlNuevoChat(C, A, logos) {
   const N = C.nuevo;
   if (!N) return '';
-  const agencias = (A?.agencias || []).filter((x) => x.activa);
-  const opciones = agencias.flatMap((x) => {
-    const vs = vendedoresDe(A, x.id).filter((v) => v.activo);
-    return vs.map((v) => `<option value="${esc(v.id)}"${N.vendedor === v.id ? ' selected' : ''}>${esc(vendedoresDe(A, x.id).length > 1 ? `${x.nombre} · ${v.nombre}` : x.nombre)}</option>`);
+  const agencias = (A?.agencias || []).filter((x) => x.activa).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const tarjetas = agencias.flatMap((x) => {
+    const todos = vendedoresDe(A, x.id);
+    return todos.filter((v) => v.activo).map((v) => `<button type="button" class="ag-dest" data-a="ag-chat-destino" data-id="${esc(v.id)}" aria-pressed="${N.vendedor === v.id}">
+      ${miniLogo(x, logos?.[x.id])}<span class="ag-dest-nombre">${esc(x.nombre)}</span>${todos.length > 1 ? `<span class="ag-dest-vend">${esc(v.nombre)}</span>` : ''}</button>`);
   }).join('');
   return `<div class="ag-nuevo-chat">
-    <label class="f">Para<select data-k="ag.chat.nuevo.vendedor"><option value="">Elegí una agencia…</option>${opciones}</select></label>
+    <span class="ag-dest-tit" id="agDestTit">Para: tocá una agencia</span>
+    ${tarjetas ? `<div class="ag-dests" role="group" aria-labelledby="agDestTit">${tarjetas}</div>` : '<p class="hint m0">No hay agencias activas.</p>'}
     <label class="f">Mensaje<textarea data-k="ag.chat.nuevo.texto" rows="3" maxlength="1500" placeholder="Escribí lo que querés decirle a la agencia">${esc(N.texto || '')}</textarea></label>
     ${N.error ? `<p class="aviso-chico" role="alert">${esc(N.error)}</p>` : ''}
     <div class="actions"><button class="btn primary" data-a="ag-chat-iniciar"${N.enviando ? ' disabled' : ''}>Enviar</button><button class="btn" data-a="ag-chat-nuevo">Cancelar</button></div></div>`;
 }
 
-export function htmlChats(C, ajustes, A) {
+export function htmlChats(C, ajustes, A, logos) {
   if (C.hilo) return htmlHilo(C);
   const apagado = ajustes && !ajustes.chat_habilitado;
   const filas = (C.lista || []).map((x) => {
@@ -554,7 +557,7 @@ export function htmlChats(C, ajustes, A) {
   }).join('');
   return `${htmlAvisos(C)}
     <section class="card"><div class="card-cab"><h3>Conversaciones con las agencias</h3><div class="actions"><button class="btn small primary" data-a="ag-chat-nuevo">${C.nuevo ? 'Cancelar' : 'Nueva conversación'}</button><button class="btn small" data-a="ag-recargar">Actualizar</button></div></div>
-      ${htmlNuevoChat(C, A)}
+      ${htmlNuevoChat(C, A, logos)}
       ${apagado ? '<p class="aviso-chico m0">El chat está apagado: las agencias no ven el botón «M». Se prende en Parámetros → «Chat con la Mutual».</p>' : ''}
       ${C.error ? `<p class="aviso-chico" role="alert">${esc(C.error)}</p>` : ''}
       ${filas ? `<div class="ag-chats">${filas}</div>` : '<p class="hint m0">Todavía no hay conversaciones. Cuando una agencia te escriba desde el botón «M», aparece acá.</p>'}

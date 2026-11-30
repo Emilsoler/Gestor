@@ -90,6 +90,18 @@ label.f{min-width:0}
 .ag-chat-item{display:grid;gap:6px}
 .ag-chat-x{justify-self:end}
 .ag-nuevo-chat{display:grid;gap:8px;margin-bottom:12px}
+/* «Nueva conversación»: una tarjeta por agencia, con su logo; la elegida queda en negro y con tilde. */
+.ag-dest-tit{font-size:13px}
+.ag-dests{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;padding:2px}
+.ag-dest{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;font:inherit;color:#000;background:#fff;border:2px solid #d5d7da;border-radius:16px;padding:12px 6px 10px;cursor:pointer;text-align:center}
+.ag-dest .ag-logo{width:64px;height:64px;font-size:20px}
+.ag-dest-nombre{font-weight:600;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.ag-dest-vend{font-size:12px;line-height:1.2;overflow-wrap:anywhere;opacity:.75}
+.ag-dest:hover{border-color:#000}
+.ag-dest:focus-visible{outline:3px solid #000;outline-offset:2px}
+.ag-dest[aria-pressed="true"]{background:#000;border-color:#000;color:#fff}
+.ag-dest[aria-pressed="true"] .ag-logo{border-color:#fff;box-shadow:0 0 0 2px #fff}
+.ag-dest[aria-pressed="true"]::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;font:700 14px/22px sans-serif}
 .ag-chat-fila.espera{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
 .ag-chat-quien{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ag-chat-ultimo{overflow-wrap:anywhere;font-size:14px}

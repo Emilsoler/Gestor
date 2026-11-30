@@ -9,13 +9,13 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130f';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130f';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130f';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130f';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130f';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130f';
-import { armarAsentimiento } from './asentimiento.js?v=20261130f';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130g';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130g';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130g';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130g';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130g';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130g';
+import { armarAsentimiento } from './asentimiento.js?v=20261130g';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -86,7 +86,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261130f');
+    nuevo ||= import('../app.js?v=20261130g');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -104,7 +104,7 @@ function render() {
   $('#nuevo').hidden = !esNuevo;
   main.hidden = esNuevo;
   main.innerHTML = esNuevo ? '' : vistaAgencias();
-  if (S.ag.tab === 'agencias' && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
+  if ((S.ag.tab === 'agencias' || (S.ag.tab === 'chats' && S.ag.chat.nuevo)) && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
   if (!esNuevo) nuevoAbierto = false;
   else if (!nuevoAbierto && S.ag.datos) { nuevoAbierto = true; abrirNuevo(); }
   else if (!S.ag.datos) {
@@ -199,7 +199,7 @@ async function cargarAgencias() {
   if (G.tab === 'estadisticas') cargarEstadisticas(); // la solapa se recuerda: si se abrió en esa, se calcula al entrar
 }
 
-/** Los logos se piden solo al abrir la solapa Agencias. Si fallan, el resto de la solapa anda igual. */
+/** Los logos se piden solo al abrir la solapa Agencias o «Nueva conversación». Si fallan, quedan las iniciales. */
 async function cargarLogos() {
   const G = S.ag;
   G.logosPidiendo = true;
@@ -338,7 +338,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130f');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130g');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -428,6 +428,7 @@ async function accionAgencias(act, b) {
   if (act === 'ag-chat-abrir') { await abrirHiloAgencia(id); return; }
   if (act === 'ag-chat-volver') { G.chat.hilo = null; G.chat.borrar = false; G.chat.error = ''; await cargarChats(true); render(); return; }
   if (act === 'ag-chat-nuevo') { const C = G.chat; C.nuevo = C.nuevo ? null : { vendedor: '', texto: '', enviando: false, error: '' }; render(); return; }
+  if (act === 'ag-chat-destino') { const N = G.chat.nuevo; if (N && !N.enviando) { N.vendedor = id; N.error = ''; render(); document.querySelector(`.ag-dest[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); } return; }
   if (act === 'ag-chat-iniciar') {
     const N = G.chat.nuevo, texto = String(N?.texto || '').trim();
     if (!N) return;

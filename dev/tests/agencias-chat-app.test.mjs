@@ -172,7 +172,8 @@ test('la Mutual inicia una conversación desde el panel, la agencia la recibe y 
   await p.click('[data-a="ag-chat-nuevo"]');
   await p.click('[data-a="ag-chat-iniciar"]');
   assert.match(norm(await p.textContent('.ag-nuevo-chat')), /Elegí a quién escribirle/);
-  await p.selectOption('[data-k="ag.chat.nuevo.vendedor"]', { index: 1 });
+  await p.click('.ag-dest >> nth=0');
+  assert.equal(await p.locator('.ag-dest[aria-pressed="true"]').count(), 1);
   await p.fill('[data-k="ag.chat.nuevo.texto"]', 'Hola, te escribe la Mutual por una solicitud.');
   await p.click('[data-a="ag-chat-iniciar"]');
   await toast(p, 'Mensaje enviado');
