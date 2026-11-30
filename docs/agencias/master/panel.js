@@ -2,13 +2,13 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261130i';
-import { icono, rotuloMenu } from '../iconos.js?v=20261130i';
+import { esLogo, iniciales } from '../perfil.js?v=20261130j';
+import { icono, rotuloMenu } from '../iconos.js?v=20261130j';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130i';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130i';
-import { faltanAsentimiento } from './asentimiento.js?v=20261130i';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261130j';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261130j';
+import { faltanAsentimiento } from './asentimiento.js?v=20261130j';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -329,7 +329,7 @@ export function htmlFichaAgencia(A, est) {
     ${v.activo ? '<span class="tag t-plan">Activo</span>' : '<span class="tag t-mal">Pausado</span>'}<button class="btn small" data-a="ag-vend-activo" data-id="${esc(v.id)}" data-valor="${v.activo ? '0' : '1'}">${v.activo ? 'Pausar' : 'Activar'}</button></li>`).join('')}</ul>`;
   return `<section class="card ag-ficha" id="agFicha"><div class="card-cab"><h3>${esc(x.nombre)} ${x.activa ? '<span class="tag t-plan">Activa</span>' : '<span class="tag t-mal">Pausada</span>'}</h3><button class="btn small" data-a="ag-elegir" data-id="${esc(x.id)}">Cerrar</button></div>
     <div class="ag-con-logo">${miniLogo(x, est.logos?.[x.id])}<div><span class="hint">${esc(x.email)}</span>${x.notas ? `<br><span class="hint">${esc(x.notas)}</span>` : ''}</div></div>
-    <div class="actions"><button class="btn small" data-a="ag-activa" data-id="${esc(x.id)}" data-valor="${x.activa ? '0' : '1'}">${x.activa ? 'Pausar agencia' : 'Activar agencia'}</button></div>
+    <div class="actions">${x.activa ? `<button class="btn small primary" data-a="ag-chat-agencia" data-id="${esc(x.id)}">Chat</button>` : ''}<button class="btn small" data-a="ag-activa" data-id="${esc(x.id)}" data-valor="${x.activa ? '0' : '1'}">${x.activa ? 'Pausar agencia' : 'Activar agencia'}</button></div>
     ${botonesLogo(x, est)}${vendedores}</section>`;
 }
 
@@ -635,6 +635,6 @@ export function htmlConectadas(C, logos, gestion) {
   const colores = filas ? 'verde: usando el cotizador ahora · rojo: no' : '';
   const ayuda = gestion ? `${gestion.agencias.filter((x) => x.activa && x.id !== SIN_ID).length} de 20 activas` : colores;
   return `<section class="card ag-conx" id="agConx"><div class="card-cab"><h3>${titulo}</h3><span class="hint">${ayuda}</span></div>
-    ${gestion ? `<p class="hint m0">Tocá un logo para pausar la agencia o cambiar su logo.${colores ? ` ${colores[0].toUpperCase()}${colores.slice(1)}.` : ''}</p>` : ''}
+    ${gestion ? `<p class="hint m0">Tocá un logo para chatear con la agencia, pausarla o cambiar su logo.${colores ? ` ${colores[0].toUpperCase()}${colores.slice(1)}.` : ''}</p>` : ''}
     ${tarjetas ? `<ul class="ag-conx-logos">${tarjetas}</ul>` : `<p class="hint m0">Todavía no hay agencias${gestion ? '' : ' activas'}.</p>`}</section>`;
 }

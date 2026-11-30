@@ -4,7 +4,7 @@
 // No se guarda nada: es una consulta de referencia.
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130i';
+import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130j';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
