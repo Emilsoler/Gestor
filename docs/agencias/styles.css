@@ -308,3 +308,6 @@ tr.elegido td{background:#e9e9e9;color:#000;font-weight:600}
 .gastos-det summary{cursor:pointer}
 .gastos-det summary b{font-family:var(--f-mono);margin-left:8px}
 .gastos-det[open] > *:not(summary){margin-top:10px}
+
+/* El logo de WhatsApp delante del texto de los botones que mandan por ahí. */
+.ico-wa{display:inline-block;width:1.2em;height:1.2em;margin-right:.45em;vertical-align:-.22em;fill:currentColor;flex:none}

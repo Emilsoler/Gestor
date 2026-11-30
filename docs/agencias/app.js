@@ -12,11 +12,11 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261130j';
-import { icono, rotuloMenu } from './iconos.js?v=20261130j';
-import { iniciarChat, apagarChat } from './chat.js?v=20261130j';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261130j';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261130j';
+import { esLogo, iniciales } from './perfil.js?v=20261130k';
+import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261130k';
+import { iniciarChat, apagarChat } from './chat.js?v=20261130k';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261130k';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261130k';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -26,7 +26,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261130j')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261130k')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -779,7 +779,7 @@ function vistaRapida() {
     ${r.tasa == null ? '' : `<p class="leyenda tasas m0">Tasa mensual ${pct(r.tasa)}. No incluye IVA.</p>`}
     ${hojaImprimir(r, '')}
     <div class="acciones no-imprimir">
-      <button class="btn" type="button" id="btnWhatsappRapida">Enviar por WhatsApp</button>
+      <button class="btn" type="button" id="btnWhatsappRapida">${iconoWa}Enviar por WhatsApp</button>
       <button class="btn" type="button" id="btnImprimir">Imprimir</button>
     </div>
   </section>`;
@@ -1185,7 +1185,7 @@ function vistaResultado(r) {
     ${r.contacto ? `<p class="leyenda m0">${esc(r.contacto)}</p>` : ''}
     ${hojaImprimir(r, `${r.vehiculo} · ${etiquetaAnio(r.anio)}`)}
     <div class="acciones no-imprimir">
-      <button class="btn" type="button" id="btnWhatsapp">Enviar al cliente por WhatsApp</button>
+      <button class="btn" type="button" id="btnWhatsapp">${iconoWa}Enviar al cliente por WhatsApp</button>
       <button class="btn" type="button" id="btnImprimir">Imprimir</button>
     </div>
     ${vistaAvanzar()}
@@ -1245,7 +1245,7 @@ function vistaHistorial() {
       <div class="mono">${plata(x.monto)} · ${x.cuotas} × ${plata(x.cuota)}</div>
       ${S.elimCot === String(x.id) ? '<span class="aviso suave m0">Se saca de tu lista. Tocá de nuevo para confirmarlo.</span>' : ''}
       <div class="acciones">
-        <button class="btn chico" type="button" data-wacot="${esc(String(x.id))}">Mandar por WhatsApp</button>
+        <button class="btn chico" type="button" data-wacot="${esc(String(x.id))}">${iconoWa}Mandar por WhatsApp</button>
         <button class="btn chico" type="button" data-elimcot="${esc(String(x.id))}">${S.elimCot === String(x.id) ? 'Sí, eliminar' : 'Eliminar'}</button>
         ${S.elimCot === String(x.id) ? '<button class="btn chico" type="button" data-elimcot-no>Cancelar</button>' : ''}
       </div>

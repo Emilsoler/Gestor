@@ -2,9 +2,11 @@
 // buscado por su nombre (Año → Versión → Precio; la persona pidió sacar las columnas Marca y Modelo).
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
+import { iconoWa } from '../iconos.js?v=20261130k';
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130j';
+import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130k';
+import { imagenCotizacion, montoParaCompartir } from './compartir.js?v=20261130k';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -48,6 +50,18 @@ function htmlCuotas(s) {
   if (!s) return '<div class="va-cuotas"><p>No se pudieron calcular las cuotas: revisá Parámetros.</p></div>';
   return `<div class="va-cuotas">${s.cuotas.map((c) => `<div><span>${c.n} cuotas de</span><b class="mono">${esc(plata(c.cuota))}</b></div>`).join('')}
         <small>Con gastos incluidos</small></div>`;
+}
+
+/** Lo que va en la imagen para compartir, o null si no hay con qué armarla. Ni precio ni porcentaje. */
+export function datosParaCompartir(V, ajustes) {
+  const e = V.sel && !V.cargando && !V.errorPrecios ? precioElegido(V) : null;
+  if (!e) return null;
+  const monto = montoParaCompartir(Math.round(e[1] * 45 / 100), ajustes);
+  const s = monto ? simulacionesRapidas(monto, e[0], ajustes) : null;
+  return s && {
+    marcaModelo: [V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '), version: V.sel.descripcion || 'Vehículo',
+    anio: e[0] === '0km' ? '0km' : `Año ${e[0]} (usado)`, monto, cuotas: s.cuotas,
+  };
 }
 
 export function htmlVehiculos(V, ajustes) {
@@ -106,12 +120,12 @@ export function htmlVehiculos(V, ajustes) {
     ${V.error ? `<p class="aviso-chico" role="alert">${esc(V.error)}</p>` : ''}
     <div class="va-cols">${cAnio}${cVersion}${cPrecio}</div>
     ${resumen}
-    <div class="actions"><button class="btn small" type="button" data-a="vh-limpiar">Nueva búsqueda</button></div>
+    <div class="actions">${datosParaCompartir(V, ajustes) ? `<button class="btn small primary" type="button" data-a="vh-compartir">${iconoWa}Compartir por WhatsApp</button>` : ''}<button class="btn small" type="button" data-a="vh-limpiar">Nueva búsqueda</button></div>
     <p class="hint m0">Precios de referencia de InfoAuto, en pesos. Los usados son los de mercado del año en curso. Solo lo ven las cuentas máster.</p>
   </section>`;
 }
 
-/** Los pedidos a InfoAuto. `c`: { veh() → estado, render(), limpiar(), api: { una, todo, mensaje } }. */
+/** Los pedidos a InfoAuto. `c`: { veh() → estado, ajustes(), compartir(blob, archivo), render(), limpiar(), api: { una, todo, mensaje } }. */
 export function controlVehiculos(c) {
   // Cada elección invalida las respuestas que todavía no llegaron de la anterior (`V.pedido`). Si se cerró la sesión,
   // el estado es otro y lo que llegue tarde no se dibuja.
@@ -184,7 +198,10 @@ export function controlVehiculos(c) {
       else if (act === 'vh-version') await version(v);
       else if (act === 'vh-precio') { V.anio = v; c.render(); }
       else if (act === 'vh-reintentar' && V.sel) await version(V.sel.codia);
-      else if (act === 'vh-limpiar') c.limpiar();
+      else if (act === 'vh-compartir') {
+        const d = datosParaCompartir(V, c.ajustes());
+        if (d) await c.compartir(imagenCotizacion(d), 'cotizacion-mutual-bell.png');
+      } else if (act === 'vh-limpiar') c.limpiar();
     },
   };
 }

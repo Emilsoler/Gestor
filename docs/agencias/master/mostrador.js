@@ -1,6 +1,7 @@
 // Lo propio de la Mutual: la cotización rápida del panel y las condiciones que solo ella puede cambiar en «Nuevo crédito»
 // (monto y tasa fuera de lo habitual: se avisa, no se impide). «Nuevo crédito» es la misma pantalla de las agencias
 // (../app.js en modo mostrador, dentro del panel; pedido de la persona del 27/11/2026).
+import { iconoWa } from '../iconos.js?v=20261130k';
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
 
@@ -111,5 +112,5 @@ export function htmlRapida(R, A) {
   ${r ? `<section class="card" id="mrResultado"><div class="mo-cuota"><div><span class="hint">Monto</span><b>${plata(r.capital)}</b></div><div><span class="hint">${cuotasTxt(r.cuotas)} de</span><b>${plata(r.cuota)}</b></div><div><span class="hint">Total</span><b>${plata(r.totalCredito)}</b></div></div>
     <p class="hint m0">Tasa ${escribir(r.tasa)} % mensual · gastos de otorgamiento ${plata(r.gastos)} (sellado ${plata(r.sellado)}, arancel ${plata(r.arancel)})</p>
     ${r.opciones.length ? `<details class="ag-mas"><summary>Cuota en cada plazo</summary><div class="ag-tabla"><table class="tabla"><tbody>${r.opciones.map((o) => `<tr><td>${cuotasTxt(o.cuotas)}</td><td class="num">${plata(o.cuota)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-    <div class="actions"><button class="btn primary" data-a="mr-whatsapp">Mandar por WhatsApp</button><button class="btn" data-a="mr-copiar">Copiar el mensaje</button></div></section>` : ''}`;
+    <div class="actions"><button class="btn primary" data-a="mr-whatsapp">${iconoWa}Mandar por WhatsApp</button><button class="btn" data-a="mr-copiar">Copiar el mensaje</button></div></section>` : ''}`;
 }

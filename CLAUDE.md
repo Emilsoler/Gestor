@@ -1348,3 +1348,9 @@ persona pidió no mostrar ahí la gestoría ni la tasa. En Cotizaciones, «Ver»
 `/models/{codia}/foto`, que no es una ruta de InfoAuto: la función la devuelve como `data:image/…`, sin la dirección original (la CSP
 no cambia). `infoauto/foto.js` es copia exacta de `agencias/foto.js`; `AGENCIAS_FOTOS=no` también la apaga acá. Prueba: `panel-vehiculos.test.mjs` (stack y
 `serve.mjs`).
+**Compartir por WhatsApp** (30/11/2026, pedido de la persona): bajo el recuadro de «Vehículos», un botón arma una imagen con el escudo
+(`master/compartir.js`) y abre «compartir» del celular (en la computadora la descarga); la envía la persona. **La imagen no lleva el precio
+ni el 45 %**: dice «Monto del crédito», con el tope y el `redondeo` hacia abajo de Parámetros, y las cuotas de ese monto (por eso difieren
+un poco de las del recuadro). No sumarle valores de InfoAuto.
+**Ícono de WhatsApp** (30/11/2026, pedido de la persona): todo botón del cotizador y del panel máster que manda por WhatsApp lleva
+`iconoWa` (`docs/agencias/iconos.js`, trazo de Simple Icons, CC0) delante del texto. Un botón nuevo de ese tipo también.
