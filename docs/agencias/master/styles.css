@@ -213,11 +213,14 @@ label.f{min-width:0}
 .va-plata{text-align:right}
 .va-item .mono{white-space:nowrap}
 .va-nada{margin:4px;font-size:13px}
-.va-resumen{display:grid;gap:3px;text-align:center;background:#000;color:#fff;border-radius:16px;padding:14px 12px;overflow-wrap:anywhere}
+.va-resumen{display:flex;align-items:stretch;text-align:center;background:#000;color:#fff;border-radius:16px;padding:0 8px;overflow:hidden}
+.va-res-precio{flex:1.7 1 0;display:grid;gap:3px;align-content:center;min-width:0;padding:14px 0;overflow-wrap:anywhere}
 .va-resumen .hint{color:#d9d9d9}
-.va-resumen strong{font-size:clamp(30px,9vw,44px);line-height:1.15;color:#ffc61a}
-.va-45{margin-top:8px;padding-top:10px;border-top:3px solid #ffc61a;font-size:18px}
-.va-45 b{white-space:nowrap;font-size:24px;color:#ffc61a}
+.va-resumen strong{white-space:nowrap;font-size:clamp(21px,5.6vw,44px);line-height:1.15;color:#ffc61a}
+/* La raya amarilla cruza el recuadro en diagonal, de abajo hacia arriba (así la dibujó la persona). */
+.va-diagonal{flex:0 0 clamp(34px,14vw,150px);background:linear-gradient(to bottom right,transparent calc(50% - 2px),#ffc61a calc(50% - 1px),#ffc61a calc(50% + 1px),transparent calc(50% + 2px))}
+.va-45{flex:1 1 0;display:grid;gap:4px;align-content:center;min-width:0;padding:14px 0;font-size:clamp(14px,3.8vw,19px)}
+.va-45 b{white-space:nowrap;font-size:clamp(15px,4.2vw,30px);color:#ffc61a}
 @media (min-width:900px){
   .va-cols{grid-template-columns:minmax(96px,.55fr) minmax(0,2.2fr) minmax(200px,1.35fr)}
   .va-lista{max-height:min(60vh,500px)}

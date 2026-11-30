@@ -64,10 +64,12 @@ export function htmlVehiculos(V) {
 
   const e = V.sel && !V.cargando && !V.errorPrecios ? precioElegido(V) : null;
   const resumen = e ? `<div class="va-resumen" id="vhResumen" role="status">
+      <div class="va-res-precio">
       <span class="hint">${esc([V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '))}</span>
       <b>${esc(V.sel.descripcion || 'Vehículo')}</b>
       <span>${e[0] === '0km' ? '0km (precio de lista)' : `Año ${esc(e[0])} (usado)`}</span>
-      <strong class="mono">${esc(plata(e[1]))}</strong>
+      <strong class="mono">${esc(plata(e[1]))}</strong></div>
+      <span class="va-diagonal" aria-hidden="true"></span>
       <span class="va-45">El 45 % es <b class="mono">${esc(plata(Math.round(e[1] * 45 / 100)))}</b></span></div>` : '';
 
   // La foto es del modelo (InfoAuto no la separa por año). Sin versión elegida queda el lugar reservado.
