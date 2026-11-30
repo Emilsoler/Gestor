@@ -7,11 +7,11 @@
 // (public.mostrador_aprobar, sin cambios): si el BCRA no responde, se pueden sacar los PDF sin guardar, y se avisa.
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
-import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261129j';
-import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261129j';
-import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261129j';
-import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261129j';
-import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261129j';
+import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261130a';
+import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261130a';
+import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261130a';
+import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261130a';
+import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261130a';
 
 export const MAX_POR_GRUPO = 4; // archivos del título y del DNI
 const MAX_JUNTOS = 14 * 1024 * 1024; // lo que acepta la lectura (leer.js)
@@ -23,6 +23,8 @@ const OTROS_GASTOS = [
   ['seguro', 'Seguro por cuota (% del capital)'], ['administrativos', 'Gastos administrativos por cuota ($)'],
   ['cuotaSocial', 'Cuota social por cuota ($)'], ['igr', 'IGR (% de los intereses)'],
 ];
+/** En la pantalla no se muestran (pedido de la persona del 30/11/2026): se calculan siempre con lo de Parámetros. */
+const GASTOS_OCULTOS = new Set(['arancelMin', 'seguro', 'administrativos', 'cuotaSocial', 'igr']);
 const VEHICULO = [['dominio', 'Dominio'], ['marca', 'Marca'], ['tipo', 'Tipo'], ['modelo', 'Modelo'], ['anio', 'Año'], ['marcaMotor', 'Marca del motor'], ['motor', 'N° de motor'], ['marcaChasis', 'Marca del chasis'], ['chasis', 'N° de chasis']];
 
 export const nuevaDirecta = () => ({
@@ -222,8 +224,8 @@ function htmlCargar(D, ajustes) {
     <h4 class="m0">4 · Crédito</h4>
     <div class="grid2">${campo(D, 'k.capital', 'Capital ($)', { modo: 'decimal', pista: 'Ej.: 5.000.000' })}${campo(D, 'k.cuotas', 'Cantidad de cuotas', { modo: 'numeric', pista: 'Ej.: 24' })}${campo(D, 'k.tasa', 'Tasa mensual (%)', { modo: 'decimal', pista: escribir(habitual) })}${campo(D, 'k.tna', 'TNA que se imprime')}</div>
     <p class="hint m0">Si dejás la tasa vacía se usa ${escribir(habitual)} % mensual. La TNA sale con «-» si no escribís otra.</p>
-    <details class="ag-mas" data-dirgastos${D.gastosAbierto ? ' open' : ''}><summary>Gastos (vacío = el valor que se ve en gris)</summary>
-      <div class="grid2">${GASTOS_MUTUAL.map(([k, t, v]) => gasto(k, t, v)).join('')}${OTROS_GASTOS.map(([k, t]) => gasto(k, t, ajustes?.gastos?.[k] || 0)).join('')}</div></details>
+    <details class="ag-mas" data-dirgastos${D.gastosAbierto ? ' open' : ''}><summary>Gastos</summary>
+      <div class="grid2">${GASTOS_MUTUAL.map(([k, t, v]) => gasto(k, t, v)).join('')}${OTROS_GASTOS.filter(([k]) => !GASTOS_OCULTOS.has(k)).map(([k, t]) => gasto(k, t, ajustes?.gastos?.[k] || 0)).join('')}</div></details>
     ${D.errores.length ? `<div class="aviso-chico" role="alert" id="dirErrores"><b>Antes de la vista previa, falta:</b>${lista(D.errores)}</div>` : ''}
     <div class="actions"><button class="btn primary" data-a="dr-previa"${D.consultando || D.leyendo || D.preparando ? ' disabled' : ''}>${D.consultando ? 'Consultando el BCRA…' : 'Ver vista previa'}</button></div>
   </section>`;

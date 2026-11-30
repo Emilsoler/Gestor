@@ -1304,6 +1304,10 @@ Desde SQL no se abren los documentos: los enlaces los da la función (botón «V
   base local no tiene; controla que ninguna respuesta a una agencia incluya un precio o un CODIA, la tasa por año, el semáforo,
   la relación cuota/ingreso, los documentos y las solicitudes).
 
+**Gastos de Prenda directa** (30/11/2026, pedido de la persona): el plegado dice solo «Gastos» y muestra Contratos, Envío, Gestoría,
+Sellado y Arancel del Registro. Arancel mínimo, seguro, administrativos, cuota social e IGR no se muestran (`GASTOS_OCULTOS` en
+`master/directa.js`) y se calculan con Parámetros. No volver a mostrarlos sin que lo pida.
+
 **Cuotas en botones y texto de la Mutual** (29/11/2026, pedido de la persona): con «cuota que quiere pagar», los plazos ya no salen
 en una tabla: son las mismas teclas de «Elegí el plazo», cada una con la cuota y el monto al que llega (reemplaza lo que dicen las notas
 anteriores sobre la tabla). En el panel, el plegado «Cambiar el monto o la tasa» ya no lleva «(solo la Mutual)».
