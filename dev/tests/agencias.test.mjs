@@ -234,9 +234,9 @@ test('reglas de la licencia en la base: aviso a InfoAuto, tope de 30 y cuentas s
   // Tope de 30 activas (ya hay 1).
   sql(`insert into public.agencias (nombre, email, informada_infoauto) select 'A' || g, 'a' || g || '@x.local', gestor.hoy() from generate_series(2, 30) g`);
   assert.match(sqlFalla(`insert into public.agencias (nombre, email, informada_infoauto) values ('Treinta y uno', 'a31@x.local', gestor.hoy())`), /30 agencias activas/);
-  sql(`insert into public.agencias (nombre, email, informada_infoauto, activa) values ('Pausada', 'a22@x.local', null, false)`);
+  sql(`insert into public.agencias (nombre, email, informada_infoauto, activa) values ('Pausada', 'a32@x.local', null, false)`);
   sql(`select gestor.pausar_agencia('a2@x.local')`);
-  sql(`update public.agencias set activa = true, informada_infoauto = gestor.hoy() where email = 'a22@x.local'`);
+  sql(`update public.agencias set activa = true, informada_infoauto = gestor.hoy() where email = 'a32@x.local'`);
   // Pausada, la agencia deja de poder cotizar en el acto.
   sql(`select gestor.pausar_agencia('salon@test.local')`);
   assert.equal((await pedir(agencia, { accion: 'yo' })).status, 403);

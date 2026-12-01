@@ -2,13 +2,13 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261201b';
-import { icono, rotuloMenu } from '../iconos.js?v=20261201b';
+import { esLogo, iniciales } from '../perfil.js?v=20261201c';
+import { icono, rotuloMenu } from '../iconos.js?v=20261201c';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261201b';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261201b';
-import { faltanAsentimiento } from './asentimiento.js?v=20261201b';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261201c';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261201c';
+import { faltanAsentimiento } from './asentimiento.js?v=20261201c';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -527,25 +527,41 @@ function htmlHilo(C) {
     ${C.error ? `<p class="aviso-chico" role="alert">${esc(C.error)}</p>` : ''}</section>`;
 }
 
-/** El formulario para escribirle primero a una agencia: se toca su tarjeta (con el logo) y se escribe el mensaje.
- *  Hay una tarjeta por vendedor activo; con más de uno en la agencia, abajo dice cuál es. */
+/** Las tarjetas de «Nueva conversación»: una por vendedor activo de las agencias activas, por nombre de agencia. */
+export function destinatariosChat(A) {
+  return (A?.agencias || []).filter((x) => x.activa).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).flatMap((x) => {
+    const todos = vendedoresDe(A, x.id);
+    return todos.filter((v) => v.activo).map((v) => ({ id: v.id, agencia: x, vendedor: todos.length > 1 ? v.nombre : '', nombre: todos.length > 1 ? `${x.nombre} (${v.nombre})` : String(x.nombre) }));
+  });
+}
+
+/** El formulario para escribirle primero a una o varias agencias: se tocan sus tarjetas (con el logo), o «Seleccionar
+ *  todas», y se escribe el mensaje. Hay una tarjeta por vendedor activo; con más de uno en la agencia, abajo dice cuál es. */
 function htmlNuevoChat(C, A, logos, conx) {
   const N = C.nuevo;
   if (!N) return '';
-  const agencias = (A?.agencias || []).filter((x) => x.activa).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const todos = destinatariosChat(A);
+  const elegidos = todos.filter((d) => N.sel.includes(d.id));
+  const quieto = N.enviando ? ' disabled' : '';
   // El punto es de cada vendedor, porque el mensaje le llega a ese usuario.
   const conectado = (id) => (conx?.filas ? conx.filas.some((f) => f.vendedor_id === id && f.conectado) : null);
-  const tarjetas = agencias.flatMap((x) => {
-    const todos = vendedoresDe(A, x.id);
-    return todos.filter((v) => v.activo).map((v) => `<button type="button" class="ag-dest" data-a="ag-chat-destino" data-id="${esc(v.id)}" aria-pressed="${N.vendedor === v.id}">
-      ${logoConPunto(x, logos?.[x.id], conectado(v.id))}<span class="ag-dest-nombre">${esc(x.nombre)}</span>${todos.length > 1 ? `<span class="ag-dest-vend">${esc(v.nombre)}</span>` : ''}</button>`);
-  }).join('');
+  const tarjetas = todos.map((d) => `<button type="button" class="ag-dest" data-a="ag-chat-destino" data-id="${esc(d.id)}" aria-pressed="${N.sel.includes(d.id)}"${quieto}>
+      ${logoConPunto(d.agencia, logos?.[d.agencia.id], conectado(d.id))}<span class="ag-dest-nombre">${esc(d.agencia.nombre)}</span>${d.vendedor ? `<span class="ag-dest-vend">${esc(d.vendedor)}</span>` : ''}</button>`).join('');
+  // Escribir en una conversación que espera respuesta la da por atendida: antes de mandar a varias se avisa cuáles son.
+  const esperan = elegidos.filter((d) => (C.lista || []).some((c) => c.vendedor_id === d.id && c.estado !== 'cerrado' && (c.estado === 'espera' || c.sin_leer_mutual)));
+  const pie = N.confirmar && !N.enviando
+    ? `<div class="aviso-chico ag-borrar" role="alert"><span>¿Mandar este mensaje a ${elegidos.length} destinatarios? Cada uno lo recibe en su conversación, y el asistente deja de contestarle ahí hasta que la cierres.${esperan.length
+      ? ` <b>Ojo:</b> ${esc(esperan.map((d) => d.nombre).join(', '))} ${esperan.length === 1 ? 'tiene' : 'tienen'} algo sin atender y va a dejar de figurar como pendiente.` : ''}</span>
+      <div class="actions"><button class="btn primary" data-a="ag-chat-confirmar">Sí, enviar a ${elegidos.length}</button><button class="btn" data-a="ag-chat-no-enviar">No, volver</button></div></div>`
+    : `<div class="actions"><button class="btn primary" data-a="ag-chat-iniciar"${quieto}>${N.enviando && elegidos.length > 1 ? `Enviando ${N.van} de ${N.total}…` : elegidos.length > 1 ? `Enviar a ${elegidos.length}` : 'Enviar'}</button><button class="btn" data-a="ag-chat-nuevo"${quieto}>Cancelar</button></div>
+      ${N.enviando && N.total > 1 ? '<p class="hint m0" role="status">No cierres esta pantalla hasta que termine.</p>' : ''}`;
   return `<div class="ag-nuevo-chat">
-    <span class="ag-dest-tit" id="agDestTit">Para: tocá una agencia</span>
-    ${tarjetas ? `<div class="ag-dests" role="group" aria-labelledby="agDestTit">${tarjetas}</div>` : '<p class="hint m0">No hay agencias activas.</p>'}
-    <label class="f">Mensaje<textarea data-k="ag.chat.nuevo.texto" rows="3" maxlength="1500" placeholder="Escribí lo que querés decirle a la agencia">${esc(N.texto || '')}</textarea></label>
+    <span class="ag-dest-tit" id="agDestTit">Para: tocá una o varias agencias${elegidos.length ? ` · <b>${cuantos(elegidos.length, 'elegida', 'elegidas')}</b>` : ''}</span>
+    ${tarjetas ? `<label class="ag-check"><input type="checkbox" data-a="ag-chat-todas"${elegidos.length === todos.length ? ' checked' : ''}${quieto}> Seleccionar todas (${todos.length})</label>
+    <div class="ag-dests" role="group" aria-labelledby="agDestTit">${tarjetas}</div>` : '<p class="hint m0">No hay agencias activas.</p>'}
+    <label class="f">Mensaje<textarea data-k="ag.chat.nuevo.texto" rows="3" maxlength="1500" placeholder="Escribí lo que querés decirle a las agencias elegidas"${N.enviando ? ' readonly' : ''}>${esc(N.texto || '')}</textarea></label>
     ${N.error ? `<p class="aviso-chico" role="alert">${esc(N.error)}</p>` : ''}
-    <div class="actions"><button class="btn primary" data-a="ag-chat-iniciar"${N.enviando ? ' disabled' : ''}>Enviar</button><button class="btn" data-a="ag-chat-nuevo">Cancelar</button></div></div>`;
+    ${pie}</div>`;
 }
 
 export function htmlChats(C, ajustes, A, logos, conx) {

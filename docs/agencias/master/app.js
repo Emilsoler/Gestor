@@ -9,14 +9,14 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261201b';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261201b';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261201b';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261201b';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261201b';
-import { imprimir } from '../hoja.js?v=20261201b';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261201b';
-import { armarAsentimiento } from './asentimiento.js?v=20261201b';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261201c';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261201c';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261201c';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261201c';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261201c';
+import { imprimir } from '../hoja.js?v=20261201c';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261201c';
+import { armarAsentimiento } from './asentimiento.js?v=20261201c';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -87,7 +87,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261201b');
+    nuevo ||= import('../app.js?v=20261201c');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -280,6 +280,40 @@ async function abrirHiloAgencia(id) {
   const m = $('#agMsgs'); if (m) m.scrollTop = m.scrollHeight;
 }
 
+const chatEnBlanco = (sel = []) => ({ sel, texto: '', enviando: false, confirmar: false, van: 0, total: 0, error: '' });
+
+/** Manda el mensaje de «Nueva conversación» a los elegidos, de a uno (la función abre o continúa cada conversación).
+ *  Los que fallan quedan elegidos, con el texto, para reintentar solo esos: así a nadie le llega dos veces. */
+async function enviarNuevoChat() {
+  const G = S.ag, N = G.chat.nuevo;
+  if (!N || N.enviando) return;
+  const texto = String(N.texto || '').trim();
+  const elegidos = destinatariosChat(G.datos).filter((d) => N.sel.includes(d.id));
+  if (!elegidos.length || !texto) return;
+  Object.assign(N, { enviando: true, confirmar: false, error: '', van: 0, total: elegidos.length });
+  const fallaron = [];
+  let enviados = 0, motivo = '', chat = '';
+  for (const [i, d] of elegidos.entries()) {
+    // Si la persona salió de este formulario, no se sigue mandando a sus espaldas.
+    if (G.chat.nuevo !== N) { toast(`El envío se cortó: llegó a ${enviados} de ${elegidos.length}`); return; }
+    N.van = i + 1; render();
+    try { chat = (await iniciarChat(d.id, texto)).chat; enviados++; } catch (e) {
+      motivo = mensaje(e, 'no se pudo iniciar la conversación');
+      // Con el chat apagado o la sesión caída van a fallar todos: no se insiste.
+      if (e.codigo === 'chat_apagado' || e.status === 401) { fallaron.push(...elegidos.slice(i)); break; }
+      fallaron.push(d);
+    }
+  }
+  if (!fallaron.length && elegidos.length === 1) { G.chat.nuevo = null; toast('Mensaje enviado'); await abrirHiloAgencia(chat); return; }
+  if (!fallaron.length) { G.chat.nuevo = null; toast(`Mensaje enviado a ${enviados} destinatarios`); }
+  else {
+    N.enviando = false; N.sel = fallaron.map((d) => d.id);
+    N.error = elegidos.length === 1 ? motivo
+      : `Se envió a ${enviados} de ${elegidos.length}. Faltó: ${fallaron.map((d) => d.nombre).join(', ')} (${motivo}). Quedaron elegidas para reintentar; si el problema fue la conexión, mirá antes sus conversaciones.`;
+  }
+  await cargarChats(true); await contarPendientes(); render();
+}
+
 /** El botón «Chat» de la ficha de una agencia: pasa a Chats y abre su conversación sin cerrar (si tiene varias, la que
  *  pide atención y, si ninguna, la última que se movió). Sin ninguna, deja «Nueva conversación» lista para escribir. */
 async function chatDeAgencia(agenciaId) {
@@ -296,10 +330,10 @@ async function chatDeAgencia(agenciaId) {
   if (abierta) { await abrirHiloAgencia(abierta.id); return; }
   // Con más de un vendedor no se adivina a quién: se toca su tarjeta.
   const activos = (G.datos?.vendedores || []).filter((v) => v.agencia_id === agenciaId && v.activo);
-  C.nuevo = { vendedor: activos.length === 1 ? activos[0].id : '', texto: '', enviando: false, error: '' };
+  C.nuevo = chatEnBlanco(activos.length === 1 ? [activos[0].id] : []);
   render();
   const t = document.querySelector('.ag-nuevo-chat textarea');
-  if (t) { t.scrollIntoView({ block: 'center' }); if (C.nuevo.vendedor) t.focus({ preventScroll: true }); }
+  if (t) { t.scrollIntoView({ block: 'center' }); if (C.nuevo.sel.length) t.focus({ preventScroll: true }); }
 }
 
 // ── Avisos al celular (Web Push). El service worker (sw.js) los muestra; la función los manda. ──
@@ -369,7 +403,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261201b');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261201c');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -459,21 +493,32 @@ async function accionAgencias(act, b) {
   if (act === 'ag-chat-agencia') { await chatDeAgencia(id); return; }
   if (act === 'ag-chat-abrir') { await abrirHiloAgencia(id); return; }
   if (act === 'ag-chat-volver') { G.chat.hilo = null; G.chat.borrar = false; G.chat.error = ''; await cargarChats(true); render(); return; }
-  if (act === 'ag-chat-nuevo') { const C = G.chat; C.nuevo = C.nuevo ? null : { vendedor: '', texto: '', enviando: false, error: '' }; render(); return; }
-  if (act === 'ag-chat-destino') { const N = G.chat.nuevo; if (N && !N.enviando) { N.vendedor = id; N.error = ''; render(); document.querySelector(`.ag-dest[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); } return; }
-  if (act === 'ag-chat-iniciar') {
-    const N = G.chat.nuevo, texto = String(N?.texto || '').trim();
-    if (!N) return;
-    if (!N.vendedor) { N.error = 'Elegí a quién escribirle.'; render(); return; }
-    if (!texto) { N.error = 'Escribí el mensaje.'; render(); return; }
-    N.enviando = true; N.error = ''; render();
-    try {
-      const r = await iniciarChat(N.vendedor, texto);
-      G.chat.nuevo = null; toast('Mensaje enviado');
-      await abrirHiloAgencia(r.chat);
-    } catch (e) { N.error = mensaje(e, 'no se pudo iniciar la conversación'); N.enviando = false; render(); }
+  if (act === 'ag-chat-nuevo') { const C = G.chat; if (C.nuevo?.enviando) return; C.nuevo = C.nuevo ? null : chatEnBlanco(); render(); return; }
+  if (act === 'ag-chat-destino' || act === 'ag-chat-todas') {
+    const N = G.chat.nuevo;
+    if (!N || N.enviando) return;
+    const todos = destinatariosChat(G.datos).map((d) => d.id);
+    if (act === 'ag-chat-todas') N.sel = todos.every((x) => N.sel.includes(x)) ? [] : todos;
+    else N.sel = N.sel.includes(id) ? N.sel.filter((x) => x !== id) : [...N.sel, id];
+    N.confirmar = false; N.error = ''; render();
+    document.querySelector(act === 'ag-chat-todas' ? '[data-a="ag-chat-todas"]' : `.ag-dest[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
     return;
   }
+  if (act === 'ag-chat-iniciar') {
+    const N = G.chat.nuevo;
+    if (!N || N.enviando) return;
+    const n = destinatariosChat(G.datos).filter((d) => N.sel.includes(d.id)).length;
+    if (!n) { N.error = 'Elegí a quién escribirle.'; render(); return; }
+    if (!String(N.texto || '').trim()) { N.error = 'Escribí el mensaje.'; render(); return; }
+    if (n === 1) { await enviarNuevoChat(); return; }
+    // A varios se pide confirmación, con la lista de conversaciones al día (para avisar las que esperan respuesta).
+    await cargarChats(true);
+    N.confirmar = true; N.error = ''; render();
+    document.querySelector('[data-a="ag-chat-confirmar"]')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (act === 'ag-chat-confirmar') { await enviarNuevoChat(); return; }
+  if (act === 'ag-chat-no-enviar') { const N = G.chat.nuevo; if (N) { N.confirmar = false; render(); } return; }
   if (act === 'ag-chat-borrar-fila-preguntar' || act === 'ag-chat-borrar-fila-no') { G.chat.borrarFila = act === 'ag-chat-borrar-fila-preguntar' ? id : ''; render(); return; }
   if (act === 'ag-chat-borrar-fila') {
     try { await eliminarChat(id); } catch (e) { G.chat.error = mensaje(e, 'no se pudo eliminar la conversación'); G.chat.borrarFila = ''; render(); return; }
