@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   nuevoDescuento, nuevoCheque, filaDeForm, formDeFila, liquidarDescuento, cartera, resumenCartera, hojaDescuento, htmlLiquidacionDescuento, diasEntre, pct,
 } from '../../docs/cobranzas/descuento.js';
+import { resumenDenuncia } from '../../docs/cobranzas/creditos.js';
 
 const HOY = '2026-11-18';
 const cheque = (importe, vence, extra = {}) => ({ ...nuevoCheque(), importe, vence, ...extra });
@@ -63,6 +64,21 @@ test('varios cheques: la cuota social va una sola vez y el total de gastos queda
   assert.equal(e.total.cuotaSocial, 100);
   assert.equal(e.total.descuento, Math.round(e.total.descuento));
   assert.equal(Math.round((e.total.importe - e.total.descuento) * 100), Math.round(e.total.neto * 100));
+});
+
+test('denuncias: con la cuenta cargada se listan solo las de esa cuenta', () => {
+  const det = [[334, 3597453], [334, 3539019], [334, 3629640]].map(([sucursal, numeroCuenta]) => ({ causal: 'Denunciado por titular', sucursal, numeroCuenta }));
+  const c = { denunciado: true, entidad: 72, numero: '33400001', momento: '2026-12-01T12:07:00Z', resultado: { detalles: det } };
+  const ver = (cheque) => resumenDenuncia(c, { cheque });
+  const propia = ver({ sucursal: '334', cuenta: '03539019' });
+  assert.match(propia, /cuenta 3539019/);
+  assert.doesNotMatch(propia, /3597453|3629640/);
+  assert.match(propia, /luz-rojo.*La sucursal y la cuenta coinciden.*2 denuncias de otras cuentas/s);
+  assert.match(ver({ sucursal: '001', cuenta: '3539019' }), /luz-rojo.*la sucursal informada no es la que cargaste/s);
+  const ajena = ver({ sucursal: '334', cuenta: '111' });
+  assert.match(ajena, /luz-amarillo.*Revisar cuenta.*3 denuncias de otras cuentas, ninguna de la 111.*<details>.*3597453/s);
+  const sin = ver({ sucursal: '334', cuenta: '' });
+  for (const n of ['3597453', '3539019', '3629640']) assert.match(sin, new RegExp(n));
 });
 
 test('los días extra de clearing se ven aparte («30 + 2») y no pasan de 5: el plazo sale de la fecha de pago', () => {
