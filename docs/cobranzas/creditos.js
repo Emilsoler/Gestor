@@ -219,12 +219,30 @@ export function resumenBcraCheque(c, { ver = '' } = {}) {
     ${mot.length ? `<ul class="motivos">${mot.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}${ver}`;
 }
 
+/**
+ * Si la sucursal y la cuenta de alguna denuncia son las del cheque que se tiene en la mano: el número de cheque se
+ * puede repetir entre cuentas de un mismo banco. Que no coincidan no apaga la denuncia: se pide revisarla.
+ */
+export function cotejoDenuncia(detalles, cheque) {
+  const n = (x) => soloDigitos(x).replace(/^0+/, '');
+  const suc = n(cheque?.sucursal), cta = n(cheque?.cuenta);
+  if (!suc || !cta || !lista(detalles).length) return '';
+  return lista(detalles).some((d) => n(d?.sucursal) === suc && n(d?.numeroCuenta) === cta) ? 'coincide' : 'revisar';
+}
+function cotejo(det, cheque) {
+  const r = cotejoDenuncia(det, cheque);
+  if (r === 'coincide') return '<p class="aviso-chico m0" role="alert"><b>La sucursal y la cuenta coinciden con las de este cheque.</b></p>';
+  if (r === 'revisar') return '<p class="aviso-chico m0" role="alert">La sucursal o la cuenta informadas no son iguales a las que cargaste. Compará con el cheque antes de decidir.</p>';
+  return '<p class="hint m0">Cargá sucursal y cuenta para compararlas con la denuncia.</p>';
+}
+
 /** Resultado de la consulta de «cheque denunciado» debajo del banco y el número, en el formulario de descuento. */
-export function resumenDenuncia(c, { ver = '' } = {}) {
+export function resumenDenuncia(c, { ver = '', cheque = null } = {}) {
   const r = resultadoCheque(c), det = lista(c.resultado?.detalles);
   return `<div class="dc-bcra-cab"><span class="cr-luz luz-${r.clase}"><i aria-hidden="true"></i><span><b>${esc(r.texto)}</b></span></span>
       <span class="dc-bcra-q"><b>${esc(r.detalle)}</b><small class="mono">${esc(bancoDe(c))} · N° ${esc(c.numero)} · ${esc(momentoTexto(c.momento))}</small></span></div>
     ${c.denunciado && det.length ? `<ul class="motivos">${det.map((d) => `<li>${esc(d?.causal || 'Sin causal informada')} · sucursal ${esc(String(d?.sucursal ?? '—'))} · cuenta ${esc(String(d?.numeroCuenta ?? '—'))}</li>`).join('')}</ul>` : ''}
+    ${c.denunciado ? cotejo(det, cheque) : ''}
     ${c.denunciado ? '' : '<p class="hint m0">Sin denuncia no quiere decir con fondos: mirá arriba los cheques rechazados del librador.</p>'}${ver}`;
 }
 

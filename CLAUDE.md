@@ -729,6 +729,10 @@ cartera») y **Operaciones** (las guardadas, con buscador; tocarla la abre en Li
   aparecen el semáforo, el nombre y las cifras (deuda, entidades, peor situación, cheques rechazados). Si hay una consulta de ese CUIT de
   las últimas 6 horas se muestra esa, sin preguntar de nuevo; «Consultar de nuevo» fuerza otra y «Ver detalle completo» abre la ficha. Al abrir
   una operación guardada solo se muestra la última consulta que exista: no se consulta sin que la persona escriba.
+- **Números del cheque** (pedido del 1/12/2026): en cada cheque se cargan los del recuadro de arriba a la derecha: código de banco
+  (elige el banco), sucursal, código postal, N° de cheque y N° de cuenta. El BCRA solo recibe banco y N° (Cheques denunciados);
+  sucursal y cuenta se comparan con las de la denuncia (`cotejoDenuncia`), y el código postal solo se guarda. Los rechazados
+  siguen saliendo únicamente por CUIT. `sucursal`, `cp` y `cuenta` van en el jsonb `cheques` (sin migración).
 - **Cuentas** (`docs/cobranzas/descuento.js`, `liquidarDescuento`): por cheque, días = de la fecha de la liquidación a la fecha
   de pago (0 si ya venció) + días extra de clearing (0 a 5, `DIAS_EXTRA_MAX`; la columna Días muestra «30 + 2»: en nov 2026 la persona puso
   el plazo del cheque en ese campo y le daba el doble de días). **Desde el 26/11/2026 hay dos cálculos** (columna `calculo`):

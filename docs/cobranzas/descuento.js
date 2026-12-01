@@ -20,7 +20,7 @@ const partes = (s) => { const [y, m, d] = s.split('-').map(Number); return [y, m
 export const pct = (s) => { const t = String(s ?? '').replace(/[%\s]/g, '').replace(',', '.'); if (!t) return 0; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
 const num = (s) => (typeof s === 'number' ? s : pct(s));
 
-export const nuevoCheque = () => ({ id: idNuevo(), entidad: '', banco: '', numero: '', librador: '', cuit: '', importe: '', vence: '', estado: 'cartera', fecha_estado: '', nota: '' });
+export const nuevoCheque = () => ({ id: idNuevo(), entidad: '', banco: '', codigo: '', sucursal: '', cp: '', cuenta: '', numero: '', librador: '', cuit: '', importe: '', vence: '', estado: 'cartera', fecha_estado: '', nota: '' });
 
 /**
  * El formulario de una operación nueva. Interés, sellado y días extra de clearing arrancan como en la última operación
@@ -44,7 +44,7 @@ export function formDeFila(f) {
     cliente: f.cliente || '', cuit: f.cuit || '', socio: f.socio || '', fecha: f.fecha || '', notas: f.notas || '',
     calculo: +f.calculo === 2 ? 2 : 1, cuota_social: n(f.cuota_social),
     tasa: n(f.tasa), comision: n(f.comision), sellado: n(f.sellado), iibb: n(f.iibb), imp_cheque: n(f.imp_cheque), gastos: +f.gastos ? enCelda(+f.gastos) : '', dias: +f.dias_extra ? String(f.dias_extra) : '',
-    cheques: (Array.isArray(f.cheques) ? f.cheques : []).map((c) => ({ ...nuevoCheque(), ...c, entidad: c.entidad ? String(c.entidad) : '', importe: +c.importe ? enCelda(+c.importe) : '' })),
+    cheques: (Array.isArray(f.cheques) ? f.cheques : []).map((c) => ({ ...nuevoCheque(), ...c, entidad: c.entidad ? String(c.entidad) : '', codigo: c.entidad ? String(c.entidad).padStart(3, '0') : '', importe: +c.importe ? enCelda(+c.importe) : '' })),
   };
 }
 
@@ -54,6 +54,8 @@ export function filaDeForm(F) {
     id: c.id || idNuevo(), entidad: +c.entidad || null, banco: String(c.banco || '').trim(), numero: soloDigitos(c.numero).replace(/^0+(?=\d)/, ''),
     librador: String(c.librador || '').trim(), cuit: soloDigitos(c.cuit), importe: importe(c.importe), vence: ES_FECHA.test(c.vence || '') ? c.vence : '',
     estado: ESTADOS_CHEQUE[c.estado] ? c.estado : 'cartera', fecha_estado: c.fecha_estado || '', nota: String(c.nota || '').trim(),
+    // Los otros números del recuadro del cheque: se guardan solo si se escribieron.
+    ...Object.fromEntries(['sucursal', 'cp', 'cuenta'].map((k) => [k, soloDigitos(c[k])]).filter(([, v]) => v)),
   }));
   return {
     cliente: String(F.cliente || '').trim(), cuit: soloDigitos(F.cuit), socio: String(F.socio || '').trim(), fecha: F.fecha,

@@ -177,7 +177,7 @@ test('orden: primero el cheque, después el socio, al final la liquidación', as
   await page.click('[data-a="dc-limpiar"], [data-a="dc-nueva"]');
   // Orden del documento (es el de lectura y el de tabulación), en PC y en celular.
   const orden = (p, ids) => p.evaluate((xs) => xs.map((id) => document.getElementById(id)).every((e, i, a) => !i || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) > 0), ids);
-  const ids = ['dc_cheques_0_cuit', 'dcBcra0', 'dc_cheques_0_importe', 'dc_banco_0', 'dc_cheques_0_numero', 'dc_cliente', 'dc_cuit', 'dc_socio', 'dc_tasa', 'dcResultado'];
+  const ids = ['dc_cheques_0_cuit', 'dcBcra0', 'dc_cheques_0_importe', 'dc_cheques_0_codigo', 'dc_cheques_0_sucursal', 'dc_cheques_0_cp', 'dc_cheques_0_numero', 'dc_cheques_0_cuenta', 'dc_banco_0', 'dc_cliente', 'dc_cuit', 'dc_socio', 'dc_tasa', 'dcResultado'];
   assert.equal(await orden(page, ids), true);
   const posicion = (id) => page.locator('#' + id).evaluate((e) => e.getBoundingClientRect().top);
   assert.ok(await posicion('dc_cheques_0_importe') < await posicion('dc_cliente'));
@@ -232,6 +232,23 @@ test('el nombre del librador sale del informe del BCRA (no se escribe) y el cheq
   await page.waitForSelector('#dcDen0 .luz-rojo');
   assert.match(norm(await page.textContent('#dcDen0')), /Denunciado por titular/);
   await page.click('[data-a="dc-limpiar"], [data-a="dc-nueva"]');
+});
+
+test('números del cheque: el código elige el banco, se consulta solo y se comparan sucursal y cuenta', async () => {
+  await page.click('[data-a="dc-sub"][data-sub="liquidar"]');
+  await page.click('[data-a="dc-limpiar"], [data-a="dc-nueva"]');
+  await page.fill('#dc_cheques_0_codigo', '011');
+  assert.equal(await page.inputValue('#dc_banco_0'), 'BANCO DE LA NACION ARGENTINA');
+  await page.fill('#dc_cheques_0_sucursal', '001');
+  await page.fill('#dc_cheques_0_cuenta', '00000123');
+  await page.fill('#dc_cheques_0_numero', '666'); // el doble lo informa denunciado: sucursal 1, cuenta 123
+  await page.waitForFunction(() => document.querySelector('#dcDen0').textContent.includes('coinciden'));
+  assert.equal(page.context().consultasCheque.at(-1).entidad, 11);
+  await page.fill('#dc_cheques_0_cuenta', '999');
+  assert.match(await page.textContent('#dcDen0'), /Denunciado.*no son iguales/s);
+  await page.fill('#dc_cheques_0_codigo', '999'); // un código que no existe no deja el banco anterior
+  assert.equal(await page.inputValue('#dc_banco_0'), '');
+  assert.equal(norm(await page.textContent('#dcDen0')).trim(), '');
 });
 
 test('sin errores en la consola', () => { assert.deepEqual(errores, []); });

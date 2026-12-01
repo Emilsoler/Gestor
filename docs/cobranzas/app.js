@@ -9,7 +9,7 @@ import {
 } from './datos.js';
 import {
   avisoCuit, soloDigitos, fichaConsulta, filaConsulta, textoConsulta, deudoresDelCuit,
-  avisoCheque, numeroCheque, bancosRecientes, opcionesBancos, bancoEnLista, fichaCheque, textoCheque, filaCheque, resumenBcraCheque, resumenDenuncia,
+  avisoCheque, numeroCheque, bancosRecientes, opcionesBancos, bancoEnLista, fichaCheque, textoCheque, filaCheque, resumenBcraCheque, resumenDenuncia, codigoBanco,
 } from './creditos.js';
 import { nuevaRefi, vto1Efectivo, estadoRefi, htmlEstadoRefi, htmlPlanRefi, datosCaso, restaurarCaso } from './refinanciacion.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, valorDeReferencia, htmlSimulador, htmlSimuladorManual, estadoSimuladorManual, htmlSimulacion, estadoSimulador, GASTOS_DEFECTO } from './vehiculos.js';
@@ -962,9 +962,14 @@ function formDescuento() {
       <div class="dc-bcra dc-largo" id="dcBcra${i}" aria-live="polite">${bcraDeCheque(i)}</div>
       ${campo(`cheques.${i}.importe`, 'Importe ($)', ' data-importe')}
       <label class="f">Fecha de pago<input type="date" data-k="${k(`cheques.${i}.vence`)}" value="${esc(c.vence)}"></label>
+      <p class="hint m0 dc-numeros">Números del recuadro de arriba a la derecha, debajo del importe (sin el dígito suelto del final de cada renglón).</p>
+      ${campo(`cheques.${i}.codigo`, 'Código de banco', ' maxlength="3" placeholder="Ej.: 072"', 'numeric')}
+      ${campo(`cheques.${i}.sucursal`, 'Sucursal', ' maxlength="4" placeholder="Ej.: 334"', 'numeric')}
+      ${campo(`cheques.${i}.cp`, 'Código postal', ' maxlength="4" placeholder="Ej.: 2580"', 'numeric')}
+      ${campo(`cheques.${i}.numero`, 'N° de cheque', ' maxlength="24" placeholder="Ej.: 33400001"', 'numeric')}
+      ${campo(`cheques.${i}.cuenta`, 'N° de cuenta', ' maxlength="20" placeholder="Ej.: 79097"', 'numeric')}
       <div class="dc-largo dc-banco"><label class="f">Banco<input id="dc_banco_${i}" ${atar(k(`cheques.${i}.banco`))} data-dc-i="${i}" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="dcSug${i}" aria-expanded="false" placeholder="${S.cred.bancos ? 'Escribí para buscar' : ''}"></label>
         <div class="dc-sug" id="dcSug${i}" role="listbox" hidden></div></div>
-      ${campo(`cheques.${i}.numero`, 'N° de cheque', ' maxlength="24"', 'numeric')}
       <div class="dc-bcra dc-largo" id="dcDen${i}" aria-live="polite">${denunciaDeCheque(i)}</div>
       ${F.cheques.length > 1 ? `<button class="btn small" type="button" data-a="dc-cheque-menos" data-i="${i}" aria-label="Quitar el cheque ${i + 1}">Quitar</button>` : ''}
     </div></div>`;
@@ -1037,7 +1042,7 @@ function denunciaDeCheque(i) {
   if (e?.estado === 'consultando') return '<p class="hint m0">Consultando al BCRA si el cheque está denunciado…</p>';
   if (e?.estado === 'error') return `<p class="aviso-chico" role="alert">${esc(e.error)}</p><button class="btn small" type="button" data-a="dc-den-de" data-i="${i}">Reintentar</button>`;
   if (!ult) return D.denunciados ? `<button class="btn small" type="button" data-a="dc-den-de" data-i="${i}">¿Está denunciado? Consultar BCRA</button>` : '';
-  return resumenDenuncia(ult, { ver: `<div class="actions">${otra}</div>` });
+  return resumenDenuncia(ult, { cheque: c, ver: `<div class="actions">${otra}</div>` });
 }
 function pintarDen() { (S.cred.dc.f?.cheques || []).forEach((_, i) => { const d = $('#dcDen' + i); if (d) d.innerHTML = denunciaDeCheque(i); }); }
 /** Espera a que termine de escribir el número y consulta (`forzar`: aunque ya haya una consulta de ese cheque). */
@@ -1139,6 +1144,7 @@ function elegirBancoDc(codigo, i) {
   const b = (S.cred.bancos || []).find((x) => x.codigo === +codigo), c = S.cred.dc.f?.cheques[+i]; if (!b || !c) return;
   Object.assign(c, { banco: b.nombre, entidad: String(b.codigo) });
   const campo = $('#dc_banco_' + i); if (campo) campo.value = b.nombre;
+  ponerCodigo(+i, codigoBanco(b.codigo));
   const caja = $('#dcSug' + i); if (caja) { caja.hidden = true; caja.innerHTML = ''; }
   campo?.setAttribute('aria-expanded', 'false');
   actualizarDescuento();
@@ -1149,6 +1155,17 @@ document.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-dc-i
 // Al salir del campo se cierra, con una espera corta para que el toque en una opción llegue antes.
 document.addEventListener('focusout', (e) => { if (e.target.matches?.('[data-dc-i]')) { const i = e.target.dataset.dcI; setTimeout(() => { const c = $('#dcSug' + i); if (c && !c.contains(document.activeElement)) { c.hidden = true; $('#dc_banco_' + i)?.setAttribute('aria-expanded', 'false'); } }, 200); } });
 
+function ponerCodigo(i, codigo) {
+  const c = S.cred.dc.f?.cheques[i], o = $(`#dc_cheques_${i}_codigo`); if (!c) return;
+  c.codigo = codigo; if (o) o.value = codigo;
+}
+/** El código de banco escrito (072) elige el banco; el nombre sale de la lista del BCRA, si llegó. */
+function codigoDelCheque(i, texto) {
+  const c = S.cred.dc.f?.cheques[i]; if (!c) return;
+  const n = /^\d{2,3}$/.test(String(texto).trim()) ? +texto : 0, b = (S.cred.bancos || []).find((x) => x.codigo === n);
+  Object.assign(c, { entidad: b ? String(b.codigo) : '', banco: b ? b.nombre : '' });
+  const o = $('#dc_banco_' + i); if (o) o.value = c.banco;
+}
 function bancoDelCheque(k, texto) {
   const t = String(texto || '').trim().toLowerCase(), b = (S.cred.bancos || []).find((x) => x.nombre.toLowerCase() === t);
   poner(k.replace(/\.banco$/, '.entidad'), b ? String(b.codigo) : '');
@@ -2849,9 +2866,14 @@ document.addEventListener('input', (e) => {
   if (k.startsWith('cred.refi.')) { actualizarRefi(k); return; }
   if (k === 'cred.dc.q') { render(); return; }
   if (k.startsWith('cred.dc.f.')) {
-    if (/\.banco$/.test(k)) { bancoDelCheque(k, el.value); mostrarBancos(el.dataset.dcI); }
+    if (/\.banco$/.test(k)) {
+      bancoDelCheque(k, el.value); mostrarBancos(el.dataset.dcI);
+      const i = +el.dataset.dcI, e = S.cred.dc.f.cheques[i].entidad; ponerCodigo(i, e ? codigoBanco(e) : '');
+    }
+    const cod = k.match(/\.cheques\.(\d+)\.codigo$/); if (cod) codigoDelCheque(+cod[1], el.value);
     const q = k.match(/\.cheques\.(\d+)\.cuit$/); if (q) { pintarBcra(); consultarLibrador(+q[1]); }
-    const n = k.match(/\.cheques\.(\d+)\.(numero|banco)$/); if (n) programarDenuncia(+n[1]);
+    const n = k.match(/\.cheques\.(\d+)\.(numero|banco|codigo)$/); if (n) programarDenuncia(+n[1]);
+    if (/\.(sucursal|cuenta)$/.test(k)) pintarDen();
     actualizarDescuento(); return;
   }
   if (k === 'cred.cuit') { actualizarCuit(); return; }
