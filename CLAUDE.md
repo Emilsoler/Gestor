@@ -1352,5 +1352,7 @@ no cambia). `infoauto/foto.js` es copia exacta de `agencias/foto.js`; `AGENCIAS_
 (`master/compartir.js`) y abre «compartir» del celular (en la computadora la descarga); la envía la persona. **La imagen no lleva el precio
 ni el 45 %**: dice «Monto del crédito», con el tope y el `redondeo` hacia abajo de Parámetros, y las cuotas de ese monto (por eso difieren
 un poco de las del recuadro). No sumarle valores de InfoAuto.
+Desde el 30/11/2026 (pedido de la persona), si la versión tiene foto, va en la imagen al lado del escudo (sin foto, el escudo queda centrado), y el año
+sale sin «(usado)» (en el recuadro de la pantalla sigue).
 **Ícono de WhatsApp** (30/11/2026, pedido de la persona): todo botón del cotizador y del panel máster que manda por WhatsApp lleva
 `iconoWa` (`docs/agencias/iconos.js`, trazo de Simple Icons, CC0) delante del texto. Un botón nuevo de ese tipo también.

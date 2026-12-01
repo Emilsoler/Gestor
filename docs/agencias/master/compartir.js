@@ -11,7 +11,7 @@ export function montoParaCompartir(capital, a) {
   return m > 0 && m >= (Number(a?.monto_minimo) || 0) ? m : 0;
 }
 
-function dibujar({ marcaModelo, version, anio, monto, cuotas }) {
+function dibujar({ marcaModelo, version, anio, monto, cuotas, foto }) {
   const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1080 });
   const x = c.getContext('2d');
   const texto = (t, px, y, tam, color = '#fff', peso = 500, ancho = 980) => {
@@ -21,8 +21,18 @@ function dibujar({ marcaModelo, version, anio, monto, cuotas }) {
   };
   x.fillStyle = '#000'; x.fillRect(0, 0, 1080, 1080);
   // El escudo es un círculo negro: el aro blanco lo separa del fondo.
-  if (escudo?.complete && escudo.naturalWidth) x.drawImage(escudo, 445, 40, 190, 190);
-  x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.arc(540, 135, 95, 0, 2 * Math.PI); x.stroke();
+  // Con foto del vehículo (pedido de la persona, 30/11/2026) el escudo se corre y la foto va al lado, sobre blanco.
+  const hayFoto = !!(foto?.complete && foto.naturalWidth);
+  const cx = hayFoto ? 285 : 540;
+  if (escudo?.complete && escudo.naturalWidth) x.drawImage(escudo, cx - 95, 40, 190, 190);
+  x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.arc(cx, 135, 95, 0, 2 * Math.PI); x.stroke();
+  if (hayFoto) {
+    const caja = { x: 470, y: 30, w: 460, h: 210 };
+    x.fillStyle = '#fff'; x.fillRect(caja.x, caja.y, caja.w, caja.h);
+    const k = Math.min((caja.w - 12) / foto.naturalWidth, (caja.h - 12) / foto.naturalHeight);
+    const w = foto.naturalWidth * k, h = foto.naturalHeight * k;
+    x.drawImage(foto, caja.x + (caja.w - w) / 2, caja.y + (caja.h - h) / 2, w, h);
+  }
   texto('MUTUAL BELL', 540, 300, 60, '#fff', 700);
   x.fillStyle = '#fff';
   for (let i = 25; i < 1080; i += 100) x.fillRect(i, 330, 50, 18);

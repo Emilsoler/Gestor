@@ -2,11 +2,11 @@
 // buscado por su nombre (Año → Versión → Precio; la persona pidió sacar las columnas Marca y Modelo).
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
-import { iconoWa } from '../iconos.js?v=20261130k';
+import { iconoWa } from '../iconos.js?v=20261130l';
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130k';
-import { imagenCotizacion, montoParaCompartir } from './compartir.js?v=20261130k';
+import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130l';
+import { imagenCotizacion, montoParaCompartir } from './compartir.js?v=20261130l';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -60,7 +60,7 @@ export function datosParaCompartir(V, ajustes) {
   const s = monto ? simulacionesRapidas(monto, e[0], ajustes) : null;
   return s && {
     marcaModelo: [V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '), version: V.sel.descripcion || 'Vehículo',
-    anio: e[0] === '0km' ? '0km' : `Año ${e[0]} (usado)`, monto, cuotas: s.cuotas,
+    anio: e[0] === '0km' ? '0km' : `Año ${e[0]}`, monto, cuotas: s.cuotas,
   };
 }
 
@@ -200,7 +200,9 @@ export function controlVehiculos(c) {
       else if (act === 'vh-reintentar' && V.sel) await version(V.sel.codia);
       else if (act === 'vh-compartir') {
         const d = datosParaCompartir(V, c.ajustes());
-        if (d) await c.compartir(imagenCotizacion(d), 'cotizacion-mutual-bell.png');
+        // La foto ya cargada en pantalla: se dibuja sin esperas (ver `imagenCotizacion`).
+        const foto = V.foto ? document.querySelector('.va-foto img') : null;
+        if (d) await c.compartir(imagenCotizacion({ ...d, foto }), 'cotizacion-mutual-bell.png');
       } else if (act === 'vh-limpiar') c.limpiar();
     },
   };
