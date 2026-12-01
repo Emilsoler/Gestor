@@ -220,30 +220,40 @@ export function resumenBcraCheque(c, { ver = '' } = {}) {
 }
 
 /**
- * Si la sucursal y la cuenta de alguna denuncia son las del cheque que se tiene en la mano: el número de cheque se
- * puede repetir entre cuentas de un mismo banco. Que no coincidan no apaga la denuncia: se pide revisarla.
+ * Separa las denuncias de la cuenta que se está cargando de las demás: el número de cheque se repite entre cuentas de
+ * un mismo banco, y el BCRA devuelve todas. Sin cuenta cargada no se filtra nada. `sucursalDistinta`: la cuenta
+ * coincide pero ninguna de esas denuncias es de la sucursal cargada (se muestran igual, para revisarlas).
  */
 export function cotejoDenuncia(detalles, cheque) {
   const n = (x) => soloDigitos(x).replace(/^0+/, '');
-  const suc = n(cheque?.sucursal), cta = n(cheque?.cuenta);
-  if (!suc || !cta || !lista(detalles).length) return '';
-  return lista(detalles).some((d) => n(d?.sucursal) === suc && n(d?.numeroCuenta) === cta) ? 'coincide' : 'revisar';
+  const todas = lista(detalles), suc = n(cheque?.sucursal), cta = n(cheque?.cuenta);
+  if (!cta || !todas.length) return { filtra: false, propias: todas, otras: [], sucursalDistinta: false, sucursalIgual: false };
+  const propias = todas.filter((d) => n(d?.numeroCuenta) === cta), otras = todas.filter((d) => n(d?.numeroCuenta) !== cta);
+  const sucursalIgual = !!suc && propias.some((d) => n(d?.sucursal) === suc);
+  return { filtra: true, propias, otras, sucursalIgual, sucursalDistinta: !!suc && propias.length > 0 && !sucursalIgual };
 }
-function cotejo(det, cheque) {
-  const r = cotejoDenuncia(det, cheque);
-  if (r === 'coincide') return '<p class="aviso-chico m0" role="alert"><b>La sucursal y la cuenta coinciden con las de este cheque.</b></p>';
-  if (r === 'revisar') return '<p class="aviso-chico m0" role="alert">La sucursal o la cuenta informadas no son iguales a las que cargaste. Compará con el cheque antes de decidir.</p>';
-  return '<p class="hint m0">Cargá sucursal y cuenta para compararlas con la denuncia.</p>';
+const itemsDenuncia = (xs) => `<ul class="motivos">${xs.map((d) => `<li>${esc(d?.causal || 'Sin causal informada')} · sucursal ${esc(String(d?.sucursal ?? '—'))} · cuenta ${esc(String(d?.numeroCuenta ?? '—'))}</li>`).join('')}</ul>`;
+function listaDenuncias(k, cheque) {
+  if (!k.filtra) return `${k.propias.length ? itemsDenuncia(k.propias) : ''}<p class="hint m0">Cargá el N° de cuenta para ver solo las denuncias de esa cuenta.</p>`;
+  const n = k.otras.length, otras = n === 1 ? '1 denuncia de otra cuenta' : `${n} denuncias de otras cuentas`;
+  if (!k.propias.length) {
+    // No se las esconde del todo: si la cuenta se escribió mal, la denuncia de este cheque está entre estas.
+    return `<p class="aviso-chico m0" role="alert">Con este número de cheque hay ${otras}, ninguna de la ${esc(soloDigitos(cheque.cuenta))}. Revisá el N° de cuenta contra el cheque antes de decidir.</p>
+      <details><summary class="hint">Ver ${n === 1 ? 'esa denuncia' : 'esas denuncias'}</summary>${itemsDenuncia(k.otras)}</details>`;
+  }
+  const aviso = k.sucursalDistinta ? 'La cuenta coincide, pero la sucursal informada no es la que cargaste. Compará con el cheque antes de decidir.'
+    : `<b>${k.sucursalIgual ? 'La sucursal y la cuenta coinciden' : 'La cuenta coincide'} con ${k.sucursalIgual ? 'las' : 'la'} de este cheque.</b>`;
+  return `${itemsDenuncia(k.propias)}<p class="aviso-chico m0" role="alert">${aviso}</p>${n ? `<p class="hint m0">No se muestra${n === 1 ? '' : 'n'} ${otras} con el mismo número de cheque.</p>` : ''}`;
 }
 
 /** Resultado de la consulta de «cheque denunciado» debajo del banco y el número, en el formulario de descuento. */
 export function resumenDenuncia(c, { ver = '', cheque = null } = {}) {
-  const r = resultadoCheque(c), det = lista(c.resultado?.detalles);
+  const det = lista(c.resultado?.detalles), k = c.denunciado ? cotejoDenuncia(det, cheque) : null;
+  // Denunciado el número, pero no en esta cuenta: ni rojo ni verde, porque depende de que la cuenta esté bien escrita.
+  const r = k?.filtra && !k.propias.length ? { clase: 'amarillo', texto: 'Revisar cuenta', detalle: 'No figura denuncia para la cuenta que cargaste' } : resultadoCheque(c);
   return `<div class="dc-bcra-cab"><span class="cr-luz luz-${r.clase}"><i aria-hidden="true"></i><span><b>${esc(r.texto)}</b></span></span>
       <span class="dc-bcra-q"><b>${esc(r.detalle)}</b><small class="mono">${esc(bancoDe(c))} · N° ${esc(c.numero)} · ${esc(momentoTexto(c.momento))}</small></span></div>
-    ${c.denunciado && det.length ? `<ul class="motivos">${det.map((d) => `<li>${esc(d?.causal || 'Sin causal informada')} · sucursal ${esc(String(d?.sucursal ?? '—'))} · cuenta ${esc(String(d?.numeroCuenta ?? '—'))}</li>`).join('')}</ul>` : ''}
-    ${c.denunciado ? cotejo(det, cheque) : ''}
-    ${c.denunciado ? '' : '<p class="hint m0">Sin denuncia no quiere decir con fondos: mirá arriba los cheques rechazados del librador.</p>'}${ver}`;
+    ${k ? listaDenuncias(k, cheque) : '<p class="hint m0">Sin denuncia no quiere decir con fondos: mirá arriba los cheques rechazados del librador.</p>'}${ver}`;
 }
 
 /** El resumen para copiar y pegar (en un mail, en un WhatsApp al consejo, en un acta). */
