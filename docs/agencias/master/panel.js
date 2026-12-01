@@ -349,7 +349,7 @@ export function htmlPestanas(A, est) {
   return `<nav class="tabs menu" role="tablist" aria-label="Panel máster">${TABS_AGENCIAS.map(([k, l]) => {
     if (!A) return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${icono(k)}${rotuloMenu(esc(l))}</button>`;
     const n = k === 'solicitudes' ? pendientes(A.solicitudes).length : k === 'agencias' ? A.agencias.filter((x) => x.activa).length : k === 'chats' ? est.chat?.atencion || 0 : 0;
-    const extra = (k === 'solicitudes' || k === 'chats') && n ? ` (${n})` : k === 'agencias' ? ` (${n}/20)` : '';
+    const extra = (k === 'solicitudes' || k === 'chats') && n ? ` (${n})` : k === 'agencias' ? ` (${n}/30)` : '';
     return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${icono(k)}${rotuloMenu(esc(l + extra))}</button>`;
   }).join('')}</nav>`;
 }
@@ -406,7 +406,7 @@ export function htmlAgencias(A, est) {
       ${msg}
       <section class="card"><div class="card-cab"><h3>Agregar una agencia</h3></div>
         <ol class="campos">
-          <li>Completá esto y tocá «Crear agencia» (hasta 20 activas): se crea su cuenta con una contraseña provisoria que vas a ver una sola vez.</li>
+          <li>Completá esto y tocá «Crear agencia» (hasta 30 activas): se crea su cuenta con una contraseña provisoria que vas a ver una sola vez.</li>
           <li>Pasásela a la agencia: al entrar, va a tener que elegir su propia contraseña.</li>
         </ol>
         <div class="grid2">
@@ -633,7 +633,7 @@ export function htmlConectadas(C, logos, gestion) {
       : `<li class="ag-conx-item" title="${esc(texto)}">${dentro}</li>`;
   }).join('');
   const colores = filas ? 'verde: usando el cotizador ahora · rojo: no' : '';
-  const ayuda = gestion ? `${gestion.agencias.filter((x) => x.activa && x.id !== SIN_ID).length} de 20 activas` : colores;
+  const ayuda = gestion ? `${gestion.agencias.filter((x) => x.activa && x.id !== SIN_ID).length} de 30 activas` : colores;
   return `<section class="card ag-conx" id="agConx"><div class="card-cab"><h3>${titulo}</h3><span class="hint">${ayuda}</span></div>
     ${gestion ? `<p class="hint m0">Tocá un logo para chatear con la agencia, pausarla o cambiar su logo.${colores ? ` ${colores[0].toUpperCase()}${colores.slice(1)}.` : ''}</p>` : ''}
     ${tarjetas ? `<ul class="ag-conx-logos">${tarjetas}</ul>` : `<p class="hint m0">Todavía no hay agencias${gestion ? '' : ' activas'}.</p>`}</section>`;

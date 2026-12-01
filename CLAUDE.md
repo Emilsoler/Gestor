@@ -864,8 +864,8 @@ modelo, versión y año, y ve **solo las condiciones del crédito**: monto máxi
 mensaje lleva solo vehículo, monto y cuotas: sin total ni tasas, pedido de la persona; el de la simulación rápida es el mismo, sin la línea del vehículo y con la lista de lo que el cliente tiene que mandar, `DOCS_RAPIDA`) o imprimir. La marca de la app es la de la
 Mutual y no nombra a InfoAuto.
 
-- **Licencia de InfoAuto** (presupuesto 63.199 del 04/11/2026, "Licencia Agencias/Concesionarias", tope 20
-  salones): permite simular y compartir información puntual del préstamo **sin exposición de códigos ni
+- **Licencia de InfoAuto** (presupuesto 63.199 del 04/11/2026, "Licencia Agencias/Concesionarias", 20
+  salones; **el 01/12/2026 la persona informó que InfoAuto aceptó 10 más: el tope es 30**, migración 0061): permite simular y compartir información puntual del préstamo **sin exposición de códigos ni
   valuaciones InfoAuto**. Por eso: la función nunca devuelve el precio ni el CODIA (el auto elegido viaja como
   una referencia cifrada, AES-GCM con clave derivada de la de servicio); devuelve los años con precio, no los
   precios; el monto máximo se redondea hacia abajo (`redondeo`) para no dejar leer el valor; no se guarda el
@@ -899,7 +899,7 @@ Mutual y no nombra a InfoAuto.
   **Sesión propia** (`storageKey: 'agencias.sesion'`, no la `gestor.sesion` de las otras tres apps): entrar al cotizador con una
   cuenta de agencia no cierra la sesión del gestor en ese navegador, ni al revés; la persona entra al cotizador aparte.
 - **Agencia de prueba**: «Emiliano Soler» (emiliano_soler@hotmail.com; se llamaba «PROPIO» hasta el 19/11/2026, el nombre está en la base, no en el código), cuenta de la persona para probar el recorrido de una agencia;
-  su `informada_infoauto` es la fecha del alta (17/11/2026), no un aviso real (lo dice su nota). Ocupa uno de los 20 lugares:
+  su `informada_infoauto` es la fecha del alta (17/11/2026), no un aviso real (lo dice su nota). Ocupa uno de los 30 lugares:
   pausarla (`gestor.pausar_agencia`) cuando no se use.
 - **Todos los años** (migración 0047, pedido de la persona del 24/11/2026): `agencias.todos_los_anios = true` (hoy solo la cuenta «Emiliano Soler»)
   hace que la función `agencias` ignore `anio_minimo` y `antiguedad_max` **para esa agencia** (`index.ts`, justo después de `agencia_sesion`): el cotizador le
@@ -925,7 +925,7 @@ Mutual y no nombra a InfoAuto.
   gastos que mande) y la pantalla oculta esos campos (`S.yo.rapida.completa`). El resultado sigue mostrando «Gastos de otorgamiento».
 - **Tablas** (migración 0025): `public.agencias` (nombre, email, cuenta, `activa`, `informada_infoauto` —fecha
   del aviso por escrito a InfoAuto; **opcional desde la migración 0034** (18/11/2026: InfoAuto dijo que no hace falta avisarles) y la
-  app ya no la pide; queda la de las agencias viejas—, `clave_temporal`; tope de 20 activas y una cuenta
+  app ya no la pide; queda la de las agencias viejas—, `clave_temporal`; tope de 30 activas y una cuenta
   del gestor no puede ser agencia, lo controla `gestor.tg_agencias_reglas`), `public.ajustes_agencias` (una fila:
   `habilitado` —arranca en false—, `pct_financiable`, `tasa_mensual`, `plazos`, `antiguedad_max`, montos mínimo y
   máximo, `redondeo`, `gastos` con la forma de `GASTOS_DEFECTO`, `tope_diario` por agencia, `leyenda`, `contacto`) y
@@ -1013,7 +1013,7 @@ Mutual y no nombra a InfoAuto.
   **La persona da el alta** (no la agencia): Créditos y Cobros → Agencias → «Agregar un vendedor a una agencia» (acción `crear_vendedor` de la
   función, solo miembros; crea la cuenta con clave provisoria al azar que se ve una sola vez, como `crear_agencia`). La cuenta con la que se
   dio de alta cada agencia es su **titular** (se creó sola en la migración; `gestor.autorizar_agencia` la crea también). Los topes son
-  **por agencia**, no por vendedor (20 agencias activas, `tope_diario` de cotizaciones y consultas al BCRA). Pausar la agencia pausa a todos;
+  **por agencia**, no por vendedor (30 agencias activas, `tope_diario` de cotizaciones y consultas al BCRA). Pausar la agencia pausa a todos;
   pausar un vendedor (`agencia_vendedores.activo`) corta solo a ese. Solo se puede entrar con la cuenta de un vendedor activo de una agencia activa
   (`public.agencia_sesion`). Por SQL: `select gestor.autorizar_vendedor('titular@agencia.com', 'vendedor@agencia.com', 'Nombre')` y
   `select gestor.pausar_vendedor('vendedor@agencia.com')` (la cuenta de login hay que crearla antes). Publicar: migración 0042,
@@ -1312,7 +1312,7 @@ Desde SQL no se abren los documentos: los enlaces los da la función (botón «V
   nombre, email y notas (sin fecha de aviso a InfoAuto desde la migración 0034); la función `agencias` (acción `crear_agencia`, solo miembros) crea la cuenta
   con la API de administración del login (`/auth/v1/admin/users`, clave de servicio), con una **contraseña provisoria al azar de
   12 caracteres**, y la habilita con `public.agencia_alta` (solo `service_role`; firma con el nombre del miembro y llama a
-  `gestor.autorizar_agencia`, que deja `clave_temporal`). Si la habilitación falla (por ejemplo, ya hay 20 activas), borra la cuenta
+  `gestor.autorizar_agencia`, que deja `clave_temporal`). Si la habilitación falla (por ejemplo, ya hay 30 activas), borra la cuenta
   recién creada. La contraseña se muestra **una sola vez** en pantalla (`S.ag.nueva`, nunca en el chat ni en la base ni en los
   registros): la persona se la manda a la agencia ella misma («Copiar los datos para enviar» arma el mensaje con usuario y contraseña, sin el enlace: la persona manda el QR aparte) y la
   agencia elige la suya al entrar (`clave_definida`). «Ya tiene cuenta: solo habilitar» sigue disponible. Prueba 18 de `agencias.test.mjs`.

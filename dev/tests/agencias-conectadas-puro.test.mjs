@@ -58,7 +58,7 @@ test('en la solapa Agencias cada logo es un botón: están también las pausadas
   assert.match(h, /data-id="a" aria-pressed="true"/);
   assert.match(h, /Pausada/);
   assert.equal((h.match(/class="ag-punto /g) || []).length, 1, 'la pausada no lleva punto');
-  assert.match(h, /1 de 20 activas/);
+  assert.match(h, /1 de 30 activas/);
   const sin = htmlConectadas({ filas: null }, {}, { agencias, elegida: '' });
   assert.equal((sin.match(/data-a="ag-elegir"/g) || []).length, 2);
   assert.ok(!sin.includes('ag-punto'));

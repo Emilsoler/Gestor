@@ -1,7 +1,7 @@
 // Cotizador para agencias: la función `agencias` corriendo en local (dev/stack.sh up la levanta con Deno),
 // contra la base local y un doble de InfoAuto (dev/infoauto-falso.mjs) con vehículos y precios inventados.
 // Lo principal que se controla: que a una agencia NUNCA le llegue un precio ni un CODIA de InfoAuto
-// (licencia "Agencias/Concesionarias"), y las reglas de la licencia en la base (tope de 20, aviso a InfoAuto).
+// (licencia "Agencias/Concesionarias"), y las reglas de la licencia en la base (tope de 30, aviso a InfoAuto).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql, sqlFalla, limpiar, crearCuenta, entrar, env, servicio } from './helpers.mjs';
@@ -220,7 +220,7 @@ test('tope diario de cotizaciones por agencia', async () => {
   sql('update public.ajustes_agencias set tope_diario = 300');
 });
 
-test('reglas de la licencia en la base: aviso a InfoAuto, tope de 20 y cuentas separadas', async () => {
+test('reglas de la licencia en la base: aviso a InfoAuto, tope de 30 y cuentas separadas', async () => {
   // Sin la fecha del aviso a InfoAuto no se activa.
   const { error } = await servicio().auth.admin.createUser({ email: 'sinaviso@test.local', password: 'Agencia-123456', email_confirm: true });
   assert.ifError(error);
@@ -231,9 +231,9 @@ test('reglas de la licencia en la base: aviso a InfoAuto, tope de 20 y cuentas s
   assert.match(sqlFalla(`select gestor.autorizar_agencia('sinaviso@test.local', 'Sin aviso', gestor.hoy() + 3)`), /no puede ser futura/);
   // Una cuenta del gestor no puede ser agencia.
   assert.match(sqlFalla(`select gestor.autorizar_agencia('emi@test.local', 'Emi', gestor.hoy())`), /usuario del gestor/);
-  // Tope de 20 activas (ya hay 1).
-  sql(`insert into public.agencias (nombre, email, informada_infoauto) select 'A' || g, 'a' || g || '@x.local', gestor.hoy() from generate_series(2, 20) g`);
-  assert.match(sqlFalla(`insert into public.agencias (nombre, email, informada_infoauto) values ('Veintiuno', 'a21@x.local', gestor.hoy())`), /20 agencias activas/);
+  // Tope de 30 activas (ya hay 1).
+  sql(`insert into public.agencias (nombre, email, informada_infoauto) select 'A' || g, 'a' || g || '@x.local', gestor.hoy() from generate_series(2, 30) g`);
+  assert.match(sqlFalla(`insert into public.agencias (nombre, email, informada_infoauto) values ('Treinta y uno', 'a31@x.local', gestor.hoy())`), /30 agencias activas/);
   sql(`insert into public.agencias (nombre, email, informada_infoauto, activa) values ('Pausada', 'a22@x.local', null, false)`);
   sql(`select gestor.pausar_agencia('a2@x.local')`);
   sql(`update public.agencias set activa = true, informada_infoauto = gestor.hoy() where email = 'a22@x.local'`);
@@ -704,11 +704,11 @@ test('crear una agencia desde la app: cuenta con clave provisoria al azar, habil
   const dup = await pedir(emi, datos);
   assert.equal(dup.status, 409);
   assert.match(dup.texto, /Ya existe una cuenta/);
-  // Si no se puede habilitar (ya hay 20 activas), la cuenta recién creada no queda suelta.
-  sql(`insert into public.agencias (nombre, email) select 'L' || g, 'l' || g || '@x.local' from generate_series(1, 20 - (select count(*)::int from public.agencias where activa)) g`);
+  // Si no se puede habilitar (ya hay 30 activas), la cuenta recién creada no queda suelta.
+  sql(`insert into public.agencias (nombre, email) select 'L' || g, 'l' || g || '@x.local' from generate_series(1, 30 - (select count(*)::int from public.agencias where activa)) g`);
   const llena = await pedir(emi, { ...datos, email: 'llena@salon.test' });
   assert.equal(llena.status, 400);
-  assert.match(llena.texto, /20 agencias activas/);
+  assert.match(llena.texto, /30 agencias activas/);
   sql(`delete from public.agencias where email like '%@x.local'`);
   const { data } = await servicio().auth.admin.listUsers({ perPage: 200 });
   assert.ok(!data.users.some((u) => u.email === 'llena@salon.test'), 'la cuenta de un alta fallida se borra');

@@ -1019,7 +1019,7 @@ export async function manejar(req: Request): Promise<Response> {
       const creado = await c.json();
       const alta = await fetch(`${URL_BASE}/rest/v1/rpc/agencia_alta`, { method: 'POST', headers: servicio, body: JSON.stringify({ p_user: uid, p_email: email, p_nombre: nombre, p_informada: null, p_notas: notas }) });
       if (!alta.ok) {
-        // Si no se pudo habilitar (por ejemplo, ya hay 20 activas), la cuenta recién creada no queda suelta.
+        // Si no se pudo habilitar (por ejemplo, ya hay 30 activas), la cuenta recién creada no queda suelta.
         if (esUuid(creado?.id)) await fetch(`${URL_BASE}/auth/v1/admin/users/${creado.id}`, { method: 'DELETE', headers: servicio }).catch(() => {});
         let msg = 'No se pudo habilitar la agencia.';
         try { const e = await alta.json(); if (e?.message && alta.status === 400) msg = String(e.message); } catch { /* sin detalle */ }
