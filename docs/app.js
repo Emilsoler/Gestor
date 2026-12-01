@@ -813,6 +813,7 @@ async function guardarPlanilla(boton, forzar = false) {
       const nueva = copia(r.fila);
       CAMPOS_FICHA.forEach((k) => { if (JSON.stringify(c[k] ?? null) !== JSON.stringify(S.base?.[k] ?? null)) nueva[k] = c[k]; });
       nueva.liquidacion = c.liquidacion;
+      if (c.expteNuevo) nueva.expteNuevo = c.expteNuevo;
       S.open = nueva; S.base = copia(r.fila); S.liqSucia = false; S.choque = null;
       const n = $('#nota'); if (n) n.innerHTML = notaHtml();
       toast('Planilla guardada');
@@ -1242,7 +1243,7 @@ function renderDrawer(entra = false) {
    <label class="f">Actor<input id="c_actor" value="${esc(c.actor)}"></label>
    <label class="f">Demandado<input id="c_demandado" value="${esc(c.demandado)}" placeholder="Puede ir vacío"></label>
    <label class="f">Tipo<input id="c_tipo" list="tipos" value="${esc(c.tipo)}"></label>
-   <label class="f">N° de expediente<input id="c_expte" inputmode="numeric" value="${esc(esPend(c.expte) ? '' : c.expte)}" ${S.isNew || esPend(c.expte) ? 'placeholder="pendiente"' : 'readonly'}></label>${!S.isNew && esPend(c.expte) ? '<div class="f"><button class="btn small" data-act="asignar-expte">Asignar este N° de expediente</button></div>' : ''}
+   <label class="f">N° de expediente<input id="c_expte" inputmode="numeric" value="${esc(esPend(c.expte) ? c.expteNuevo || '' : c.expte)}" ${S.isNew || esPend(c.expte) ? 'placeholder="pendiente"' : 'readonly'}></label>${!S.isNew && esPend(c.expte) ? '<div class="f"><button class="btn small" data-act="asignar-expte">Asignar este N° de expediente</button></div>' : ''}
    <label class="f">Nominación<input id="c_nom" value="${esc(c.nom)}" ${esPend(c.expte) ? 'placeholder="pendiente"' : ''}></label>
    <label class="f">Oficina / juzgado<input id="c_oficina" list="oficinas" value="${esc(c.oficina)}"></label>
    <label class="f">Ubicación${selector('c_ubicacion', UBICACIONES, c.ubicacion)}</label>
@@ -1391,7 +1392,11 @@ function readForm() {
   guardarFormsAcu(); // el acuerdo que se esté cargando en la ficha
   const c = S.open;
   const mora = $('#dem_mora'); if (mora) S.dem.mora = mora.value.trim();
-  ['actor', 'demandado', 'tipo', 'expte', 'nom', 'oficina', 'ubicacion', 'estado', 'cautelar', 'situacion', 'proxima', 'vence', 'notas'].forEach((k) => { const el = $('#c_' + k); if (el) c[k] = el.value.trim(); });
+  ['actor', 'demandado', 'tipo', 'nom', 'oficina', 'ubicacion', 'estado', 'cautelar', 'situacion', 'proxima', 'vence', 'notas'].forEach((k) => { const el = $('#c_' + k); if (el) c[k] = el.value.trim(); });
+  // `expte` es la clave con la que se guarda: en una causa ya creada, el número que se escribe va aparte hasta que la base lo acepta.
+  const ex = $('#c_expte');
+  if (ex && S.isNew) c.expte = ex.value.trim();
+  else if (ex && esPend(c.expte)) c.expteNuevo = ex.value.trim();
   (c.demandados || []).forEach((d, i) => ['nombre', 'dni', 'telefono', 'domicilio', 'notas'].forEach((k) => { const el = $('#d_' + k + i); if (el) d[k] = el.value.trim(); }));
   (c.titulos || []).forEach((t, i) => {
     const g = (k) => $('#t_' + k + i);
@@ -1410,7 +1415,9 @@ async function save({ forzar = false, recrear = false } = {}) {
   if (!c.demandado && !c.actor) { toast('Falta el actor o el demandado'); return; } // sin demandado se nombra por el actor
   if (S.isNew && S.dem.modo) { await crearConDemanda(c, $('.ppie [data-act=save]')); return; }
   if (S.isNew && !c.expte) c.expte = (await import('./demanda-nueva.js')).expteProvisorio(D.causas); // sin número todavía: queda «pendiente»
-  if (!/^\d+$/.test(c.expte) && !(S.isNew && esPend(c.expte))) { toast('El N° de expediente debe ser numérico'); return; }
+  const nuevo = !S.isNew && !recrear && esPend(c.expte) ? c.expteNuevo || '' : ''; // el N° que recién se le pone a una «pendiente»
+  if ((nuevo && !/^\d+$/.test(nuevo)) || (!/^\d+$/.test(c.expte) && !esPend(c.expte))) { toast('El N° de expediente debe ser numérico'); return; }
+  if (nuevo && D.causas.some((x) => x.expte === nuevo)) { toast('Ya existe una causa con ese expediente'); return; }
   if (S.isNew && D.causas.some((x) => x.expte === c.expte)) {
     if (S.pase) { S.pase.existe = c.expte; rerenderDrawer(); $('.panel').scrollTop = 0; return; } // viene de Cobranzas: ofrecer vincularla
     toast('Ya existe una causa con ese expediente'); return;
@@ -1418,9 +1425,9 @@ async function save({ forzar = false, recrear = false } = {}) {
   await conBoton($('.ppie [data-act=save]'), 'Guardando…', async () => {
     try {
       if (S.isNew || recrear) { await crearCausa(c); toast(S.isNew && c.deudor ? 'Causa creada: el deudor quedó en juicio en Cobranzas' : 'Causa creada'); closeDrawer(); return; }
-      const r = await guardarCausa(c, { forzar });
+      const r = nuevo ? await asignarExpte(c, nuevo, { forzar }) : await guardarCausa(c, { forzar });
       if (r.conflicto) { S.choque = { actual: r.actual }; rerenderDrawer(); $('.panel').scrollTop = 0; return; }
-      toast('Cambios guardados'); closeDrawer();
+      toast(nuevo ? `Cambios guardados: expediente ${nuevo}` : 'Cambios guardados'); closeDrawer();
     } catch (e) { toast(e.code === '23505' ? 'Ya existe una causa con ese expediente' : mensaje(e)); }
   });
 }
@@ -2299,17 +2306,9 @@ document.addEventListener('click', async (e) => {
   if (act === 'choque-pisar' && S.planilla && S.choque?.actual) { await guardarPlanilla(a, true); return; }
   if (act === 'dem-modo') { S.dem.modo = S.dem.modo === a.dataset.modo ? '' : a.dataset.modo; rerenderDrawer(); return; }
   if (act === 'dem-quitar') { S.dem.archivos.splice(+a.dataset.i, 1); rerenderDrawer(); return; }
-  if (act === 'asignar-expte') {
-    const n = ($('#c_expte').value || '').trim();
-    if (!/^\d+$/.test(n)) { toast('Escribí el N° de expediente (solo números)'); return; }
-    if (D.causas.some((x) => x.expte === n)) { toast('Ya existe una causa con ese expediente'); return; }
-    await conBoton(a, 'Asignando…', async () => {
-      try {
-        const r = await asignarExpte(c.expte, c.rev, n);
-        if (r.conflicto) { toast('La causa cambió recién: cerrala y abrila de nuevo'); return; }
-        toast(`Expediente asignado: ${n}`); openCausa(n);
-      } catch (err) { toast(mensaje(err)); }
-    });
+  if (act === 'asignar-expte') { // guarda toda la ficha: lo demás que se haya escrito no se pierde
+    if (!/^\d+$/.test(c.expteNuevo || '')) { toast('Escribí el N° de expediente (solo números)'); return; }
+    await save();
     return;
   }
   if (act === 'plexcel') { descargarPlanilla(); return; } // antes de cualquier espera: el menú de compartir del celular lo exige

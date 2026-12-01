@@ -668,6 +668,21 @@ test('si la causa abierta se elimina desde otro lado, se puede volver a crear', 
   assert.equal(sql(`select notas from public.causas where expte='2001'`), 'sobrevive');
 });
 
+test('causa pendiente: se guarda el juzgado sin número, y el número queda en la misma causa, sin copias', async () => {
+  sql(`begin; select set_config('gestor.autor', 'Semilla', true);
+    insert into public.causas (expte, actor, demandado) values ('PEND-1', 'AMB', 'PEND UNO'), ('PEND-2', 'AMB', 'PEND DOS'); commit;`);
+  await page.reload(); await page.waitForSelector('#main');
+  const filas = () => sql(`select string_agg(expte || ':' || demandado || ':' || nom || ':' || notas, ',' order by demandado) from public.causas where demandado like 'PEND %'`);
+  const guardar = async () => { await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page); };
+  await abrir(page, 'PEND-1'); await page.fill('#c_nom', '2'); await guardar();
+  await abrir(page, 'PEND-1'); await page.fill('#c_expte', '15000001'); await guardar();
+  await abrir(page, 'PEND-2'); await page.fill('#c_expte', '15000002'); await page.fill('#c_nom', '1'); await page.fill('#c_notas', 'con el botón');
+  await page.click('[data-act=asignar-expte]'); await toast(page, '15000002'); await cerrado(page);
+  assert.equal(filas(), '15000002:PEND DOS:1:con el botón,15000001:PEND UNO:2:');
+  sql(`delete from public.causas where demandado like 'PEND %'`);
+  await page.reload(); await page.waitForSelector('#main');
+});
+
 test('eliminar causa pide confirmación', async () => {
   await abrir(page, '2001');
   await page.click('[data-act=del]');

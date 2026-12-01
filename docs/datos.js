@@ -437,17 +437,18 @@ export function actualizarCausa(expte, rev, campos) {
 export const borrarCausa = (expte) => eliminar('causas', expte);
 
 /**
- * Le pone a una causa cargada como «pendiente» (clave provisoria PEND-n) el N° de expediente que dio el SAC.
- * Cambia la clave de la causa: la agenda la sigue sola (clave foránea en cascada); los acuerdos y el deudor de
- * origen, que la guardan como texto, se actualizan acá. Devuelve { fila } o { conflicto: true, actual }.
+ * Guarda la ficha de una causa «pendiente» (clave provisoria PEND-n) y le pone el N° de expediente que dio el SAC,
+ * en un solo cambio sobre la misma fila. Cambia la clave: la agenda la sigue sola (clave foránea en cascada); los
+ * acuerdos y el deudor de origen, que la guardan como texto, se actualizan acá. Devuelve { fila } o { conflicto: true, actual }.
  */
-export async function asignarExpte(viejo, rev, nuevo) {
-  const r = await modificar('causas', viejo, rev, { expte: nuevo });
+export async function asignarExpte(c, nuevo, { forzar = false } = {}) {
+  const { expte: viejo, ...campos } = causaAFila(c);
+  const r = await modificar('causas', viejo, forzar ? null : c.rev, { ...campos, expte: nuevo });
   if (r.conflicto) return r;
   quitarLocal('causas', viejo);
-  const c = ponerLocal('causas', r.fila);
+  const fila = ponerLocal('causas', r.fila);
   await sb.from('acuerdos').update({ expte: nuevo }).eq('expte', viejo); // vínculo en texto: si falla, no frena el cambio
-  if (c?.deudor) await sb.from('deudores').update({ expte: nuevo }).eq('id', c.deudor);
+  if (fila.deudor) await sb.from('deudores').update({ expte: nuevo }).eq('id', fila.deudor);
   return r;
 }
 
