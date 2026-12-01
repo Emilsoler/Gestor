@@ -65,6 +65,14 @@ http.createServer((req, res) => {
   let m;
   if (p === '/current_year') return json(res, 200, { year: 2026 });
   if (p === '/brands/') return paginar(res, MARCAS, u);
+  // Búsqueda por nombre (la usa la solapa «Vehículos»): cada versión con su marca y su grupo.
+  if (p === '/search/') {
+    const q = String(u.searchParams.get('query_string') || '').toLowerCase();
+    return paginar(res, Object.entries(MODELOS).flatMap(([clave, xs]) => {
+      const [marca, grupo] = clave.split('/').map(Number);
+      return xs.map((x) => ({ ...x, brand: MARCAS.find((b) => b.id === marca), group: GRUPOS[marca].find((g) => g.id === grupo) }));
+    }).filter((x) => x.description.toLowerCase().includes(q)), u);
+  }
   if ((m = p.match(/^\/brands\/(\d+)\/groups\/$/))) return paginar(res, GRUPOS[m[1]] || [], u);
   if ((m = p.match(/^\/brands\/(\d+)\/groups\/(\d+)\/models\/$/))) return paginar(res, MODELOS[`${m[1]}/${m[2]}`] || [], u);
   if ((m = p.match(/^\/models\/(\d+)\/prices\/$/))) return PRECIOS[m[1]] ? json(res, 200, PRECIOS[m[1]]) : json(res, 404, {});

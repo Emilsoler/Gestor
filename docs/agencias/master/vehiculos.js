@@ -2,11 +2,12 @@
 // buscado por su nombre (Año → Versión → Precio; la persona pidió sacar las columnas Marca y Modelo).
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
-import { iconoWa } from '../iconos.js?v=20261201a';
+import { iconoWa } from '../iconos.js?v=20261201b';
+import { htmlHoja, imprimir } from '../hoja.js?v=20261201b';
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261201a';
-import { montoParaCompartir } from './compartir.js?v=20261201a';
+import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261201b';
+import { montoParaCompartir } from './compartir.js?v=20261201b';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -71,6 +72,15 @@ export function textoVehiculo(d, ajustes) {
   ], ajustes || {});
 }
 
+/** La hoja para imprimir: lo mismo que va en el WhatsApp (sin precio ni porcentaje), con la foto si la hay. */
+export function hojaVehiculo(V, ajustes) {
+  const d = datosParaCompartir(V, ajustes);
+  return d ? htmlHoja({
+    monto: d.monto, planes: d.cuotas.map((c) => ({ cuotas: c.n, cuota: c.cuota })),
+    vehiculo: `${d.marcaModelo} ${d.version} · ${d.anio}`, foto: V.foto,
+  }) : '';
+}
+
 export function htmlVehiculos(V, ajustes) {
   const item = (sel, datos, cuerpo) => `<button type="button" class="va-item${sel ? ' elegida' : ''}" ${datos} aria-pressed="${!!sel}">${cuerpo}</button>`;
   const nada = (t) => `<p class="hint va-nada">${esc(t)}</p>`;
@@ -127,7 +137,7 @@ export function htmlVehiculos(V, ajustes) {
     ${V.error ? `<p class="aviso-chico" role="alert">${esc(V.error)}</p>` : ''}
     <div class="va-cols">${cAnio}${cVersion}${cPrecio}</div>
     ${resumen}
-    <div class="actions">${datosParaCompartir(V, ajustes) ? `<button class="btn small primary" type="button" data-a="vh-compartir">${iconoWa}Compartir por WhatsApp</button>` : ''}<button class="btn small" type="button" data-a="vh-limpiar">Nueva búsqueda</button></div>
+    <div class="actions">${datosParaCompartir(V, ajustes) ? `<button class="btn small primary" type="button" data-a="vh-compartir">${iconoWa}Compartir por WhatsApp</button><button class="btn small" type="button" data-a="vh-imprimir">Imprimir</button>` : ''}<button class="btn small" type="button" data-a="vh-limpiar">Nueva búsqueda</button></div>
     <p class="hint m0">Precios de referencia de InfoAuto, en pesos. Los usados son los de mercado del año en curso. Solo lo ven las cuentas máster.</p>
   </section>`;
 }
@@ -208,7 +218,8 @@ export function controlVehiculos(c) {
       else if (act === 'vh-compartir') {
         const a = c.ajustes(), d = datosParaCompartir(V, a);
         if (d) window.open(`https://wa.me/?text=${encodeURIComponent(textoVehiculo(d, a))}`, '_blank', 'noopener');
-      } else if (act === 'vh-limpiar') c.limpiar();
+      } else if (act === 'vh-imprimir') await imprimir();
+      else if (act === 'vh-limpiar') c.limpiar();
     },
   };
 }

@@ -12,11 +12,12 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261201a';
-import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261201a';
-import { iniciarChat, apagarChat } from './chat.js?v=20261201a';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261201a';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261201a';
+import { esLogo, iniciales } from './perfil.js?v=20261201b';
+import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261201b';
+import { htmlHoja, imprimir } from './hoja.js?v=20261201b';
+import { iniciarChat, apagarChat } from './chat.js?v=20261201b';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261201b';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261201b';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -26,7 +27,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261201a')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261201b')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -1120,41 +1121,11 @@ function vistaSolicitud() {
   return html;
 }
 
-// Lo que sale en papel: solo la simulación hecha, con una introducción y un cierre breves (pedido de la persona, 19/11/2026).
-// En pantalla no se ve; styles.css lo muestra al imprimir y esconde el resto del resultado.
-function hojaImprimir(r, vehiculo) {
-  // Diseño (pedido de la persona, 19/11/2026): el escudo arriba, con la foto del vehículo al lado si la hay, letras con estilo
-  // (Cinzel y EB Garamond, que ya trae la app) y el nombre de la Mutual en cursiva al pie. Sin franjas ni imagen de fondo.
-  const foto = vehiculo ? `<figure class="hoja-foto" id="hojaFoto">${S.foto?.ref === S.version && S.foto.src ? `<img src="${S.foto.src}" alt="">` : ''}</figure>` : '';
-  return `<div class="hoja-imprimir">
-    <div class="hoja-cuerpo">
-      <div class="hoja-cabeza"><img class="hoja-escudo" src="${new URL('logo.svg', import.meta.url).pathname}" alt="" width="84" height="84">${foto}</div>
-      <p class="hoja-titulo">Simulación de crédito prendario</p>
-      <div class="hoja-adorno" aria-hidden="true"><i></i><b></b><i></i></div>
-      ${vehiculo ? `<p class="hoja-vehiculo">${esc(vehiculo)}</p>` : ''}
-      <div class="hoja-monto">
-        <span class="hoja-rotulo">Crédito de</span>
-        <span class="hoja-cifra">${plata(r.monto)}</span>
-        <span class="hoja-plan">en <b>${r.cuotas} ${r.cuotas === 1 ? 'cuota' : 'cuotas'}</b> de <b>${plata(r.cuota)}</b></span>
-      </div>
-      <div class="hoja-adorno" aria-hidden="true"><i></i><b></b><i></i></div>
-      <p class="hoja-gracias">Gracias por pensar en nosotros para la compra de tu próximo auto.<br>Quedamos a tu disposición para más consultas.</p>
-    </div>
-    <p class="hoja-firma">Asociación Mutual Bell</p>
-  </div>`;
-}
-
-// La hoja está oculta en pantalla, así que el navegador no bajó sus tipografías: se piden antes de imprimir
-// (si no llegan a tiempo, se imprime igual con las de reemplazo).
-async function imprimir() {
-  try {
-    await Promise.race([
-      Promise.all(['400 20px "Cinzel"', 'italic 400 20px "EB Garamond"', '400 20px "EB Garamond"', '700 20px "EB Garamond"'].map((f) => document.fonts.load(f))),
-      new Promise((ok) => setTimeout(ok, 2500)),
-    ]);
-  } catch { /* se imprime con lo que haya */ }
-  window.print();
-}
+// La hoja impresa es la misma que usa el panel máster (hoja.js). La foto se completa sola si llega después del resultado.
+const hojaImprimir = (r, vehiculo) => htmlHoja({
+  monto: r.monto, planes: [r], vehiculo, idFoto: 'hojaFoto',
+  foto: S.foto?.ref === S.version ? S.foto.src : '',
+});
 
 /** Lo que explica de dónde sale el monto: la cuota pedida (cuentas con lo que escribió la agencia). */
 function avisosDeMonto(r) {

@@ -209,6 +209,13 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     assert.equal(await p.locator('[data-k^="ag.rap.g."]').count(), 3);
     assert.equal(await p.inputValue('[data-k="ag.rap.g.gestoria"]'), '27.000');
     await p.evaluate(() => { window.__abierto = ''; window.open = (u) => { window.__abierto = u; return null; }; });
+    await p.evaluate(() => { window.impresiones = 0; window.print = () => { window.impresiones++; }; });
+    await p.click('[data-a="mr-imprimir"]');
+    await p.waitForFunction(() => window.impresiones === 1);
+    await p.emulateMedia({ media: 'print' });
+    assert.match((await p.innerText('body')).replace(/\s+/g, ' '), /Crédito de.*cuotas? de.*Mutual Bell/i);
+    await p.pdf({ path: `/tmp/hoja-rapida-${nombre}.pdf`, format: 'A4', printBackground: true });
+    await p.emulateMedia({ media: 'screen' });
     await p.click('[data-a="mr-whatsapp"]');
     const wa = decodeURIComponent(await p.evaluate(() => window.__abierto));
     assert.match(wa, /Monto del crédito: \$\s?5\.000\.000/); assert.match(wa, /36 cuotas de/); assert.doesNotMatch(wa, /Tasa|Total/i);

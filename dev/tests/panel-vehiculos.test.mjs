@@ -107,6 +107,17 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     assert.match(norm(await p.innerText('#vhResumen')), /SEDAN 1\.6 BASE L\/24 Año 2020 \(usado\) \$\s?18\.000\.000 El 45 % es \$\s?8\.100\.000 12 cuotas de\s*.*24 cuotas de\s*.*Con gastos incluidos/);
     await p.waitForSelector('.va-foto img');
     assert.equal(await p.evaluate(() => document.querySelector('.va-foto img').naturalWidth > 0), true, 'la foto se dibuja');
+    // Imprimir (pedido del 01/12/2026): una hoja con el crédito y la foto, sin el precio ni el porcentaje.
+    await p.evaluate(() => { window.impresiones = 0; window.print = () => { window.impresiones++; }; });
+    await p.click('[data-a="vh-imprimir"]');
+    await p.waitForFunction(() => window.impresiones === 1);
+    await p.emulateMedia({ media: 'print' });
+    const hoja = norm(await p.innerText('body'));
+    assert.match(hoja, /SEDAN 1\.6 BASE.*Año 2020.*12 cuotas de.*o en 24 cuotas de.*Mutual Bell/i);
+    assert.doesNotMatch(hoja, /18\.000\.000|45 %|InfoAuto|usado/i);
+    assert.equal(await p.locator('#hojaPanel .hoja-foto img').count(), 1);
+    await p.pdf({ path: `/tmp/hoja-vehiculo-${nombre}.pdf`, format: 'A4', preferCSSPageSize: false, printBackground: true });
+    await p.emulateMedia({ media: 'screen' });
     await p.click('[data-a="vh-precio"][data-v="0km"]');
     assert.match(norm(await p.innerText('#vhResumen')), /0km \(precio de lista\) \$\s?35\.000\.000/);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'sin desborde horizontal');
@@ -114,6 +125,7 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     // Un año sin precio no muestra el de otro año.
     await p.click('[data-a="vh-fab"][data-v="2021"]');
     assert.equal(await p.locator('#vhResumen').count(), 0);
+    assert.equal(await p.locator('[data-a="vh-imprimir"], #hojaPanel .hoja-imprimir').count(), 0, 'sin precio no hay qué imprimir');
     await p.click('[data-a="vh-limpiar"]');
     assert.equal(await p.locator('[data-a="vh-version"]').count(), 0);
     assert.deepEqual(errores, []);

@@ -9,13 +9,14 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261201a';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261201a';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261201a';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261201a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261201a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261201a';
-import { armarAsentimiento } from './asentimiento.js?v=20261201a';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261201b';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261201b';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261201b';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261201b';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261201b';
+import { imprimir } from '../hoja.js?v=20261201b';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261201b';
+import { armarAsentimiento } from './asentimiento.js?v=20261201b';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -86,7 +87,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261201a');
+    nuevo ||= import('../app.js?v=20261201b');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -95,6 +96,13 @@ function alAprobar(fallaron) {
   S.ag.tab = 'solicitudes'; recordar('solicitudes');
   toast(fallaron.length ? `Crédito aprobado, pero no se pudo guardar: ${fallaron.join(', ')}` : 'Crédito aprobado. Ya podés generar la prenda y los contratos.');
   render(); window.scrollTo({ top: 0 }); cargarAgencias();
+}
+
+// `main` no se imprime: la hoja de «Cotización rápida» y de «Vehículos» va aparte, y solo la de la solapa a la vista.
+function pintarHoja() {
+  const t = S.ag.tab;
+  $('#hojaPanel').innerHTML = t === 'rapida' && S.ag.rap.res ? hojaRapida(S.ag.rap.res)
+    : t === 'vehiculos' && S.ag.datos ? hojaVehiculo(S.ag.veh, S.ag.datos.ajustes) : '';
 }
 
 function render() {
@@ -111,6 +119,7 @@ function render() {
     if (!S.ag.cargando && !S.ag.error) setTimeout(cargarAgencias);
     if (S.ag.error) { main.hidden = false; main.innerHTML = vistaAgencias(); }
   }
+  pintarHoja();
   if (S.ag.tab === 'vehiculos' && S.ag.datos) {
     // Cada lista muestra lo que está elegido (si no, una versión del fondo queda fuera de vista).
     main.querySelectorAll('.va-lista').forEach((l) => {
@@ -360,7 +369,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261201a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261201b');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -681,6 +690,7 @@ function accionRapida(act) {
     R.res = r.res || null; R.error = r.error || ''; render();
     $('#mrResultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (R.res && act === 'mr-copiar') copiar(textoRapida(R.res, a));
+  else if (R.res && act === 'mr-imprimir') imprimir();
   else if (R.res && act === 'mr-whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(textoRapida(R.res, a))}`, '_blank', 'noopener');
 }
 

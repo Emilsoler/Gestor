@@ -1364,3 +1364,8 @@ abre WhatsApp con el mensaje escrito (`wa.me`), como la cotización rápida (`me
 monto, 12 y 24 cuotas y la lista de documentos. Sigue sin llevar precio ni 45 %. No volver a generar el PNG sin que lo pida.
 **Ícono de WhatsApp** (30/11/2026, pedido de la persona): todo botón del cotizador y del panel máster que manda por WhatsApp lleva
 `iconoWa` (`docs/agencias/iconos.js`, trazo de Simple Icons, CC0) delante del texto. Un botón nuevo de ese tipo también.
+
+**Imprimir en el panel** (pedido de la persona del 01/12/2026): «Cotización rápida» y «Vehículos» tienen «Imprimir» además de WhatsApp,
+con la misma hoja de «Nuevo crédito» (`docs/agencias/hoja.js`, que comparten el cotizador y el panel). En el panel la hoja va en
+`#hojaPanel`, fuera de `main` (que no se imprime). La de «Vehículos» lleva lo mismo que su WhatsApp (monto, 12 y 24 cuotas) más la
+foto si la hay: sin precio ni 45 %.
