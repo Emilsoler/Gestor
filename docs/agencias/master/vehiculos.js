@@ -2,11 +2,11 @@
 // buscado por su nombre (Año → Versión → Precio; la persona pidió sacar las columnas Marca y Modelo).
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
-import { iconoWa } from '../iconos.js?v=20261130l';
+import { iconoWa } from '../iconos.js?v=20261201a';
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual } from './mostrador.js?v=20261130l';
-import { imagenCotizacion, montoParaCompartir } from './compartir.js?v=20261130l';
+import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261201a';
+import { montoParaCompartir } from './compartir.js?v=20261201a';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -52,7 +52,7 @@ function htmlCuotas(s) {
         <small>Con gastos incluidos</small></div>`;
 }
 
-/** Lo que va en la imagen para compartir, o null si no hay con qué armarla. Ni precio ni porcentaje. */
+/** Lo que va en el mensaje de WhatsApp, o null si no hay con qué armarlo. Ni precio ni porcentaje. */
 export function datosParaCompartir(V, ajustes) {
   const e = V.sel && !V.cargando && !V.errorPrecios ? precioElegido(V) : null;
   if (!e) return null;
@@ -62,6 +62,13 @@ export function datosParaCompartir(V, ajustes) {
     marcaModelo: [V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '), version: V.sel.descripcion || 'Vehículo',
     anio: e[0] === '0km' ? '0km' : `Año ${e[0]}`, monto, cuotas: s.cuotas,
   };
+}
+
+export function textoVehiculo(d, ajustes) {
+  return mensajeCredito([
+    `Vehículo: ${d.marcaModelo} ${d.version} (${d.anio})`, `Monto del crédito: ${plata(d.monto)}`,
+    ...d.cuotas.map((c) => `${c.n} cuotas de ${plata(c.cuota)}`),
+  ], ajustes || {});
 }
 
 export function htmlVehiculos(V, ajustes) {
@@ -125,7 +132,7 @@ export function htmlVehiculos(V, ajustes) {
   </section>`;
 }
 
-/** Los pedidos a InfoAuto. `c`: { veh() → estado, ajustes(), compartir(blob, archivo), render(), limpiar(), api: { una, todo, mensaje } }. */
+/** Los pedidos a InfoAuto. `c`: { veh() → estado, ajustes(), render(), limpiar(), api: { una, todo, mensaje } }. */
 export function controlVehiculos(c) {
   // Cada elección invalida las respuestas que todavía no llegaron de la anterior (`V.pedido`). Si se cerró la sesión,
   // el estado es otro y lo que llegue tarde no se dibuja.
@@ -199,10 +206,8 @@ export function controlVehiculos(c) {
       else if (act === 'vh-precio') { V.anio = v; c.render(); }
       else if (act === 'vh-reintentar' && V.sel) await version(V.sel.codia);
       else if (act === 'vh-compartir') {
-        const d = datosParaCompartir(V, c.ajustes());
-        // La foto ya cargada en pantalla: se dibuja sin esperas (ver `imagenCotizacion`).
-        const foto = V.foto ? document.querySelector('.va-foto img') : null;
-        if (d) await c.compartir(imagenCotizacion({ ...d, foto }), 'cotizacion-mutual-bell.png');
+        const a = c.ajustes(), d = datosParaCompartir(V, a);
+        if (d) window.open(`https://wa.me/?text=${encodeURIComponent(textoVehiculo(d, a))}`, '_blank', 'noopener');
       } else if (act === 'vh-limpiar') c.limpiar();
     },
   };

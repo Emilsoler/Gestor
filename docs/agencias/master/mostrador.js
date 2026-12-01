@@ -1,7 +1,7 @@
 // Lo propio de la Mutual: la cotización rápida del panel y las condiciones que solo ella puede cambiar en «Nuevo crédito»
 // (monto y tasa fuera de lo habitual: se avisa, no se impide). «Nuevo crédito» es la misma pantalla de las agencias
 // (../app.js en modo mostrador, dentro del panel; pedido de la persona del 27/11/2026).
-import { iconoWa } from '../iconos.js?v=20261130l';
+import { iconoWa } from '../iconos.js?v=20261201a';
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
 
@@ -81,10 +81,12 @@ const DOCS_RAPIDA = `Recordá que para avanzar en tu crédito debes enviarnos po
 6) Nro. de celular
 7) CBU dónde se va a depositar el crédito`;
 
-export function textoRapida(r, a = {}) {
-  return `Te paso las condiciones del crédito prendario de la Asociación Mutual Bell:\n\nMonto del crédito: ${plata(r.capital)}\n${cuotasTxt(r.cuotas)} de ${plata(r.cuota)}\n\n${DOCS_RAPIDA}\n\n`
+/** El mensaje de WhatsApp de la Mutual. `lineas`: lo que va entre el saludo y la lista de lo que tiene que mandar el cliente. */
+export function mensajeCredito(lineas, a = {}) {
+  return `Te paso las condiciones del crédito prendario de la Asociación Mutual Bell:\n\n${lineas.join('\n')}\n\n${DOCS_RAPIDA}\n\n`
     + (a.leyenda ? `${a.leyenda}\n` : '') + (a.contacto ? `${a.contacto}\n` : '');
 }
+export const textoRapida = (r, a) => mensajeCredito([`Monto del crédito: ${plata(r.capital)}`, `${cuotasTxt(r.cuotas)} de ${plata(r.cuota)}`], a);
 
 export function calcularRapida(R, a) {
   const plazos = plazosDe(a), capital = numAR(R.capital), cuotas = Math.trunc(numAR(R.cuotas || plazos[plazos.length - 1] || 12));

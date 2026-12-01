@@ -9,13 +9,13 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261130l';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261130l';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261130l';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261130l';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261130l';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261130l';
-import { armarAsentimiento } from './asentimiento.js?v=20261130l';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, TABS_AGENCIAS } from './panel.js?v=20261201a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261201a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261201a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos } from './vehiculos.js?v=20261201a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida } from './mostrador.js?v=20261201a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261201a';
+import { armarAsentimiento } from './asentimiento.js?v=20261201a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -86,7 +86,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261130l');
+    nuevo ||= import('../app.js?v=20261201a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -360,7 +360,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261130l');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261201a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -668,7 +668,7 @@ document.addEventListener('toggle', (e) => { if (e.target.matches?.('details[dat
 
 // ───────────────────────── Vehículos (precio InfoAuto) ─────────────────────────
 const vehiculos = controlVehiculos({
-  veh: () => S.ag.veh, render: () => render(), ajustes: () => S.ag.datos?.ajustes, compartir: entregar,
+  veh: () => S.ag.veh, render: () => render(), ajustes: () => S.ag.datos?.ajustes,
   limpiar: () => { S.ag.veh = nuevoVehiculos(); render(); window.scrollTo({ top: 0 }); },
   api: { una: consultarInfoAuto, todo: consultarInfoAutoTodo, mensaje },
 });

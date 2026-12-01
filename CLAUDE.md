@@ -1354,5 +1354,8 @@ ni el 45 %**: dice «Monto del crédito», con el tope y el `redondeo` hacia aba
 un poco de las del recuadro). No sumarle valores de InfoAuto.
 Desde el 30/11/2026 (pedido de la persona), si la versión tiene foto, va en la imagen al lado del escudo (sin foto, el escudo queda centrado), y el año
 sale sin «(usado)» (en el recuadro de la pantalla sigue).
+**Sin imagen** (pedido de la persona del 01/12/2026, reemplaza los dos párrafos anteriores sobre la imagen y la foto en ella): el botón
+abre WhatsApp con el mensaje escrito (`wa.me`), como la cotización rápida (`mensajeCredito` en `master/mostrador.js`): vehículo y año,
+monto, 12 y 24 cuotas y la lista de documentos. Sigue sin llevar precio ni 45 %. No volver a generar el PNG sin que lo pida.
 **Ícono de WhatsApp** (30/11/2026, pedido de la persona): todo botón del cotizador y del panel máster que manda por WhatsApp lleva
 `iconoWa` (`docs/agencias/iconos.js`, trazo de Simple Icons, CC0) delante del texto. Un botón nuevo de ese tipo también.
