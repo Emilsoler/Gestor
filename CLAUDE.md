@@ -995,8 +995,8 @@ Mutual y no nombra a InfoAuto.
   lo pone la base. **«Eliminar»** (con confirmación, en cualquier estado; pedido de la persona del 17/11/2026) la borra con
   sus documentos: la app pide a la función `agencias` la acción `eliminar` (solo miembros), que llama a
   `public.solicitud_eliminar` (migración 0031, solo para la clave de servicio; firma con el nombre del miembro) y borra los
-  archivos de `solicitudes`. La fila queda en `gestor.cambios` (`gestor.deshacer` la restaura), los documentos no. La agencia ve en «Mis solicitudes» en qué quedó cada una. No hay aviso por mail ni WhatsApp de una solicitud
-  nueva: se ve en Créditos y Cobros (la insignia de la solapa y el aviso de Inicio). Son datos personales y documentos de identidad e ingresos: no salen de ahí y no se
+  archivos de `solicitudes`. La fila queda en `gestor.cambios` (`gestor.deshacer` la restaura), los documentos no. La agencia ve en «Mis solicitudes» en qué quedó cada una. Desde el 02/12/2026 (pedido de la persona) **al enviarse una solicitud llega un aviso al celular de la Mutual**
+  (`avisarMutual` en la acción `enviar`: agencia, vehículo, monto y cuotas; sin nombre ni CUIT del cliente), con el mismo push que el chat «M» (hay que tener «Activar avisos»). Sigue viéndose en el panel (la insignia de la solapa y el aviso de Inicio). Son datos personales y documentos de identidad e ingresos: no salen de ahí y no se
   copian al repositorio. El almacenamiento del plan gratuito es de 1 GB (una solicitud con fotos ocupa unos pocos MB).
 - **Estados de la solicitud** (migración 0041, pedido de la persona del 23/11/2026): `cargando` (interno, la agencia sube archivos) → `pendiente` → `en_analisis` → `aprobada` | `rechazada`. La agencia ve `pendiente` como **«Recibida»** y `en_analisis` como **«En análisis»** (con la nota que haya dejado la Mutual); la Mutual tiene el botón «Pasar a en análisis» (solo desde recibida) y sigue pudiendo aprobar o rechazar desde cualquiera de las dos. **«En análisis» no es una resolución**: no pone `resuelto` ni `resuelto_por` (lo decide `gestor.tg_solicitud_resuelta`), cuenta como abierta para la solapa, la insignia y el aviso de Inicio (`solicitudAbierta` en `docs/cobranzas/agencias.js`, `contarSolicitudes` en `datos.js`) y, igual que «recibida», impide mandar otra solicitud del mismo cliente (`agencia_solicitar`). **Aviso a la agencia**: la solapa «Mis solicitudes» muestra un número cuando una solicitud cambió de estado desde la última vez que se miró; la app lo revisa al entrar, cada minuto y al volver a la pestaña (`mirarNovedades` en `docs/agencias/app.js`) y cambia solo el rótulo, sin volver a dibujar lo que se esté escribiendo. Lo ya visto se recuerda en el dispositivo (`agencias.vistas`). No hay aviso al celular de la agencia (el push es solo de la Mutual).
 
@@ -1155,7 +1155,7 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   Nancy Ulla sigan con la versión completa, igual que «Emiliano Soler»; las demás ponen solo capital y cuotas y ven solo el total de gastos.
   En la versión básica, `yo` ya no manda la tasa ni el detalle de los gastos al navegador (publicado el 29/11/2026, versión 40).
 - **Cómo está publicada `agencias`**: un `index.ts` puente de una línea que importa
-  `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `66d0b61`, versión 41).
+  `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `e7d71ca`, versión 42).
   Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`de176cb`, SHA completo; la tabla de logos puede quedar).
 
 ### Prenda directa (29/11/2026, pedido de la persona)
