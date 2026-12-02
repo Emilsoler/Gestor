@@ -524,6 +524,7 @@ const controlarTope = async (agenciaId: string) => {
     throw new Falla('Llegaste al tope de mensajes de hoy. Probá mañana o consultá con la Mutual.', 429, 'tope');
 };
 const URL_CHATS = '/Gestor/cobranzas/#agencias-chats';
+const URL_SOLICITUDES = '/Gestor/cobranzas/#agencias'; // redirige al panel máster (Solicitudes)
 const resumen = (t: string, n = 140) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 /** Todas las acciones del chat y de los avisos. `ag.miembro`: la Mutual (responde y administra); si no, una agencia. */
@@ -956,6 +957,14 @@ export async function manejar(req: Request): Promise<Response> {
         throw new Falla(`Falta adjuntar: ${xs.join('; ')}.`, 400, 'faltan');
       }
       if (!g?.ok) throw new Falla('Esa solicitud ya no se puede enviar: armala de nuevo.', 400, 'solicitud');
+      // Aviso al celular de la Mutual (pedido de la persona del 02/12/2026). Sin el nombre ni el CUIT del cliente: la
+      // notificación se ve con el celular bloqueado. Nunca corta el envío: si falla, la solicitud igual queda recibida.
+      try {
+        const [s] = await rest('GET', `solicitudes_credito?id=eq.${pedido.id}&select=vehiculo,anio,monto,cuotas`);
+        const peso = (n: unknown) => `$ ${Math.round(Number(n) || 0).toLocaleString('es-AR')}`;
+        const partes = [s?.vehiculo ? `${s.vehiculo}${s.anio ? ` ${s.anio}` : ''}` : '', s?.monto ? `${peso(s.monto)}${s.cuotas ? ` en ${s.cuotas} cuotas` : ''}` : ''].filter(Boolean);
+        await avisarMutual(`Nueva solicitud de ${ag.nombre}`, partes.join(' · ') || 'Entró una solicitud de crédito para revisar.', URL_SOLICITUDES);
+      } catch { console.error(JSON.stringify({ agencias: 'aviso_solicitud', status: -1 })); }
       return responder({ ok: true }, 200, cors);
     }
     if (accion === 'archivos') {
