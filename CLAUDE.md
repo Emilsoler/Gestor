@@ -1179,13 +1179,11 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   guardan también el mensaje (`"inesperado"`), no solo el nombre. Para ver si se repite: `query_logs` sobre `function_logs` buscando `infoauto_red`.
   **Causa encontrada** (03/12/2026, 11:45): `invalid peer certificate: UnknownIssuer` al conectar con api.infoauto.com.ar (una sola IP,
   balanceador de Google Cloud). En ese mismo rato SSL Labs vio la cadena completa y válida (hoja api.preciosa.com.ar → WR3 → GTS Root R1,
-  sin problemas), así que el servidor de InfoAuto a veces manda un certificado que Deno no puede validar (lo más probable, la cadena sin
-  el intermedio). Es del lado de InfoAuto; el reintento no alcanza cuando dura unos segundos. No se apagó la verificación de certificados.
-  **Arreglo de nuestro lado** (03/12/2026, pedido de la persona; ella avisa a InfoAuto): las dos funciones guardan el intermedio público
-  «WR3» de Google Trust Services (`WR3_PEM`, vence el 20/02/2029) y hablan con InfoAuto con `Deno.createHttpClient({ caCerts: [WR3_PEM] })`
-  (además de las raíces normales), así la cadena se arma aunque InfoAuto no mande el intermedio. Al arrancar, cada función deja en el
-  registro `{"agencias":"tls","intermedio":true}` (o `infoauto`); si dijera `false`, el entorno no tiene `createHttpClient` y se usa el
-  fetch común. Cuando WR3 se acerque a vencer o InfoAuto cambie de emisor, revisar la cadena en SSL Labs y actualizar el PEM.
+  sin problemas). **La causa real es el DNS de InfoAuto** (servidores ns9/ns10.hostmar.com): el mismo 03/12 Google DNS contestaba a veces
+  `api.infoauto.com.ar → 34.107.151.238` (la API, en Google Cloud) y a veces `api.infoauto.com.ar CNAME infoauto.com.ar → 138.219.43.209`
+  (el servidor de la web, que no es la API y cuyo certificado Deno rechaza). Cuando el DNS que usa Supabase toca la segunda respuesta, todas
+  las consultas fallan unos minutos (el reintento no alcanza). Lo tiene que corregir InfoAuto; la persona les avisa. No se apagó la
+  verificación de certificados. Se probó sumar el intermedio WR3 de Google (`Deno.createHttpClient`, commit c9cf7f3) y no cambió nada: se sacó.
 
 ### Prenda directa (29/11/2026, pedido de la persona)
 

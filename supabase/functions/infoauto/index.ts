@@ -68,7 +68,7 @@ async function fotoDe(codia: string): Promise<string | null> {
     if (!url) return null;
     // Si la foto está en la misma API, va con el token; si es de otro servidor, sin nada.
     const mismaApi = new URL(url).host === new URL(API).host;
-    const r = await fetch(url, mismaApi ? conCliente({ headers: { authorization: `Bearer ${await accessToken()}` }, signal: AbortSignal.timeout(15_000) }) : { signal: AbortSignal.timeout(15_000) });
+    const r = await fetch(url, { headers: mismaApi ? { authorization: `Bearer ${await accessToken()}` } : {}, signal: AbortSignal.timeout(15_000) });
     if (!r.ok || Number(r.headers.get('content-length') || 0) > MAX_FOTO) return null;
     const bytes = new Uint8Array(await r.arrayBuffer());
     const tipo = bytes.length <= MAX_FOTO ? tipoImagen(bytes) : null;
@@ -130,56 +130,13 @@ function leerTokens(d: any): { access: string; refresh: string } {
   return { access: String(access), refresh: String(refresh) };
 }
 
-// Certificado intermedio «WR3» de Google Trust Services (público; vence el 20/02/2029; SHA-256 2fe357db13751ff9160e8735
-// 4975b3407498f41c9bd16a48657866e6e5a9b4c7, bajado de pki.goog y comparado con la cadena que InfoAuto mostró en SSL Labs el
-// 03/12/2026). InfoAuto a veces manda su certificado sin este intermedio y Deno corta con «invalid peer certificate:
-// UnknownIssuer». Agregarlo como confiable (además de las raíces de siempre) arma la cadena igual: la verificación sigue
-// prendida. Si InfoAuto cambia de emisor, este cliente no estorba (se usan también las raíces normales).
-const WR3_PEM = `-----BEGIN CERTIFICATE-----
-MIIFCzCCAvOgAwIBAgIQf/AFqRVo1jq8IoYWhKpLWjANBgkqhkiG9w0BAQsFADBH
-MQswCQYDVQQGEwJVUzEiMCAGA1UEChMZR29vZ2xlIFRydXN0IFNlcnZpY2VzIExM
-QzEUMBIGA1UEAxMLR1RTIFJvb3QgUjEwHhcNMjMxMjEzMDkwMDAwWhcNMjkwMjIw
-MTQwMDAwWjA7MQswCQYDVQQGEwJVUzEeMBwGA1UEChMVR29vZ2xlIFRydXN0IFNl
-cnZpY2VzMQwwCgYDVQQDEwNXUjMwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEK
-AoIBAQCPNHWHr4RyFI0HEJFvA6zx1Ag1mhnymxiJNGyYj3rU3eoF6N4bfIxUErp5
-ivsYDQ18nPO9OOSoXsYzy0aJb0ag6TdjjdzM1ZdOMq17HSMFufV7SUOY0LxXx1N4
-GLHtp1SyfIa+8FRFvIe6mVkd9LjbAPuBT0YrYl6xOqUqFyOsor7FjuVe/XEefaS0
-I30EUrI00t+ZrIfGTFlf+OZPjnWSwrIwRpLQtg3H5Iln/z9UlCdl4wHISiyEL2Vf
-za1c/aatQVvcTD8XlpF9qdg8Uyoc0ObUd+ZDSsK3+Eiiza1jtSVrlnIdgUVvhmnE
-5OZ4TDHmoX+nAXMKh++HiXLM08WNAgMBAAGjgf4wgfswDgYDVR0PAQH/BAQDAgGG
-MB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjASBgNVHRMBAf8ECDAGAQH/
-AgEAMB0GA1UdDgQWBBTHgfX9jojZADxNY6JQMSSgziP+IzAfBgNVHSMEGDAWgBTk
-rysmcRorSCeFL1JmLO/wiRNxPjA0BggrBgEFBQcBAQQoMCYwJAYIKwYBBQUHMAKG
-GGh0dHA6Ly9pLnBraS5nb29nL3IxLmNydDArBgNVHR8EJDAiMCCgHqAchhpodHRw
-Oi8vYy5wa2kuZ29vZy9yL3IxLmNybDATBgNVHSAEDDAKMAgGBmeBDAECATANBgkq
-hkiG9w0BAQsFAAOCAgEAnI1DlJQzSKcWbyXXrJSsgKMo6KG74TMqhsuTg67a0FX0
-2752+eiJb5YsOJc8DVOHalwpOvbuPdl5BuAEgIK4Va7l9j3J9M1/EjeWjGTM3Ros
-zmBJGu82oz6EWi5q75xeF+onJmh2Hm98a/yJAI/mODXq5LofYcQ9AffKP9ZMZu+Y
-wW+/qHqyX2JhaOntvl7i8S+l1Y8CcKEqM1NFK4s4EBYPRFjZDawOHX7fSchbSMVP
-n5Nu04lrU6xufuZqRosEQw2o0UAyzDoyA52NXzJTWr1G2FVg/0A9hdrQ/6fe9G31
-67zKxNqXErs6MpHttEouGbpm2ftzrmcvruYxTfxc4G2GwBi3LFLozNpy042gDfXB
-zDyn1staWsy7+QnzMlR59Fz6jBOk5R4LT+ma0+KjnfRhMh5T2ucm69HkvNQtDZlV
-a1tLUlzs0zLEdQSehTCjZ6SYsGt2bMVK6dvtxzcyCP0QDUFnNXCwgw12+mGSkAuj
-4ORi8kMRpnL8UEjkNbdw9KL1eYbEC3D0GPue2Yk2AGhxkmcdm1BoOp05kYw/Nnqg
-h7QV8DKyBTUHbjH0pXlLiOsSOY+CLh1eTM+Do6rSjqGnDQeUXylZmPCmuveaw38I
-VnBaa6Eiz6pngZ1u6OeO/1UzfhmyTm0n0G+9JZ3KS2Mq08isNgXHLnhlHJaphpE=
------END CERTIFICATE-----`;
-const clienteInfoAuto: unknown = (() => {
-  try {
-    const crear = (Deno as any).createHttpClient;
-    return typeof crear === 'function' ? crear({ caCerts: [WR3_PEM] }) : null;
-  } catch { return null; }
-})();
-console.log(JSON.stringify({ infoauto: 'tls', intermedio: !!clienteInfoAuto }));
-const conCliente = (init: RequestInit): RequestInit => (clienteInfoAuto ? ({ ...init, client: clienteInfoAuto } as RequestInit) : init);
-
 /** Un pedido a InfoAuto con un reintento si la conexión se corta antes de que conteste (error de red, que Deno da como
  *  TypeError; no una respuesta con error, ni la demora de 20 s). Cada intento fallido queda en el registro con el detalle
  *  (pedido de la persona del 03/12/2026). Igual que en `agencias`. */
 async function pedirInfoAuto(url: string | URL, init: RequestInit, paso: string): Promise<Response> {
   for (let intento = 1; ; intento++) {
     try {
-      return await fetch(url, conCliente({ ...init, signal: AbortSignal.timeout(20_000) }));
+      return await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
     } catch (e) {
       const err = e as Error;
       console.error(JSON.stringify({ infoauto: 'red', paso, intento, error: err?.name, mensaje: String(err?.message || e).slice(0, 300) }));
