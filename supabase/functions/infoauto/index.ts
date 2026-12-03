@@ -130,6 +130,22 @@ function leerTokens(d: any): { access: string; refresh: string } {
   return { access: String(access), refresh: String(refresh) };
 }
 
+/** Un pedido a InfoAuto con un reintento si la conexión se corta antes de que conteste (error de red, que Deno da como
+ *  TypeError; no una respuesta con error, ni la demora de 20 s). Cada intento fallido queda en el registro con el detalle
+ *  (pedido de la persona del 03/12/2026). Igual que en `agencias`. */
+async function pedirInfoAuto(url: string | URL, init: RequestInit, paso: string): Promise<Response> {
+  for (let intento = 1; ; intento++) {
+    try {
+      return await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
+    } catch (e) {
+      const err = e as Error;
+      console.error(JSON.stringify({ infoauto: 'red', paso, intento, error: err?.name, mensaje: String(err?.message || e).slice(0, 300) }));
+      if (intento >= 2 || err?.name !== 'TypeError') throw new ErrorInfoAuto('No se pudo conectar con InfoAuto. Probá de nuevo en un momento.', 502, 'red');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+
 /** Un access token vigente: el guardado, o uno renovado, o (solo si hace falta) uno nuevo con usuario y contraseña. */
 async function accessToken(): Promise<string> {
   const fila = await tokenGuardado();
@@ -137,7 +153,7 @@ async function accessToken(): Promise<string> {
   if (fila?.access_token && fila.access_vence && Date.parse(fila.access_vence) > ahora + 30_000) return fila.access_token;
 
   if (fila?.refresh_token && fila.refresh_vence && Date.parse(fila.refresh_vence) > ahora + 30_000) {
-    const r = await fetch(`${API}/cars/auth/refresh`, { method: 'POST', headers: { authorization: `Bearer ${fila.refresh_token}` }, signal: AbortSignal.timeout(20_000) });
+    const r = await pedirInfoAuto(`${API}/cars/auth/refresh`, { method: 'POST', headers: { authorization: `Bearer ${fila.refresh_token}` } }, 'refresh');
     if (r.ok) {
       const t = leerTokens(await r.json());
       if (!t.refresh) t.refresh = fila.refresh_token;
@@ -149,9 +165,9 @@ async function accessToken(): Promise<string> {
   const usuario = Deno.env.get('INFOAUTO_USER') || '';
   const clave = Deno.env.get('INFOAUTO_PASS') || '';
   if (!usuario || !clave) throw new ErrorInfoAuto('Faltan cargar el usuario y la contraseña de InfoAuto en Supabase (secretos INFOAUTO_USER e INFOAUTO_PASS).', 503, 'sin_credenciales');
-  const r = await fetch(`${API}/cars/auth/login`, {
-    method: 'POST', headers: { authorization: `Basic ${btoa(`${usuario}:${clave}`)}` }, signal: AbortSignal.timeout(20_000),
-  });
+  const r = await pedirInfoAuto(`${API}/cars/auth/login`, {
+    method: 'POST', headers: { authorization: `Basic ${btoa(`${usuario}:${clave}`)}` },
+  }, 'login');
   if (r.status === 401 || r.status === 403) throw new ErrorInfoAuto('InfoAuto no aceptó el usuario o la contraseña cargados.', 502, 'login_rechazado');
   if (!r.ok) throw new ErrorInfoAuto(`InfoAuto respondió ${r.status} al iniciar sesión.`, 502, 'login');
   const t = leerTokens(await r.json());
@@ -165,7 +181,7 @@ async function consulta(ruta: string, params: Record<string, unknown>): Promise<
     if (v === null || v === undefined || typeof v === 'object') continue;
     url.searchParams.set(String(k).slice(0, 40), String(v).slice(0, 200));
   }
-  const pedir = async (token: string) => fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
+  const pedir = async (token: string) => pedirInfoAuto(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }, ruta);
   let r = await pedir(await accessToken());
   if (r.status === 401) { // el token pudo vencer antes de lo previsto: se descarta y se renueva una vez
     await fetch(`${URL_BASE}/rest/v1/infoauto_token?id=eq.1`, { method: 'PATCH', headers: { apikey: CLAVE_SERVICIO, authorization: `Bearer ${CLAVE_SERVICIO}`, 'content-type': 'application/json' }, body: JSON.stringify({ access_vence: new Date(0).toISOString() }) });
@@ -215,7 +231,7 @@ export async function manejar(req: Request): Promise<Response> {
       console.error(JSON.stringify({ infoauto: 'error', codigo: e.codigo }));
       return responder({ error: e.codigo, mensaje: e.message }, e.status, cors);
     }
-    console.error('infoauto:', (e as Error)?.name);
+    console.error(JSON.stringify({ infoauto: 'inesperado', error: (e as Error)?.name, mensaje: String((e as Error)?.message || e).slice(0, 300) }));
     return responder({ error: 'red', mensaje: 'No se pudo conectar con InfoAuto. Probá de nuevo en un momento.' }, 502, cors);
   }
 }

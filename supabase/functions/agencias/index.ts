@@ -147,6 +147,22 @@ const hoyCordoba = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slic
 const nombreArchivo = (s: unknown) => String(s ?? '').replace(/[\u0000-\u001f\\/]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'archivo';
 
 // ───────────────────────── InfoAuto (token compartido con la función `infoauto`) ─────────────────────────
+/** Un pedido a InfoAuto con un reintento si la conexión se corta antes de que conteste (error de red, que Deno da como
+ *  TypeError; no una respuesta con error, ni la demora de 20 s). Cada intento fallido queda en el registro con el detalle,
+ *  para saber de qué lado estuvo el problema (pedido de la persona del 03/12/2026, después de cortes sueltos esa mañana). */
+async function pedirInfoAuto(url: string | URL, init: RequestInit, paso: string): Promise<Response> {
+  for (let intento = 1; ; intento++) {
+    try {
+      return await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
+    } catch (e) {
+      const err = e as Error;
+      console.error(JSON.stringify({ agencias: 'infoauto_red', paso, intento, error: err?.name, mensaje: String(err?.message || e).slice(0, 300) }));
+      if (intento >= 2 || err?.name !== 'TypeError') throw new Falla('El servicio de cotización no respondió. Probá de nuevo en un momento.', 502, 'infoauto_red');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+
 async function tokenGuardado(): Promise<any> {
   const r = await fetch(`${URL_BASE}/rest/v1/infoauto_token?id=eq.1&select=*`, { headers: servicio });
   if (!r.ok) return null;
@@ -180,7 +196,7 @@ async function accessToken(): Promise<string> {
   const ahora = Date.now();
   if (fila?.access_token && fila.access_vence && Date.parse(fila.access_vence) > ahora + 30_000) return fila.access_token;
   if (fila?.refresh_token && fila.refresh_vence && Date.parse(fila.refresh_vence) > ahora + 30_000) {
-    const r = await fetch(`${API}/cars/auth/refresh`, { method: 'POST', headers: { authorization: `Bearer ${fila.refresh_token}` }, signal: AbortSignal.timeout(20_000) });
+    const r = await pedirInfoAuto(`${API}/cars/auth/refresh`, { method: 'POST', headers: { authorization: `Bearer ${fila.refresh_token}` } }, 'refresh');
     if (r.ok) {
       const t = leerTokens(await r.json());
       if (!t.refresh) t.refresh = fila.refresh_token;
@@ -190,7 +206,7 @@ async function accessToken(): Promise<string> {
   }
   const u = Deno.env.get('INFOAUTO_USER') || '', p = Deno.env.get('INFOAUTO_PASS') || '';
   if (!u || !p) throw new Falla('El servicio de cotización no está configurado.', 503, 'sin_credenciales');
-  const r = await fetch(`${API}/cars/auth/login`, { method: 'POST', headers: { authorization: `Basic ${btoa(`${u}:${p}`)}` }, signal: AbortSignal.timeout(20_000) });
+  const r = await pedirInfoAuto(`${API}/cars/auth/login`, { method: 'POST', headers: { authorization: `Basic ${btoa(`${u}:${p}`)}` } }, 'login');
   if (!r.ok) throw new Falla('El servicio de cotización no está disponible en este momento.', 502, 'login');
   const t = leerTokens(await r.json());
   await guardarToken(t);
@@ -201,7 +217,7 @@ async function accessToken(): Promise<string> {
 async function infoauto(ruta: string, params: Record<string, string | number> = {}): Promise<{ cuerpo: any; paginacion: any }> {
   const url = new URL(`${API}/cars/pub${ruta}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  const pedir = async (token: string) => fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
+  const pedir = async (token: string) => pedirInfoAuto(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }, ruta);
   let r = await pedir(await accessToken());
   if (r.status === 401) {
     await fetch(`${URL_BASE}/rest/v1/infoauto_token?id=eq.1`, { method: 'PATCH', headers: servicio, body: JSON.stringify({ access_vence: new Date(0).toISOString() }) });
@@ -1165,7 +1181,7 @@ export async function manejar(req: Request): Promise<Response> {
       if (e.status >= 500) console.error(JSON.stringify({ agencias: 'error', codigo: e.codigo }));
       return responder({ error: e.codigo, mensaje: e.message }, e.status, cors);
     }
-    console.error('agencias:', (e as Error)?.name);
+    console.error(JSON.stringify({ agencias: 'inesperado', error: (e as Error)?.name, mensaje: String((e as Error)?.message || e).slice(0, 300) }));
     return responder({ error: 'red', mensaje: 'No se pudo completar la cotización. Probá de nuevo en un momento.' }, 502, cors);
   }
 }

@@ -1171,6 +1171,12 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
 - **Cómo está publicada `agencias`**: un `index.ts` puente de una línea que importa
   `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `fa161c381d964eafa50d1a053e6fe01b3421ef86`, versión 43, la de los avisos a la agencia).
   Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`e7d71ca`, SHA completo; las tablas de la migración 0063 pueden quedar).
+- **Cortes de conexión con InfoAuto** (03/12/2026, pedido de la persona): esa mañana hubo cortes sueltos (marcas, modelos y versiones
+  fallaban en un cuarto de segundo con «No se pudo completar la cotización»). Desde entonces, en `agencias` y en `infoauto`, todo pedido a
+  InfoAuto (login, refresh y consultas) pasa por `pedirInfoAuto`: si la conexión se corta antes de que conteste (TypeError de red) se
+  reintenta una vez a los 0,5 s; la demora de 20 s y las respuestas con error no se reintentan. Cada intento fallido queda en el registro
+  de la función con el paso y el mensaje (`{"agencias":"infoauto_red",…}` / `{"infoauto":"red",…}`), y los errores inesperados ahora
+  guardan también el mensaje (`"inesperado"`), no solo el nombre. Para ver si se repite: `query_logs` sobre `function_logs` buscando `infoauto_red`.
 
 ### Prenda directa (29/11/2026, pedido de la persona)
 
