@@ -1374,7 +1374,7 @@ Año → Versión → Precio y búsqueda por nombre). No guarda nada. Usa la fun
 cuenta «solo panel» llega únicamente a las rutas de búsqueda y precios (`SOLO_PRECIOS`); las agencias siguen sin acceso. Publicar:
 subir los cambios y desplegar `infoauto` (`verify_jwt: true`) como `agencias`: un `index.ts` puente de una línea que
 importa `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit completo>/supabase/functions/infoauto/index.ts` (hoy
-`c67a3df63063a854b1b91c7eeb56453c8e58b608`, versión 13). Para volver atrás, el puente con `3ea5d6053b6b1af851be18fcfa679ade940495dd` (versión 12).
+`c67a3df63063a854b1b91c7eeb56453c8e58b608`, versión 15). Para volver atrás, el puente con `3ea5d6053b6b1af851be18fcfa679ade940495dd` (versión 12).
 **Ajustes** (30/11/2026, pedido de la persona): se sacaron las columnas Marca y Modelo (se busca solo por nombre; quedan Año → Versión →
 Precio; reemplaza el recorrido de arriba) y el recuadro del precio lo cruza una línea amarilla en diagonal (de abajo hacia arriba): a la izquierda el precio y a la
 derecha «El 45 % es $ …» del precio elegido (redondeado al peso). La persona la quiere cruzada, no horizontal. A la derecha, arriba el 45 % y, bajo una raya horizontal
