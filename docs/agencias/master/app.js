@@ -9,14 +9,14 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261202a';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261202a';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261202a';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261202a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261202a';
-import { imprimir } from '../hoja.js?v=20261202a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261202a';
-import { armarAsentimiento } from './asentimiento.js?v=20261202a';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261203a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261203a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261203a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261203a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261203a';
+import { imprimir } from '../hoja.js?v=20261203a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261203a';
+import { armarAsentimiento } from './asentimiento.js?v=20261203a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -87,7 +87,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261202a');
+    nuevo ||= import('../app.js?v=20261203a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -188,9 +188,9 @@ function vistaAgencias() {
       : vacio('Cargando…', 'Las solicitudes, las agencias y los parámetros.');
   }
   const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
-  // El estado y las agencias conectadas van debajo de las solapas, para que las solapas no se muevan de lugar.
+  // El estado va debajo de las solapas, para que las solapas no se muevan de lugar.
   const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
-  return estado + (G.tab === 'solicitudes' ? htmlConectadas(G.conx, G.logos) : '') + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
+  return estado + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
 }
 
 async function cargarAgencias() {
@@ -405,7 +405,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261202a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261203a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;

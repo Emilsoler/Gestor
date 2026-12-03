@@ -45,6 +45,8 @@ label.f{min-width:0}
 .toast{position:fixed;left:50%;bottom:calc(var(--abajo) + 18px);transform:translateX(-50%);background:#000;color:#fff;padding:9px 18px;border-radius:999px;z-index:40;font-size:13px;font-weight:500;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
 .ag{display:grid;gap:14px;min-width:0}
 .ag-nombre{font-size:16px}
+.ag-quien{display:flex;align-items:center;gap:12px;min-width:0}
+.ag-quien>div{min-width:0;overflow-wrap:anywhere}
 .ag-agencia{font-size:22px;font-weight:600;letter-spacing:.01em;line-height:1.2}
 .ag-bloque{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--line-soft)}
 .ag-notas{white-space:pre-wrap;overflow-wrap:anywhere}

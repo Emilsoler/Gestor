@@ -2,14 +2,14 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261202a';
-import { icono, rotuloMenu } from '../iconos.js?v=20261202a';
+import { esLogo, iniciales } from '../perfil.js?v=20261203a';
+import { icono, rotuloMenu } from '../iconos.js?v=20261203a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261202a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261202a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261202a';
-import { htmlEstadisticas } from './estadisticas.js?v=20261202a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261203a';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261203a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261203a';
+import { htmlEstadisticas } from './estadisticas.js?v=20261203a';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -159,7 +159,7 @@ function solicitud(x, A, est, notas) {
   const pctValor = Number(d.pct_valor) > 0 ? ` <span class="hint">(${esc(Number(d.pct_valor).toLocaleString('es-AR', { maximumFractionDigits: 1 }))} % del valor del vehículo)</span>` : '';
   const trabajo = [x.categoria ? CATEGORIAS[x.categoria] || x.categoria : '', d.actividad || ''].filter(Boolean);
   return `<section class="card ag-sol" id="sol-${esc(x.id)}">
-    <div class="card-cab"><div><div class="ag-agencia">${esc(x.agencia)}${quienEs(A, x) ? ` <span class="hint">· ${esc(quienEs(A, x))}</span>` : ''}</div><div class="hint">${esc(fechaHora(x.enviada || x.momento))}</div></div>
+    <div class="card-cab"><div class="ag-quien">${logoSolicitud(x, est.logos)}<div><div class="ag-agencia">${esc(x.agencia)}${quienEs(A, x) ? ` <span class="hint">· ${esc(quienEs(A, x))}</span>` : ''}</div><div class="hint">${esc(fechaHora(x.enviada || x.momento))}</div></div></div>
       ${etiqueta(ESTADO[x.estado] || [x.estado, ''])}</div>
     <div class="ag-bloque"><span class="ag-rotulo">Cliente</span>
       <b class="ag-nombre">${esc(x.denominacion || cuitLindo(x.cuit))}</b>
@@ -297,6 +297,9 @@ export function htmlFaltanGen(g) {
 // ───────────────────────── Logos ─────────────────────────
 const SIN_ID = '00000000-0000-0000-0000-000000000000'; // las ventas de la propia Mutual: no es una agencia con cotizador
 const miniLogo = (x, logo) => `<span class="ag-logo">${esLogo(logo) ? `<img src="${logo}" alt="" width="46" height="46">` : esc(iniciales(x.nombre))}</span>`;
+/** El logo al lado del nombre en cada solicitud; las ventas de la Mutual llevan su escudo y una agencia sin logo, las iniciales. */
+const logoSolicitud = (x, logos) => (x.agencia_id === SIN_ID ? '<span class="ag-logo"><img src="../logo.svg" alt="" width="46" height="46"></span>'
+  : miniLogo({ nombre: x.agencia }, logos?.[x.agencia_id]));
 function botonesLogo(x, est) {
   if (x.id === SIN_ID || !est.logos) return '';
   const tiene = esLogo(est.logos[x.id]);
