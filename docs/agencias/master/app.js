@@ -9,14 +9,14 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261201c';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261201c';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261201c';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261201c';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261201c';
-import { imprimir } from '../hoja.js?v=20261201c';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261201c';
-import { armarAsentimiento } from './asentimiento.js?v=20261201c';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261202a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261202a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261202a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261202a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261202a';
+import { imprimir } from '../hoja.js?v=20261202a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261202a';
+import { armarAsentimiento } from './asentimiento.js?v=20261202a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -87,7 +87,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261201c');
+    nuevo ||= import('../app.js?v=20261202a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -108,6 +108,7 @@ function pintarHoja() {
 function render() {
   if (S.pantalla !== 'listo') return;
   const main = $('#main'), foco = guardarFoco(main), esNuevo = S.ag.tab === 'nuevo';
+  const corrido = main.querySelector('.es-cols')?.scrollLeft || 0; // las columnas de Estadísticas quedan donde estaban
   $('#tabs').innerHTML = htmlPestanas(S.ag.datos, S.ag);
   $('#nuevo').hidden = !esNuevo;
   main.hidden = esNuevo;
@@ -127,6 +128,7 @@ function render() {
       if (x) l.scrollTop = Math.max(0, x.offsetTop - l.clientHeight / 2);
     });
   }
+  const cols = main.querySelector('.es-cols'); if (cols) cols.scrollLeft = corrido;
   // Las barras se dibujan sin estilos en línea (la política de seguridad no los deja): el ancho va después.
   main.querySelectorAll('[data-ancho]').forEach((el) => { el.style.width = Math.max(0, Math.min(100, +el.dataset.ancho || 0)) + '%'; });
   const n = S.ag.pend + (S.ag.chat.atencion || 0);
@@ -403,7 +405,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261201c');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261202a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -567,6 +569,9 @@ async function accionAgencias(act, b) {
     recordar(G.tab);
     render(); window.scrollTo({ top: 0 }); if (G.tab === 'estadisticas') cargarEstadisticas(); if (G.tab === 'chats') entrarAChats(); return;
   }
+  if (act === 'ag-est-vista') { G.est.vista = b.dataset.vista; render(); return; }
+  if (act === 'ag-est-sel-a') { G.est.selA = id; render(); $('.es-grupo.activo')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; }
+  if (act === 'ag-est-sel-r') { G.est.selR = id; render(); return; }
   if (act === 'ag-est-dias') { G.est.dias = b.dataset.dias === '' ? null : Number(b.dataset.dias); cargarEstadisticas(); return; }
   if (act === 'ag-docs') {
     G.docs.set(id, { cargando: true }); render();
@@ -745,6 +750,11 @@ async function unaVez(boton, tarea) {
   boton.disabled = true;
   try { await tarea(boton); } finally { if (boton.isConnected) boton.disabled = false; }
 }
+
+// Las columnas de Estadísticas son dibujos (SVG): con el teclado se activan igual que un botón.
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[data-a]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
 
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
