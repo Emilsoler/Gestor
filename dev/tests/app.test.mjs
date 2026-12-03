@@ -139,7 +139,7 @@ test('inicio: nombre, frase con busto, acciones rápidas y las fotos; la app abr
   assert.ok((await p.textContent('.frase p')).length > 10);
   assert.match(await p.getAttribute('.busto', 'src'), /^img\/(socrates|platon|aristoteles)\.jpg$/);
   assert.deepEqual(await p.locator('.acciones-rapidas .btn').allTextContents(), ['+Nueva causa', '+Nuevo escrito para el SAC', '+Nuevo acuerdo de pago']);
-  assert.deepEqual(await p.locator('.tile span').allTextContents(), ['Causas', 'Agenda', 'Acuerdos', 'Plantillas', 'Liquidaciones', 'Créditos y Cobros', 'Jurisprudencia', 'SAC', 'Planillas Judiciales', 'Legislación', 'Jueces de Paz']);
+  assert.deepEqual(await p.locator('.tile span').allTextContents(), ['Causas', 'Agenda', 'Acuerdos', 'Plantillas', 'Créditos y Cobros', 'Jurisprudencia', 'SAC', 'Planillas Judiciales', 'Legislación', 'Jueces de Paz']);
   assert.equal(await p.getAttribute('.t-cobros', 'href'), 'cobranzas/');
   assert.match(await p.getAttribute('.t-sac', 'href'), /justiciacordoba\.gob\.ar/);
   assert.equal(await p.locator('#stats, #toolbar').evaluateAll((es) => es.every((e) => e.offsetParent === null)), true, 'sin resumen ni buscador en el inicio');
@@ -148,9 +148,12 @@ test('inicio: nombre, frase con busto, acciones rápidas y las fotos; la app abr
   await p.click('.t-agenda'); await p.waitForSelector('#main .agenda'); await p.click('#vInicio');
   await p.click('.t-acuerdos'); await p.waitForSelector('#main .empty, #main .acuerdos, #main [data-ac]'); await p.click('#vInicio');
   await p.click('.t-plantillas'); await p.waitForSelector('.panel'); await p.keyboard.press('Escape'); await cerrado(p);
-  await p.click('.t-liquidaciones'); await p.waitForSelector('#main .empty, #main .liqs'); await p.click('#vInicio');
+  await p.click('.t-legislacion'); await p.waitForSelector('#main .leyes');
+  assert.deepEqual(await p.locator('.ley b').allTextContents(), ['InfoLeg', 'CCCN', 'LCT', 'CPLCBA']);
+  assert.equal(await p.getAttribute('.ley >> nth=0', 'href'), 'https://www.infoleg.gob.ar/');
+  await p.click('#vInicio');
   await p.click('.t-jurisprudencia'); await p.waitForSelector('#fJuris');
-  await p.fill('#jq', 'prueba'); await p.click('#fJuris button[type=submit]'); await toast(p, 'se conecta más adelante');
+  assert.equal(await p.isDisabled('#jq'), true, 'el buscador de jurisprudencia queda desactivado'); // pedido de la persona del 11/11/2026
   // acciones rápidas
   await p.click('#vInicio'); await p.click('[data-inicio=causa]'); await p.waitForSelector('.panel'); await p.keyboard.press('Escape'); await cerrado(p);
   await p.click('[data-inicio=acuerdo]'); await p.waitForSelector('#na_deudor'); await p.click('#vInicio');

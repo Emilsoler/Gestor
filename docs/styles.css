@@ -676,6 +676,12 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .b-agenda .frente{inset:0 auto 0 50%;height:100%;width:auto;aspect-ratio:4/3;max-width:none;transform:translateX(-50%);
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
 .b-acuerdos img{object-position:70% 40%} .b-liquidaciones img{object-position:50% 35%} .b-jurisprudencia img{object-position:50% 50%}
+.b-legislacion img{object-position:70% 35%}
+.leyes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:4px}
+.ley{display:flex;flex-direction:column;gap:6px;padding:20px 22px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:16px;background:var(--surface);color:var(--fg);text-decoration:none;transition:border-color .2s,transform .2s}
+.ley:hover,.ley:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
+.ley b{font:700 22px/1.1 var(--f-foto);color:var(--accent);letter-spacing:.02em}
+.ley span{font-size:13px;color:var(--muted)}
 .b-jueces{height:clamp(150px,21vw,240px)}
 .b-jueces img{object-fit:contain;object-position:85% 50%;background:#000}
 .banda h2{position:absolute;z-index:1;left:20px;bottom:14px;margin:0;color:#fff;font:700 clamp(24px,3vw,34px)/1.1 var(--f-foto);text-shadow:0 2px 14px rgba(0,0,0,.7)}

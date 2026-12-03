@@ -59,8 +59,8 @@ const S = {
   menu: false, instalar: null, ocupado: false,
   chat: null, // la conversación con Claude (ver "Chat con Claude")
 };
-// La app abre siempre en el inicio; un enlace con #vista=lista (agenda, acuerdos, juris, liq, jueces) abre esa pantalla.
-S.view = (/^#vista=(lista|agenda|acuerdos|juris|liq|jueces)$/.exec(location.hash) || [])[1] || 'inicio';
+// La app abre siempre en el inicio; un enlace con #vista=lista (agenda, acuerdos, juris, liq, jueces, leg) abre esa pantalla.
+S.view = (/^#vista=(lista|agenda|acuerdos|juris|liq|jueces|leg)$/.exec(location.hash) || [])[1] || 'inicio';
 try { S.maxi = localStorage.getItem('gj.maxi') === '1'; } catch { /* sin almacenamiento */ }
 
 // ───────────────────────── Utilidades ─────────────────────────
@@ -379,7 +379,7 @@ function render() {
   // Si se redibuja mientras se escribe en el listado (formularios de acuerdos), el foco y el cursor vuelven a su lugar.
   conFoco($('#main'), dibujar);
 }
-// ───────────────────────── Inicio, Jurisprudencia y Liquidaciones ─────────────────────────
+// ───────────────────────── Inicio, Jurisprudencia, Legislación y Liquidaciones ─────────────────────────
 
 // Una frase de los filósofos griegos con su busto, distinta en cada apertura de la app.
 const FRASES = [
@@ -395,16 +395,28 @@ const FRASE = FRASES[Math.floor(Math.random() * FRASES.length)];
 
 // Portal de planillas de cálculos judiciales del Poder Judicial de Córdoba (es el enlace del botón de arriba).
 const PLANILLAS = $('#btnPlanillas').getAttribute('href');
-const INFOLEG = 'https://www.infoleg.gob.ar/';
+// La tarjeta «Liquidaciones» se sacó del inicio (pedido de la persona del 03/12/2026); la pantalla sigue en #vista=liq.
 const TILES = [
   { k: 'causas', t: 'Causas', ir: 'lista' }, { k: 'agenda', t: 'Agenda', ir: 'agenda' },
   { k: 'acuerdos', t: 'Acuerdos', ir: 'acuerdos' }, { k: 'plantillas', t: 'Plantillas', ir: 'plantillas' },
-  { k: 'liquidaciones', t: 'Liquidaciones', ir: 'liq' }, { k: 'cobros', t: 'Créditos y Cobros', href: COBRANZAS },
+  { k: 'cobros', t: 'Créditos y Cobros', href: COBRANZAS },
   { k: 'jurisprudencia', t: 'Jurisprudencia', ir: 'juris' }, { k: 'sac', t: 'SAC', sac: true }, { k: 'planillas', t: 'Planillas Judiciales', img: 'justicia', href: PLANILLAS },
-  { k: 'legislacion', t: 'Legislación', href: INFOLEG },
+  { k: 'legislacion', t: 'Legislación', ir: 'leg' },
   { k: 'jueces', t: 'Jueces de Paz', ir: 'jueces' },
 ];
-const BANDAS = { lista: ['justicia', 'Causas'], agenda: ['agenda', 'Agenda'], acuerdos: ['acuerdos', 'Acuerdos'], juris: ['jurisprudencia', 'Jurisprudencia'], liq: ['liquidaciones', 'Liquidaciones'], jueces: ['jueces', 'Jueces de Paz'] };
+const BANDAS = { lista: ['justicia', 'Causas'], agenda: ['agenda', 'Agenda'], acuerdos: ['acuerdos', 'Acuerdos'], juris: ['jurisprudencia', 'Jurisprudencia'], liq: ['liquidaciones', 'Liquidaciones'], jueces: ['jueces', 'Jueces de Paz'], leg: ['legislacion', 'Legislación'] };
+
+// Legislación (pedido de la persona del 03/12/2026): un botón por norma, cada uno abre su texto en otra pestaña.
+// Los enlaces son los que dio la persona; no cambiarlos ni sumar otros sin que lo pida.
+const LEYES = [
+  { t: 'InfoLeg', d: 'Buscador de legislación nacional', href: 'https://www.infoleg.gob.ar/' },
+  { t: 'CCCN', d: 'Código Civil y Comercial de la Nación', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm' },
+  { t: 'LCT', d: 'Ley de Contrato de Trabajo 20.744', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/25000-29999/25552/texact.htm' },
+  { t: 'CPLCBA', d: 'Código Procesal Laboral de Córdoba', href: 'https://leyes-ar.com/codigo_procesal_laboral_cordoba.htm' },
+];
+function vistaLeg() {
+  return `<div class="leyes">${LEYES.map((x) => `<a class="ley" href="${esc(x.href)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></a>`).join('')}</div>`;
+}
 
 function vistaInicio() {
   const tile = (x) => {
@@ -513,13 +525,15 @@ function dibujar() {
   $('#banda').innerHTML = banda ? `<section class="banda b-${banda[0]}" aria-label="${esc(banda[1])}">${v === 'agenda' ? `<img class="fondo" src="img/${banda[0]}.jpg" alt="">` : ''}<img class="${v === 'agenda' ? 'frente' : ''}" src="img/${banda[0]}.jpg" alt=""><h2>${esc(banda[1])}</h2></section>` : '';
   // En Acuerdos solo se busca (por demandado, deudor o expediente).
   $('#q').placeholder = v === 'jueces' ? 'Buscar localidad, juez o departamento…' : isAc ? 'Buscar acuerdo por demandado, deudor o expediente…' : 'Buscar por demandado, actor, expediente o acción…';
-  $('#tVista').textContent = { agenda: 'Agenda', acuerdos: 'Acuerdos', juris: 'Jurisprudencia', liq: 'Liquidaciones', jueces: 'Jueces de Paz', inicio: 'Inicio' }[v] || 'Causas'; // título en la computadora, con la barra lateral
+  $('#tVista').textContent = { agenda: 'Agenda', acuerdos: 'Acuerdos', juris: 'Jurisprudencia', liq: 'Liquidaciones', jueces: 'Jueces de Paz', leg: 'Legislación', inicio: 'Inicio' }[v] || 'Causas'; // título en la computadora, con la barra lateral
   if (v === 'inicio') {
     main.innerHTML = vistaInicio(); $('#sub').textContent = ''; ajustarNombre();
   } else if (v === 'juris') {
     main.innerHTML = vistaJuris(); $('#sub').textContent = '';
   } else if (v === 'jueces') {
     main.innerHTML = vistaJueces(); $('#sub').textContent = '';
+  } else if (v === 'leg') {
+    main.innerHTML = vistaLeg(); $('#sub').textContent = '';
   } else if (!D.cargado) {
     main.innerHTML = `<div class="empty"><b>Cargando tus causas…</b>Acá vas a ver el listado de juicios con su estado, última acción y próxima acción.</div>`;
     subtitulo('Cargando causas…');
