@@ -1002,7 +1002,7 @@ Mutual y no nombra a InfoAuto.
   archivos de `solicitudes`. La fila queda en `gestor.cambios` (`gestor.deshacer` la restaura), los documentos no. La agencia ve en «Mis solicitudes» en qué quedó cada una. Desde el 02/12/2026 (pedido de la persona) **al enviarse una solicitud llega un aviso al celular de la Mutual**
   (`avisarMutual` en la acción `enviar`: agencia, vehículo, monto y cuotas; sin nombre ni CUIT del cliente), con el mismo push que el chat «M» (hay que tener «Activar avisos»). Sigue viéndose en el panel (la insignia de la solapa y el aviso de Inicio). Son datos personales y documentos de identidad e ingresos: no salen de ahí y no se
   copian al repositorio. El almacenamiento del plan gratuito es de 1 GB (una solicitud con fotos ocupa unos pocos MB).
-- **Estados de la solicitud** (migración 0041, pedido de la persona del 23/11/2026): `cargando` (interno, la agencia sube archivos) → `pendiente` → `en_analisis` → `aprobada` | `rechazada`. La agencia ve `pendiente` como **«Recibida»** y `en_analisis` como **«En análisis»** (con la nota que haya dejado la Mutual); la Mutual tiene el botón «Pasar a en análisis» (solo desde recibida) y sigue pudiendo aprobar o rechazar desde cualquiera de las dos. **«En análisis» no es una resolución**: no pone `resuelto` ni `resuelto_por` (lo decide `gestor.tg_solicitud_resuelta`), cuenta como abierta para la solapa, la insignia y el aviso de Inicio (`solicitudAbierta` en `docs/cobranzas/agencias.js`, `contarSolicitudes` en `datos.js`) y, igual que «recibida», impide mandar otra solicitud del mismo cliente (`agencia_solicitar`). **Aviso a la agencia**: la solapa «Mis solicitudes» muestra un número cuando una solicitud cambió de estado desde la última vez que se miró; la app lo revisa al entrar, cada minuto y al volver a la pestaña (`mirarNovedades` en `docs/agencias/app.js`) y cambia solo el rótulo, sin volver a dibujar lo que se esté escribiendo. Lo ya visto se recuerda en el dispositivo (`agencias.vistas`). No hay aviso al celular de la agencia (el push es solo de la Mutual).
+- **Estados de la solicitud** (migración 0041, pedido de la persona del 23/11/2026): `cargando` (interno, la agencia sube archivos) → `pendiente` → `en_analisis` → `aprobada` | `rechazada`. La agencia ve `pendiente` como **«Recibida»** y `en_analisis` como **«En análisis»** (con la nota que haya dejado la Mutual); la Mutual tiene el botón «Pasar a en análisis» (solo desde recibida) y sigue pudiendo aprobar o rechazar desde cualquiera de las dos. **«En análisis» no es una resolución**: no pone `resuelto` ni `resuelto_por` (lo decide `gestor.tg_solicitud_resuelta`), cuenta como abierta para la solapa, la insignia y el aviso de Inicio (`solicitudAbierta` en `docs/cobranzas/agencias.js`, `contarSolicitudes` en `datos.js`) y, igual que «recibida», impide mandar otra solicitud del mismo cliente (`agencia_solicitar`). **Aviso a la agencia**: la solapa «Mis solicitudes» muestra un número cuando una solicitud cambió de estado desde la última vez que se miró; la app lo revisa al entrar, cada minuto y al volver a la pestaña (`mirarNovedades` en `docs/agencias/app.js`) y cambia solo el rótulo, sin volver a dibujar lo que se esté escribiendo. Lo ya visto se recuerda en el dispositivo (`agencias.vistas`). Desde el 03/12/2026 también hay **aviso al celular de la agencia** (ver «Avisos al celular de la agencia», al final).
 
 - **Sellos de estado** (pedido de la persona del 02/12/2026): en «Mis solicitudes» y «Ver mi solicitud», `en_analisis`, `aprobada` y
   `rechazada` se muestran con un sello grande e inclinado arriba a la derecha (amarillo «En revisión», verde «Aprobado», rojo «Rechazado»;
@@ -1403,3 +1403,27 @@ adjunte él los documentos. Solo con `agencias.link_cliente = true` (apagada por
 - Lo subido se suma a la solicitud (`pedido_adjuntar`, casillero `documentacion`, nombre «Cliente - …») al enviarla, o cuando el
   cliente termina después. Lo no usado se borra una semana después de vencer (al generarse otro enlace).
 - Prueba: `node --test dev/tests/docs-cliente.test.mjs` (con el stack).
+
+### Avisos al celular de la agencia (migración 0063, pedido de la persona del 03/12/2026)
+
+Cuando la Mutual pasa una solicitud a revisión, la aprueba o la rechaza, al **vendedor que la mandó** le llega una notificación
+(Web Push, como la de la Mutual). «Volver a recibida» no avisa.
+
+- **La agencia lo activa** en «Mis solicitudes» (tarjeta de arriba; también se ofrece bajo «Solicitud enviada»): «Activar avisos»,
+  «Mandarme un aviso de prueba» y «Desactivar avisos» (`docs/agencias/avisos.js`). **iPhone**: iOS 16.4 o más y el cotizador agregado
+  a la pantalla de inicio y abierto desde ahí; si no, la tarjeta explica cómo agregarlo. El cotizador tiene ahora su service worker
+  (`docs/agencias/sw.js`): solo muestra los avisos, **sin `fetch`** (no guarda copias de nada). Tocar el aviso abre «Mis solicitudes»
+  (`#solicitudes`). El panel máster sigue con el suyo (`master/sw.js`, carpeta más adentro: manda allá).
+- **Un celular es de la cuenta que entró**: al entrar, si el celular ya tenía los avisos activados, se registra a nombre de esa cuenta;
+  al tocar «Salir» se da de baja (para que no le lleguen a otra persona que use el mismo teléfono).
+- **Quién manda el aviso**: el panel, después de cambiar el estado (`resolverSolicitud` en `cobranzas/datos.js`), pide a la función
+  `agencias` la acción `avisar_estado {id}` (solo miembros y cuentas máster). La función lee el estado **de la base** (no del pedido) y avisa
+  una sola vez por estado (`avisos_solicitud`). El aviso dice «Solicitud aprobada / rechazada / en revisión» y el **nombre del cliente** (decisión de la persona del
+  03/12/2026), vehículo, monto y cuotas; **sin CUIT ni la nota de la Mutual** (se ve con el celular bloqueado; si hay nota, dice que la mire en «Mis solicitudes»).
+  Si el estado se cambia **por SQL** (conector), no se avisa solo: hay que pedir `avisar_estado` o avisar a mano.
+- **Tablas** (solo la función, sin permisos para la API): `avisos_push_agencia` (celulares de los vendedores, **aparte de `avisos_push`**,
+  los de la Mutual, para que un aviso nunca cruce de lado) y `avisos_solicitud`. Mismas claves VAPID (`push_claves`).
+- **Acciones de la agencia**: `aviso_clave`, `aviso_suscribir`, `aviso_quitar`, `aviso_probar` (las `push_*` siguen siendo solo de la Mutual).
+- **Publicar**: migración 0063, el puente de `agencias` con el commit nuevo y subir la app (en ese orden).
+- Pruebas: `agencias-avisos.test.mjs` (función, con el stack) y `agencias-avisos-app.test.mjs` (navegador, con PushManager simulado).
+

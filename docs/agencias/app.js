@@ -12,13 +12,14 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261203d';
-import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261203d';
-import { htmlHoja, imprimir } from './hoja.js?v=20261203d';
-import { iniciarChat, apagarChat } from './chat.js?v=20261203d';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261203d';
-import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261203d';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261203d';
+import { esLogo, iniciales } from './perfil.js?v=20261203e';
+import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261203e';
+import { htmlHoja, imprimir } from './hoja.js?v=20261203e';
+import { iniciarChat, apagarChat } from './chat.js?v=20261203e';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261203e';
+import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261203e';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261203e';
+import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261203e';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -28,7 +29,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261203d')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261203e')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -150,7 +151,11 @@ async function cargarYo() {
     render();
     iniciarChat(fn, !!S.yo.chat);
     latir();
-    mirarNovedades();
+    // La tarjeta de avisos solo está en «Mis solicitudes» y bajo «Solicitud enviada»: no se redibuja lo que se está escribiendo.
+    if (S.yo.habilitado) iniciarAvisos(fn, () => { if (S.fase === 'app' && (S.vista === 'solicitudes' || S.sol?.enviada)) render(); });
+    // Tocar un aviso con el cotizador cerrado lo abre en «Mis solicitudes».
+    if (location.hash === '#solicitudes') { history.replaceState(null, '', location.pathname + location.search); abrirMisSolicitudes(); }
+    else mirarNovedades();
   } catch (e) {
     if (e.status === 401 || e.codigo === 'sin_sesion') { await sb.auth.signOut().catch(() => {}); S.fase = 'ingreso'; S.error = ''; render(); return; }
     if (e.codigo === 'sin_acceso') { S.fase = 'sinacceso'; render(); return; }
@@ -181,9 +186,10 @@ async function cambiarClave(a, b) {
   await cargarYo();
 }
 
-async function salir() {
+async function salir(explicito = false) {
   if (MOSTRADOR) { location.reload(); return; } // la sesión se maneja en el panel
   apagarChat();
+  if (explicito) await soltarAvisos(); // al tocar «Salir», este celular deja de recibir los avisos de esta cuenta
   try { await sb?.auth.signOut(); } catch { /* igual se limpia */ }
   Object.assign(S, { fase: 'ingreso', yo: null, error: '', marcas: null, marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', res: null, vista: 'cotizar', cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, sols: null, cots: null, sol: nuevaSol(), rap: null });
   render();
@@ -955,7 +961,7 @@ function teclasDePlazo(r, atributo, titulo, ocupado) {
 function vistaAvanzar() {
   const L = S.sol;
   if (L.enviada && L.sinCliente) return '<p class="aviso m0" role="alert">Solicitud enviada, pero no se pudieron sumar los documentos que subió el cliente. Avisale a la Mutual.</p>';
-  if (L.enviada) return '<p class="aviso ok m0" role="status">Solicitud enviada a la Mutual, con toda la documentación. Vas a ver la respuesta en «Mis solicitudes».</p>';
+  if (L.enviada) return `<p class="aviso ok m0" role="status">Solicitud enviada a la Mutual, con toda la documentación. Vas a ver la respuesta en «Mis solicitudes».</p>${htmlAvisos(true)}`;
   if (L.abierta) return '';
   return `<div class="solicitar no-imprimir">
     <h3>¿El cliente quiere avanzar?</h3>
@@ -1203,6 +1209,18 @@ async function mirarNovedades() {
   if (b) b.innerHTML = icono('solicitudes') + rotuloMenu(esc(rotuloSolicitudes()));
 }
 setInterval(mirarNovedades, 60000);
+/** Abre «Mis solicitudes» (por ejemplo, al tocar un aviso). */
+function abrirMisSolicitudes() {
+  if (S.fase !== 'app' || !S.yo?.habilitado || S.yo.miembro) return;
+  S.vista = 'solicitudes'; S.det = null; cargarSolicitudes();
+}
+// Lo que manda el service worker (sw.js): llegó un aviso (se actualiza ya, sin esperar al minuto) o se tocó uno.
+if (!MOSTRADOR) prepararAvisos({
+  alMensaje: (d) => {
+    if (d.abrir === 'solicitudes') { window.focus(); abrirMisSolicitudes(); }
+    else if (d.novedad) { if (S.vista === 'solicitudes' && !S.det) cargarSolicitudes(); else mirarNovedades(); }
+  },
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mirarNovedades(); });
 
 /** «Agencias conectadas»: le avisa a la Mutual que el cotizador está abierto y a la vista (migración 0051). Solo manda la hora
@@ -1311,8 +1329,8 @@ function vistaDetalle() {
 function vistaSolicitudes() {
   if (S.det) return vistaDetalle();
   if (!S.sols) return '<section class="card"><p class="hint m0">Cargando…</p></section>';
-  if (!S.sols.length) return '<section class="card"><h2>Mis solicitudes</h2><p class="hint m0">Todavía no mandaste solicitudes. Se envían desde «Cotizar», después de ver el crédito.</p></section>';
-  return `<section class="card"><h2>Mis solicitudes</h2>${S.sols.map((x) => `<div class="sol">
+  if (!S.sols.length) return `<section class="card"><h2>Mis solicitudes</h2><p class="hint m0">Todavía no mandaste solicitudes. Se envían desde «Cotizar», después de ver el crédito.</p>${htmlAvisos()}</section>`;
+  return `<section class="card"><h2>Mis solicitudes</h2>${htmlAvisos()}${S.sols.map((x) => `<div class="sol">
       <div class="sol-cab"><div class="sol-quien"><b>${esc(x.denominacion || cuitLindo(x.cuit))}</b>
         <div class="hint"><span class="mono">${esc(cuitLindo(x.cuit))}</span>${['amarillo', 'rojo', 'sin_datos'].includes(x.semaforo) ? ' · sujeta a revisión' : ''}</div>
         ${DICE_ESTADO[x.estado] ? `<div class="hint">${esc(DICE_ESTADO[x.estado])}${S.novedades?.has(x.id) ? ' <b>Novedad</b>' : ''}</div>` : S.novedades?.has(x.id) ? '<div class="hint"><b>Novedad</b></div>' : ''}</div>${selloEstado(x.estado)}</div>
@@ -1542,8 +1560,9 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   if (clicLink(t)) return;
+  if (!MOSTRADOR && clicAvisos(t)) return;
   if (t.dataset.ver) { elegirVersion(t.dataset.ver); return; }
-  if (t.id === 'btnSalir') salir();
+  if (t.id === 'btnSalir') salir(true);
   else if (t.id === 'btnCotizar') cotizar();
   else if (t.dataset.plazo) { S.plazo = Number(t.dataset.plazo); if (S.res) cotizar(); else render(); }
   else if (MOSTRADOR && ['btnWhatsapp', 'btnImprimir'].includes(t.id) && S.res) {

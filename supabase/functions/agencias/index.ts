@@ -20,6 +20,7 @@
 // Chat «M» (migración 0038): de la agencia, chat_leer {desde, leido}, chat_enviar {texto}, chat_audio (multipart: audio, seg; 0040),
 // chat_audio_ver {mensaje}, chat_representante y chat_cerrar;
 // de la Mutual, chats, chat_resumen, chat_ver, chat_responder, chat_audio_ver, chat_cerrar {chat}, chat_eliminar {chat}, chat_iniciar {vendedor, texto}, push_clave, push_suscribir, push_quitar y push_probar.
+// Avisos de las solicitudes (migración 0063): de la agencia, aviso_clave, aviso_suscribir, aviso_quitar y aviso_probar; de la Mutual, avisar_estado {id}.
 //
 // BCRA: la agencia consulta el CUIT de su cliente en la Central de Deudores (API pública). La consulta queda
 // guardada entera en consultas_bcra para la Mutual; a la agencia se le devuelven el color, el nombre y, del último
@@ -503,6 +504,85 @@ async function avisarMutual(titulo: string, cuerpo: string, url: string, soloUsu
   }
   return res;
 }
+/** La dirección del servidor de avisos de un celular: https (o 127.0.0.1 solo en las pruebas locales). */
+function endpointValido(endpoint: string): string {
+  if (!/^https:\/\/[^\s]{10,1990}$/.test(endpoint) && !(PUSH_LOCAL && /^http:\/\/127\.0\.0\.1:\d+\/[^\s]{0,200}$/.test(endpoint))) throw new Falla('El celular no mandó una suscripción válida.', 400, 'pedido');
+  return endpoint;
+}
+/** Lo que se guarda de la suscripción de un celular, ya controlado. */
+function suscripcionValida(s: any): { endpoint: string; p256dh: string; auth: string } {
+  const endpoint = endpointValido(String(s?.endpoint || ''));
+  const p256dh = String(s?.keys?.p256dh || ''), auth = String(s?.keys?.auth || '');
+  if (!/^[\w-]{20,200}$/.test(p256dh) || !/^[\w-]{10,100}$/.test(auth)) throw new Falla('El celular no mandó una suscripción válida.', 400, 'pedido');
+  return { endpoint, p256dh, auth };
+}
+
+// ── Avisos a la agencia (migración 0063, pedido de la persona del 03/12/2026) ──
+// Cuando la Mutual pasa una solicitud a revisión, la aprueba o la rechaza, le llega un aviso al celular del vendedor que la
+// mandó (cada vendedor ve solo las suyas). Sus celulares están en avisos_push_agencia, aparte de los de la Mutual, para
+// que un aviso de la Mutual nunca le llegue a una agencia ni al revés. Las claves VAPID son las mismas (push_claves).
+const URL_MIS_SOLICITUDES = '/Gestor/agencias/#solicitudes';
+const AVISO_ESTADO: Record<string, string> = { en_analisis: 'Solicitud en revisión', aprobada: 'Solicitud aprobada', rechazada: 'Solicitud rechazada' };
+
+async function avisarVendedor(vendedorId: string, titulo: string, cuerpo: string): Promise<{ enviados: number; fallidos: number }> {
+  const res = { enviados: 0, fallidos: 0 };
+  try {
+    const subs: any[] = await rest('GET', `avisos_push_agencia?vendedor_id=eq.${vendedorId}&select=id,endpoint,p256dh,auth`);
+    if (subs?.length) {
+      const claves = await clavesPush();
+      await Promise.all(subs.map(async (s) => {
+        const r = await enviarPush(s, { t: titulo, c: cuerpo, u: URL_MIS_SOLICITUDES }, claves, { sujeto: SUJETO_VAPID, ttl: 86400 });
+        if (r.ok) res.enviados++; else res.fallidos++;
+        if (r.vencida) await rest('DELETE', `avisos_push_agencia?id=eq.${s.id}`).catch(() => {});
+        else if (!r.ok) console.error(JSON.stringify({ agencias: 'push_agencia', status: r.status }));
+      }));
+    }
+  } catch { console.error(JSON.stringify({ agencias: 'push_agencia', status: -1 })); }
+  return res;
+}
+
+/** aviso_clave, aviso_suscribir, aviso_quitar y aviso_probar (de la agencia, su celular) y avisar_estado {id} (de la Mutual). */
+async function accionAvisos(accion: string, pedido: any, ag: any, cors: Cors): Promise<Response> {
+  const ok = (cuerpo: unknown) => responder(cuerpo, 200, cors);
+  if (accion === 'avisar_estado') {
+    // El panel lo pide después de cambiar el estado. Se avisa lo que dice la base, no lo que mande el pedido, y una sola
+    // vez por estado (avisos_solicitud): un doble toque o dos personas de la Mutual a la vez no mandan dos avisos iguales.
+    // Con el nombre del cliente (decisión de la persona, 03/12/2026: así la agencia sabe de quién es), pero sin el CUIT ni la
+    // nota de la Mutual: el aviso se ve con el celular bloqueado.
+    if (!ag.miembro) throw new Falla('Pedido desconocido.', 400, 'accion');
+    if (!esUuid(pedido.id)) throw new Falla('Falta la solicitud.', 400, 'pedido');
+    const [s] = await rest('GET', `solicitudes_credito?id=eq.${pedido.id}&select=id,estado,vendedor_id,denominacion,vehiculo,anio,monto,cuotas,nota`);
+    if (!s) throw new Falla('Esa solicitud ya no existe.', 404, 'solicitud');
+    const titulo = AVISO_ESTADO[s.estado];
+    if (!titulo || !esUuid(s.vendedor_id)) return ok({ avisado: false });
+    const [antes] = await rest('GET', `avisos_solicitud?solicitud_id=eq.${s.id}&select=estado`);
+    if (antes?.estado === s.estado) return ok({ avisado: false, repetido: true });
+    await rest('POST', 'avisos_solicitud?on_conflict=solicitud_id', { solicitud_id: s.id, estado: s.estado, momento: new Date().toISOString() }, { prefer: 'resolution=merge-duplicates,return=minimal' });
+    const peso = (n: unknown) => `$ ${Math.round(Number(n) || 0).toLocaleString('es-AR')}`;
+    const partes = [resumen(String(s.denominacion || '').trim(), 60), s.vehiculo ? `${s.vehiculo}${s.anio ? ` ${s.anio}` : ''}` : '', s.monto ? `${peso(s.monto)}${s.cuotas ? ` en ${s.cuotas} cuotas` : ''}` : ''].filter(Boolean);
+    const cola = String(s.nota || '').trim() ? 'La Mutual te dejó una respuesta: mirala en «Mis solicitudes».' : 'Mirala en «Mis solicitudes».';
+    return ok({ avisado: true, ...(await avisarVendedor(s.vendedor_id, titulo, [partes.join(' · '), cola].filter(Boolean).join('. '))) });
+  }
+
+  // ── La agencia: los avisos van al celular del vendedor que entró ──
+  if (ag.miembro || !esUuid(ag.vendedor_id)) throw new Falla('Pedido desconocido.', 400, 'accion');
+  if (accion === 'aviso_clave') return ok({ publica: (await clavesPush()).publica });
+  if (accion === 'aviso_probar') {
+    const r = await avisarVendedor(ag.vendedor_id, 'Aviso de prueba', 'Si ves esto, te van a llegar los avisos de tus solicitudes en este celular.');
+    return ok({ ...r, celulares: await contar(`avisos_push_agencia?vendedor_id=eq.${ag.vendedor_id}&select=id`) });
+  }
+  const s = pedido.suscripcion || {};
+  if (accion === 'aviso_quitar') {
+    await rest('DELETE', `avisos_push_agencia?endpoint=eq.${encodeURIComponent(endpointValido(String(s.endpoint || '')))}&vendedor_id=eq.${ag.vendedor_id}`);
+    return ok({ ok: true });
+  }
+  if (accion === 'aviso_suscribir') {
+    // Un celular es de quien lo registró último: si otra cuenta lo usaba, deja de recibir sus avisos.
+    await rest('POST', 'avisos_push_agencia?on_conflict=endpoint', { vendedor_id: ag.vendedor_id, ...suscripcionValida(s), agente: String(pedido.agente || '').slice(0, 300) }, { prefer: 'resolution=merge-duplicates,return=minimal' });
+    return ok({ ok: true });
+  }
+  throw new Falla('Pedido desconocido.', 400, 'accion');
+}
 const aBase64 = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 
 /** El audio de un mensaje, ya bajado (base64): así el navegador lo reproduce sin abrir otra conexión ni ver la ruta.
@@ -607,11 +687,8 @@ async function accionChat(accion: string, pedido: any, ctx: { ag: any; a: any; u
       const r = await avisarMutual('Aviso de prueba', 'Si ves esto, los avisos del chat de las agencias funcionan en este celular.', URL_CHATS, uid);
       return ok({ ...r, celulares: await contar(`avisos_push?user_id=eq.${uid}&select=id`) });
     }
-    if (!/^https:\/\/[^\s]{10,1990}$/.test(endpoint) && !(PUSH_LOCAL && /^http:\/\/127\.0\.0\.1:\d+\/[^\s]{0,200}$/.test(endpoint))) throw new Falla('El celular no mandó una suscripción válida.', 400, 'pedido');
-    if (accion === 'push_quitar') { await rest('DELETE', `avisos_push?endpoint=eq.${encodeURIComponent(endpoint)}&user_id=eq.${uid}`); return ok({ ok: true }); }
-    const p256dh = String(s.keys?.p256dh || ''), auth = String(s.keys?.auth || '');
-    if (!/^[\w-]{20,200}$/.test(p256dh) || !/^[\w-]{10,100}$/.test(auth)) throw new Falla('El celular no mandó una suscripción válida.', 400, 'pedido');
-    await rest('POST', 'avisos_push?on_conflict=endpoint', { user_id: uid, endpoint, p256dh, auth, agente: String(pedido.agente || '').slice(0, 300) }, { prefer: 'resolution=merge-duplicates,return=minimal' });
+    if (accion === 'push_quitar') { await rest('DELETE', `avisos_push?endpoint=eq.${encodeURIComponent(endpointValido(endpoint))}&user_id=eq.${uid}`); return ok({ ok: true }); }
+    await rest('POST', 'avisos_push?on_conflict=endpoint', { user_id: uid, ...suscripcionValida(s), agente: String(pedido.agente || '').slice(0, 300) }, { prefer: 'resolution=merge-duplicates,return=minimal' });
     return ok({ ok: true });
   }
 
@@ -753,6 +830,7 @@ export async function manejar(req: Request): Promise<Response> {
     if (!a.habilitado && !ag.miembro) throw new Falla('El cotizador todavía no está habilitado. Consultá con la Mutual.', 403, 'deshabilitado');
 
     if (/^(chat|push_)/.test(accion) || accion === 'chats') return await accionChat(accion, pedido, { ag, a, uid, form }, cors);
+    if (/^aviso_/.test(accion) || accion === 'avisar_estado') return await accionAvisos(accion, pedido, ag, cors);
 
     if (accion === 'latido') {
       // «Agencias conectadas» (migración 0051): el cotizador avisa cada minuto mientras está a la vista. Solo se anota la hora;

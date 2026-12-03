@@ -9,14 +9,14 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261203d';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261203d';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261203d';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261203d';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261203d';
-import { imprimir } from '../hoja.js?v=20261203d';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261203d';
-import { armarAsentimiento } from './asentimiento.js?v=20261203d';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261203e';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261203e';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261203e';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261203e';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261203e';
+import { imprimir } from '../hoja.js?v=20261203e';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261203e';
+import { armarAsentimiento } from './asentimiento.js?v=20261203e';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -87,7 +87,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261203d');
+    nuevo ||= import('../app.js?v=20261203e');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -405,7 +405,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261203d');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261203e');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -612,9 +612,11 @@ async function accionAgencias(act, b) {
   }
   if (act === 'ag-resolver') {
     const estado = b.dataset.estado;
-    try { await resolverSolicitud(id, estado, String(G.notas[id] || '').trim()); } catch (e) { toast(mensaje(e)); return; }
+    let aviso = null;
+    try { aviso = await resolverSolicitud(id, estado, String(G.notas[id] || '').trim()); } catch (e) { toast(mensaje(e)); return; }
     delete G.notas[id];
-    toast(estado === 'aprobada' ? 'Solicitud aprobada' : estado === 'rechazada' ? 'Solicitud rechazada' : estado === 'en_analisis' ? 'Solicitud en análisis: la agencia ya lo ve' : 'La solicitud volvió a recibida');
+    const avisada = aviso?.enviados ? ': le llegó el aviso al celular de la agencia' : '';
+    toast(estado === 'aprobada' ? `Solicitud aprobada${avisada}` : estado === 'rechazada' ? `Solicitud rechazada${avisada}` : estado === 'en_analisis' ? (avisada ? `Solicitud en análisis${avisada}` : 'Solicitud en análisis: la agencia ya lo ve') : 'La solicitud volvió a recibida');
     await cargarAgencias(); return;
   }
   if (act === 'ag-logo-modo') {

@@ -559,8 +559,14 @@ export async function crearVendedor(agencia, nombre, email) {
 }
 export const activarVendedor = (id, activo) => pedir(sb.from('agencia_vendedores').update({ activo }).eq('id', id));
 export const activarAgencia = (id, activa) => pedir(sb.from('agencias').update({ activa }).eq('id', id));
-/** La Mutual solo cambia el estado y la nota; quién y cuándo resolvió lo pone la base. */
-export const resolverSolicitud = (id, estado, nota) => pedir(sb.from('solicitudes_credito').update({ estado, nota }).eq('id', id));
+/** La Mutual solo cambia el estado y la nota; quién y cuándo resolvió lo pone la base. Después, si pasó a revisión, se aprobó
+ *  o se rechazó, la función `agencias` le avisa al celular del vendedor que la mandó (migración 0063). El aviso nunca frena el
+ *  cambio: devuelve {avisado, enviados, …} o null si no se pudo avisar. */
+export async function resolverSolicitud(id, estado, nota) {
+  await pedir(sb.from('solicitudes_credito').update({ estado, nota }).eq('id', id));
+  if (!['en_analisis', 'aprobada', 'rechazada'].includes(estado)) return null;
+  try { return await invocarBCRA({ accion: 'avisar_estado', id }, 'agencias'); } catch { return null; }
+}
 /** Los documentos de una solicitud: [{slot, nombre, tipo, tamano, url}], con enlaces que vencen a los 15 minutos. */
 export async function documentosSolicitud(id) {
   return (await invocarBCRA({ accion: 'archivos', id }, 'agencias')).archivos || [];
