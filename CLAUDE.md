@@ -1382,3 +1382,18 @@ monto, 12 y 24 cuotas y la lista de documentos. Sigue sin llevar precio ni 45 %.
 con la misma hoja de «Nuevo crédito» (`docs/agencias/hoja.js`, que comparten el cotizador y el panel). En el panel la hoja va en
 `#hojaPanel`, fuera de `main` (que no se imprime). La de «Vehículos» lleva lo mismo que su WhatsApp (monto, 12 y 24 cuotas) más la
 foto si la hay: sin precio ni 45 %.
+
+### «Link para el cliente» (migración 0062, pedido de la persona del 03/12/2026; a prueba solo en la cuenta «Emiliano Soler»)
+
+En el paso 4 · Documentación, antes de la lista, la agencia genera un enlace (`docs/agencias/cliente/#t=…`) para que el cliente
+adjunte él los documentos. Solo con `agencias.link_cliente = true` (apagada por defecto; no encenderla en otras sin que la persona lo pida).
+
+- **Función aparte** `docs-cliente` (`supabase/functions/docs-cliente/`, `verify_jwt: false` porque el cliente no tiene cuenta;
+  importa `../agencias/solicitud.js` y `docs/agencias/pedido.js`). `agencias` no cambió.
+- **Seguridad**: del código del enlace (32 bytes al azar) se guarda solo el SHA-256; pide los 3 últimos números del DNI (empresa:
+  del CUIT), 5 errores lo traban; vence en 48 h; uno vigente por vendedor y CUIT; el CUIT sale de una consulta al BCRA de esa
+  agencia; 30 enlaces por agencia y día, 20 archivos de hasta 10 MB, PDF o JPG por los primeros bytes. El cliente no ve importes ni
+  puede abrir lo que subió; la agencia ve solo qué llegó. Tabla `pedidos_documentos` sin permisos para la API.
+- Lo subido se suma a la solicitud (`pedido_adjuntar`, casillero `documentacion`, nombre «Cliente - …») al enviarla, o cuando el
+  cliente termina después. Lo no usado se borra una semana después de vencer (al generarse otro enlace).
+- Prueba: `node --test dev/tests/docs-cliente.test.mjs` (con el stack).

@@ -20,6 +20,7 @@ const ROUTES = [
   ['/functions/v1/agencias', { host: '127.0.0.1', port: +process.env.AGENCIAS_PORT || 54334 }],
   ['/functions/v1/leer-documentos', { host: '127.0.0.1', port: +process.env.LECTURA_PORT || 54336 }],
   ['/functions/v1/infoauto', { host: '127.0.0.1', port: +process.env.INFOAUTO_FN_PORT || 54337 }],
+  ['/functions/v1/docs-cliente', { host: '127.0.0.1', port: +process.env.DOCS_CLIENTE_PORT || 54338 }],
   ['/functions/v1/mostrador', { host: '127.0.0.1', port: +process.env.MOSTRADOR_PORT || 54335 }],
   ['/functions/v1', { host: '127.0.0.1', port: +process.env.FUNCIONES_PORT || 54330 }],
   // El almacenamiento (Storage): un doble con lo justo para los documentos de las agencias (storage-falso.mjs).

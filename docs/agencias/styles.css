@@ -316,3 +316,7 @@ tr.elegido td{background:#e9e9e9;color:#000;font-weight:600}
 
 /* El logo de WhatsApp delante del texto de los botones que mandan por ahí. */
 .ico-wa{display:inline-block;width:1.2em;height:1.2em;margin-right:.45em;vertical-align:-.22em;fill:currentColor;flex:none}
+/* «Link para el cliente» (paso Documentación) */
+.link-cliente{display:grid;gap:8px;padding:14px;border:2px dashed #146c36;border-radius:14px;background:#eef8f0}
+.link-lista{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.link-url{overflow-wrap:anywhere;user-select:all}

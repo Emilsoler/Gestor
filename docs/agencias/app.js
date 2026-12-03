@@ -12,12 +12,13 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261203a';
-import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261203a';
-import { htmlHoja, imprimir } from './hoja.js?v=20261203a';
-import { iniciarChat, apagarChat } from './chat.js?v=20261203a';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261203a';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261203a';
+import { esLogo, iniciales } from './perfil.js?v=20261203b';
+import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261203b';
+import { htmlHoja, imprimir } from './hoja.js?v=20261203b';
+import { iniciarChat, apagarChat } from './chat.js?v=20261203b';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261203b';
+import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261203b';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261203b';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -27,7 +28,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261203a')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261203b')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -80,11 +81,11 @@ async function bcraDeLaMutual(cuit) {
   return { consulta: c.id, cuit, denominacion: c.denominacion, semaforo: c.semaforo, periodo: c.periodo, deuda_total: Number(c.deuda_total) || 0, bancos };
 }
 
-async function fn(cuerpo) {
+async function fn(cuerpo, funcion = 'agencias') {
   if (MOSTRADOR) return cuerpo.accion === 'bcra' ? bcraDeLaMutual(cuerpo.cuit) : PANEL.cotizadorMutual(cuerpo);
   if (!sb) throw new Error('El cotizador no está configurado.');
   let r;
-  try { r = await sb.functions.invoke('agencias', { body: cuerpo }); } catch { throw new Error('Sin conexión: probá de nuevo en un momento.'); }
+  try { r = await sb.functions.invoke(funcion, { body: cuerpo }); } catch { throw new Error('Sin conexión: probá de nuevo en un momento.'); }
   if (r.error) {
     let d = null;
     try { d = await r.error.context?.json(); } catch { /* sin cuerpo */ }
@@ -380,6 +381,15 @@ function quitarArchivo(slot, i) {
   render();
 }
 
+iniciarLink({
+  fn: (cuerpo) => fn(cuerpo, 'docs-cliente'),
+  redibujar: () => render(),
+  consulta: () => (!MOSTRADOR && S.yo && !S.yo.miembro ? S.bcra?.consulta || '' : ''),
+  juridica: () => juridica(),
+  pedibles: () => tiposFoto(S.sol.categoria).map((x) => x.k),
+  sugeridos: () => tiposFoto(S.sol.categoria).map((x) => x.k).filter((k) => k !== 'titulo'),
+});
+
 function revisarSolicitud() {
   const L = S.sol, errores = [];
   const rd = revisarDatos({ actividad: L.actividad, notas: L.notas, dni: L.dni, nacionalidad: L.nacionalidad, nacimiento: L.nacimiento, dom_calle: L.dom_calle, dom_numero: L.dom_numero, dom_piso: L.dom_piso, dom_depto: L.dom_depto, dom_cp: L.dom_cp, dom_localidad: L.dom_localidad, dom_departamento: L.dom_departamento, dom_provincia: L.dom_provincia, estado_civil: L.estado_civil, matrimonio_lugar: L.matrimonio_lugar, matrimonio_fecha: L.matrimonio_fecha,
@@ -419,6 +429,8 @@ async function enviarSolicitud() {
     }
     L.progreso = 'Enviando…'; render();
     await fn({ accion: 'enviar', id: L.envio.id });
+    // Lo que subió el cliente por su link se suma recién con la solicitud enviada: así un reintento no lo puede perder.
+    try { await adjuntarDelCliente(L.envio.id); } catch { L.sinCliente = true; }
     L.enviada = true; L.envio = null; S.sols = null;
   } catch (e) {
     L.enviando = false; L.progreso = '';
@@ -942,6 +954,7 @@ function teclasDePlazo(r, atributo, titulo, ocupado) {
 /** Al pie del crédito: el botón para seguir con la solicitud, o el aviso de que ya se envió. */
 function vistaAvanzar() {
   const L = S.sol;
+  if (L.enviada && L.sinCliente) return '<p class="aviso m0" role="alert">Solicitud enviada, pero no se pudieron sumar los documentos que subió el cliente. Avisale a la Mutual.</p>';
   if (L.enviada) return '<p class="aviso ok m0" role="status">Solicitud enviada a la Mutual, con toda la documentación. Vas a ver la respuesta en «Mis solicitudes».</p>';
   if (L.abierta) return '';
   return `<div class="solicitar no-imprimir">
@@ -1052,6 +1065,7 @@ function vistaSolicitud() {
   const v = (k) => esc(L[k] ?? '');
   const dniCuit = dniDelCuit(S.bcra?.cuit), dni = soloDigitos(L.dni);
   if (!MOSTRADOR) html += `<section class="card no-imprimir"><h2>4 · Documentación</h2>
+    ${htmlLink()}
     <div class="requisitos-caja">${requisitos()}</div>
     ${casillero('documentacion')}
     ${checklistArchivos(L)}
@@ -1410,6 +1424,7 @@ for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if (
 document.addEventListener('change', (e) => {
   if (ajeno(e)) return;
   const t = e.target;
+  if (cambioLink(t)) return;
   if (t.id === 'selMarca') elegirMarca(t.value);
   else if (t.id === 'selModelo') elegirModelo(t.value);
   else if (t.id === 'selAnio') elegirAnio(t.value);
@@ -1526,6 +1541,7 @@ document.addEventListener('click', (e) => {
   if (ajeno(e)) return;
   const t = e.target.closest('button');
   if (!t) return;
+  if (clicLink(t)) return;
   if (t.dataset.ver) { elegirVersion(t.dataset.ver); return; }
   if (t.id === 'btnSalir') salir();
   else if (t.id === 'btnCotizar') cotizar();

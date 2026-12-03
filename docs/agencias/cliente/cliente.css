@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:#111;background:#fff;font-size:16px;line-height:1.4}
+.franjas{height:14px;background:repeating-linear-gradient(90deg,#111 0 14px,#fff 14px 28px)}
+.marca{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid #ddd}
+.marca small{display:block;color:#555}
+main{max-width:520px;margin:0 auto;padding:18px;display:grid;gap:14px}
+p{margin:0}
+.doc{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #ccc;border-radius:14px;padding:14px}
+.doc small{display:block;color:#555}
+.doc.listo{background:#eef8f0;border-color:#146c36}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:12px;border:2px solid #111;background:#111;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:disabled,.apagado{opacity:.45}
+.btn input{position:absolute;inset:0;opacity:0;width:100%}
+.grande{width:100%;min-height:52px}
+input[type=text]{width:100%;height:48px;border:2px solid #111;border-radius:12px;padding:0 14px;font-size:20px;margin-top:6px}
+.check{display:flex;gap:10px;font-size:14px}
+.check input{width:22px;height:22px;flex:none}
+.aviso{background:#fde9c8;border-radius:12px;padding:12px}
+.nota{font-size:13px;color:#555}
