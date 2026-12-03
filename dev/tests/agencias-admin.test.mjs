@@ -249,7 +249,7 @@ test('la agencia ve en qué estado va su solicitud y la solapa avisa cuando camb
   await p.click('[data-vista="solicitudes"]');
   await p.waitForSelector('.sol');
   const lista = norm(await p.textContent('#main'));
-  assert.match(lista, /En análisis/);
+  assert.equal(await p.getAttribute('.sol img.sello', 'alt'), 'En revisión');
   assert.match(lista, /La Mutual la está analizando/);
   assert.match(lista, /Novedad/);
   assert.match(lista, /Falta el recibo de este mes/);
@@ -263,7 +263,7 @@ test('la agencia ve en qué estado va su solicitud y la solapa avisa cuando camb
   assert.equal(await p.inputValue('#inCuit'), '20-12345678-6');
   await p.click('[data-vista="solicitudes"]');
   await p.waitForSelector('.sol');
-  assert.match(norm(await p.textContent('#main')), /Aprobada/);
+  assert.equal(await p.getAttribute('.sol img.sello', 'alt'), 'Aprobada');
   await p.context().close();
 });
 

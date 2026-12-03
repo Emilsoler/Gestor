@@ -1201,6 +1201,10 @@ setInterval(latir, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latir(); });
 const etqEstado = (e) => { const [t, c] = ESTADOS[e] || [e, '']; return `<span class="etq ${c}">${esc(t)}</span>`; };
 
+// Sello grande en vez del cartelito (pedido de la persona, 02/12/2026); «Recibida» sigue con el cartelito.
+const SELLOS = { aprobada: ['aprobado', 'Aprobada'], en_analisis: ['en-revision', 'En revisión'], rechazada: ['rechazado', 'Rechazada'] };
+const selloEstado = (e) => (SELLOS[e] ? `<img class="sello" src="img/sello-${SELLOS[e][0]}.png" alt="${SELLOS[e][1]}">` : etqEstado(e));
+
 /** «Mis cotizaciones»: las últimas 50 del vendedor, para reenviarlas. Es lo que se calculó ese día: no se recalcula. */
 function vistaHistorial() {
   if (!S.cots) return '<section class="card"><p class="hint m0">Cargando…</p></section>';
@@ -1269,7 +1273,7 @@ function vistaDetalle() {
   const archivos = Array.isArray(x.archivos) ? x.archivos : [];
   const cuenta = d.cuenta === 'terceros' ? 'De un tercero' : d.cuenta === 'propia' ? 'Propia' : '';
   return `<section class="card">${volver}
-    <div class="card-cab"><h2 class="m0">Mi solicitud</h2>${etqEstado(x.estado)}</div>
+    <div class="card-cab"><h2 class="m0">Mi solicitud</h2>${selloEstado(x.estado)}</div>
     ${DICE_ESTADO[x.estado] ? `<div class="hint">${esc(DICE_ESTADO[x.estado])}</div>` : ''}
     ${x.nota ? `<p class="m0">Respuesta de la Mutual: ${esc(x.nota)}</p>` : ''}
     <div class="hint">Enviada el ${esc(fechaHora(x.momento))}</div>
@@ -1295,9 +1299,9 @@ function vistaSolicitudes() {
   if (!S.sols) return '<section class="card"><p class="hint m0">Cargando…</p></section>';
   if (!S.sols.length) return '<section class="card"><h2>Mis solicitudes</h2><p class="hint m0">Todavía no mandaste solicitudes. Se envían desde «Cotizar», después de ver el crédito.</p></section>';
   return `<section class="card"><h2>Mis solicitudes</h2>${S.sols.map((x) => `<div class="sol">
-      <div class="card-cab"><b>${esc(x.denominacion || cuitLindo(x.cuit))}</b>${etqEstado(x.estado)}</div>
+      <div class="sol-cab"><div class="sol-quien"><b>${esc(x.denominacion || cuitLindo(x.cuit))}</b>
       ${DICE_ESTADO[x.estado] ? `<div class="hint">${esc(DICE_ESTADO[x.estado])}${S.novedades?.has(x.id) ? ' <b>Novedad</b>' : ''}</div>` : S.novedades?.has(x.id) ? '<div class="hint"><b>Novedad</b></div>' : ''}
-      <div class="acciones no-imprimir"><button class="btn chico" type="button" data-versol="${esc(x.id)}">Ver mi solicitud</button></div>
+      <div class="acciones no-imprimir"><button class="btn chico" type="button" data-versol="${esc(x.id)}">Ver mi solicitud</button></div></div>${selloEstado(x.estado)}</div>
       <div class="hint">${esc(fechaHora(x.momento))} · <span class="mono">${esc(cuitLindo(x.cuit))}</span>${['amarillo', 'rojo', 'sin_datos'].includes(x.semaforo) ? ' · sujeta a revisión' : ''}</div>
       <div>${esc(x.vehiculo)} <span class="hint">${esc(etiquetaAnio(x.anio))}</span></div>
       <div class="mono">${plata(x.monto)} · ${x.cuotas} × ${plata(x.cuota)}</div>
