@@ -1300,12 +1300,12 @@ function vistaSolicitudes() {
   if (!S.sols.length) return '<section class="card"><h2>Mis solicitudes</h2><p class="hint m0">Todavía no mandaste solicitudes. Se envían desde «Cotizar», después de ver el crédito.</p></section>';
   return `<section class="card"><h2>Mis solicitudes</h2>${S.sols.map((x) => `<div class="sol">
       <div class="sol-cab"><div class="sol-quien"><b>${esc(x.denominacion || cuitLindo(x.cuit))}</b>
-      ${DICE_ESTADO[x.estado] ? `<div class="hint">${esc(DICE_ESTADO[x.estado])}${S.novedades?.has(x.id) ? ' <b>Novedad</b>' : ''}</div>` : S.novedades?.has(x.id) ? '<div class="hint"><b>Novedad</b></div>' : ''}
-      <div class="acciones no-imprimir"><button class="btn chico" type="button" data-versol="${esc(x.id)}">Ver mi solicitud</button></div></div>${selloEstado(x.estado)}</div>
-      <div class="hint">${esc(fechaHora(x.momento))} · <span class="mono">${esc(cuitLindo(x.cuit))}</span>${['amarillo', 'rojo', 'sin_datos'].includes(x.semaforo) ? ' · sujeta a revisión' : ''}</div>
+        <div class="hint"><span class="mono">${esc(cuitLindo(x.cuit))}</span>${['amarillo', 'rojo', 'sin_datos'].includes(x.semaforo) ? ' · sujeta a revisión' : ''}</div>
+        ${DICE_ESTADO[x.estado] ? `<div class="hint">${esc(DICE_ESTADO[x.estado])}${S.novedades?.has(x.id) ? ' <b>Novedad</b>' : ''}</div>` : S.novedades?.has(x.id) ? '<div class="hint"><b>Novedad</b></div>' : ''}</div>${selloEstado(x.estado)}</div>
       <div>${esc(x.vehiculo)} <span class="hint">${esc(etiquetaAnio(x.anio))}</span></div>
       <div class="mono">${plata(x.monto)} · ${x.cuotas} × ${plata(x.cuota)}</div>
       ${x.nota ? `<p class="m0">Respuesta de la Mutual: ${esc(x.nota)}</p>` : ''}
+      <div class="acciones no-imprimir"><button class="btn chico ver-sol" type="button" data-versol="${esc(x.id)}">Ver mi solicitud</button></div>
     </div>`).join('')}</section>`;
 }
 

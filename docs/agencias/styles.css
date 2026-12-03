@@ -119,7 +119,9 @@ tr.elegido td{background:#e9e9e9;color:#000;font-weight:600}
 .sol:first-of-type{border-top:0;padding-top:0}
 .sol-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .sol-quien{display:grid;gap:6px;min-width:0}
-.sello{width:46%;max-width:210px;height:auto;flex:none;margin-left:auto}
+.sello{width:40%;max-width:180px;height:auto;flex:none;margin:-8px -12px 0 auto}
+.sol:first-of-type .sello{margin-top:-46px}
+.sol .btn.ver-sol{border:2.5px solid currentColor;font-weight:700}
 
 /* Solicitud: pasos de ingresos, documentos y datos */
 .opciones2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
