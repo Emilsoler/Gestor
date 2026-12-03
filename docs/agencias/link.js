@@ -1,6 +1,6 @@
 // El recuadro «También podés pedirle al cliente…» del paso Documentación (migración 0062). Solo aparece en la cuenta que
 // tiene la función habilitada: la función `docs-cliente` es la que decide.
-import { PEDIBLES } from './pedido.js?v=20261203b';
+import { PEDIBLES } from './pedido.js?v=20261203c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const nuevo = (consulta) => ({ consulta, listo: false, habilitado: false, pedido: null, url: '', agencia: '', eligiendo: false, items: null, ocupado: false, error: '' });

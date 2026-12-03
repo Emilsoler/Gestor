@@ -2,14 +2,14 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261203b';
-import { icono, rotuloMenu } from '../iconos.js?v=20261203b';
+import { esLogo, iniciales } from '../perfil.js?v=20261203c';
+import { icono, rotuloMenu } from '../iconos.js?v=20261203c';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261203b';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261203b';
-import { faltanAsentimiento } from './asentimiento.js?v=20261203b';
-import { htmlEstadisticas } from './estadisticas.js?v=20261203b';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261203c';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261203c';
+import { faltanAsentimiento } from './asentimiento.js?v=20261203c';
+import { htmlEstadisticas } from './estadisticas.js?v=20261203c';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -28,6 +28,11 @@ export const circulo = (s) => { const [c, nombre] = SEM[s] || ['', String(s ?? '
 const ESTADO = { pendiente: ['Recibida', 't-prom'], en_analisis: ['En análisis', 't-prom'], aprobada: ['Aprobada', 't-plan'], rechazada: ['Rechazada', 't-mal'] };
 
 const etiqueta = ([texto, clase]) => `<span class="tag ${clase}">${esc(texto)}</span>`;
+// El mismo sello que ve la agencia (pedido de la persona, 03/12/2026); «Recibida» sigue con el cartelito.
+const SELLOS = { aprobada: ['aprobado', 'Aprobada'], en_analisis: ['en-revision', 'En análisis'], rechazada: ['rechazado', 'Rechazada'] };
+const estadoSolicitud = (e) => (SELLOS[e]
+  ? `<img class="ag-sello" src="../img/sello-${SELLOS[e][0]}.png" alt="${SELLOS[e][1]}" title="${SELLOS[e][1]}">`
+  : etiqueta(ESTADO[e] || [e, '']));
 const cuitLindo = (c) => (/^\d{11}$/.test(String(c)) ? `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}` : String(c ?? ''));
 const anioTxt = (a) => (a === '0km' ? '0 km' : String(a ?? ''));
 const pct = (n) => `${(Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
@@ -160,7 +165,7 @@ function solicitud(x, A, est, notas) {
   const trabajo = [x.categoria ? CATEGORIAS[x.categoria] || x.categoria : '', d.actividad || ''].filter(Boolean);
   return `<section class="card ag-sol" id="sol-${esc(x.id)}">
     <div class="card-cab"><div class="ag-quien">${logoSolicitud(x, est.logos)}<div><div class="ag-agencia">${esc(x.agencia)}${quienEs(A, x) ? ` <span class="hint">· ${esc(quienEs(A, x))}</span>` : ''}</div><div class="hint">${esc(fechaHora(x.enviada || x.momento))}</div></div></div>
-      ${etiqueta(ESTADO[x.estado] || [x.estado, ''])}</div>
+      ${estadoSolicitud(x.estado)}</div>
     <div class="ag-bloque"><span class="ag-rotulo">Cliente</span>
       <b class="ag-nombre">${esc(x.denominacion || cuitLindo(x.cuit))}</b>
       <div>CUIT ${esc(cuitLindo(x.cuit))} · ${circulo(x.semaforo)}</div>

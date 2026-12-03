@@ -1007,7 +1007,9 @@ Mutual y no nombra a InfoAuto.
 - **Sellos de estado** (pedido de la persona del 02/12/2026): en «Mis solicitudes» y «Ver mi solicitud», `en_analisis`, `aprobada` y
   `rechazada` se muestran con un sello grande e inclinado arriba a la derecha (amarillo «En revisión», verde «Aprobado», rojo «Rechazado»;
   sin estrellas; el 03/12/2026 pidió el sello un poco más chico, más arriba y a la derecha, el CUIT debajo del nombre, sin la fecha en la
-  lista y «Ver mi solicitud» al pie de cada solicitud con borde grueso), en `docs/agencias/img/sello-*.png` (`selloEstado` en `app.js`). «Recibida» sigue con el cartelito. El panel máster no cambia.
+  lista y «Ver mi solicitud» al pie de cada solicitud con borde grueso), en `docs/agencias/img/sello-*.png` (`selloEstado` en `app.js`). «Recibida» sigue con el cartelito.
+  **Panel máster** (pedido de la persona del 03/12/2026): cada solicitud de Solicitudes lleva el mismo sello arriba a la derecha en vez
+  de la etiqueta (`estadoSolicitud` en `master/panel.js`, `.ag-sello` en `master/styles.css`); «Recibida» sigue con la etiqueta.
 
 - **Ver mi solicitud** (migración 0049, pedido de la persona del 24/11/2026): en «Mis solicitudes», debajo del estado de cada una, el botón «Ver mi solicitud» abre
   el detalle de lo que la agencia mandó (cliente, crédito, ingresos, cuenta para el desembolso y el **nombre y tamaño** de los archivos). Acción `solicitud {id}` de la
