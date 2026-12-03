@@ -1169,14 +1169,18 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   Nancy Ulla sigan con la versión completa, igual que «Emiliano Soler»; las demás ponen solo capital y cuotas y ven solo el total de gastos.
   En la versión básica, `yo` ya no manda la tasa ni el detalle de los gastos al navegador (publicado el 29/11/2026, versión 40).
 - **Cómo está publicada `agencias`**: un `index.ts` puente de una línea que importa
-  `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `fa161c381d964eafa50d1a053e6fe01b3421ef86`, versión 43, la de los avisos a la agencia).
-  Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`e7d71ca`, SHA completo; las tablas de la migración 0063 pueden quedar).
+  `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `c67a3df63063a854b1b91c7eeb56453c8e58b608`, versión 44, la del reintento con InfoAuto).
+  Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`fa161c381d964eafa50d1a053e6fe01b3421ef86`, versión 43; las tablas de la migración 0063 pueden quedar).
 - **Cortes de conexión con InfoAuto** (03/12/2026, pedido de la persona): esa mañana hubo cortes sueltos (marcas, modelos y versiones
   fallaban en un cuarto de segundo con «No se pudo completar la cotización»). Desde entonces, en `agencias` y en `infoauto`, todo pedido a
   InfoAuto (login, refresh y consultas) pasa por `pedirInfoAuto`: si la conexión se corta antes de que conteste (TypeError de red) se
   reintenta una vez a los 0,5 s; la demora de 20 s y las respuestas con error no se reintentan. Cada intento fallido queda en el registro
   de la función con el paso y el mensaje (`{"agencias":"infoauto_red",…}` / `{"infoauto":"red",…}`), y los errores inesperados ahora
   guardan también el mensaje (`"inesperado"`), no solo el nombre. Para ver si se repite: `query_logs` sobre `function_logs` buscando `infoauto_red`.
+  **Causa encontrada** (03/12/2026, 11:45): `invalid peer certificate: UnknownIssuer` al conectar con api.infoauto.com.ar (una sola IP,
+  balanceador de Google Cloud). En ese mismo rato SSL Labs vio la cadena completa y válida (hoja api.preciosa.com.ar → WR3 → GTS Root R1,
+  sin problemas), así que el servidor de InfoAuto a veces manda un certificado que Deno no puede validar (lo más probable, la cadena sin
+  el intermedio). Es del lado de InfoAuto; el reintento no alcanza cuando dura unos segundos. No se apagó la verificación de certificados.
 
 ### Prenda directa (29/11/2026, pedido de la persona)
 
@@ -1367,7 +1371,7 @@ Año → Versión → Precio y búsqueda por nombre). No guarda nada. Usa la fun
 cuenta «solo panel» llega únicamente a las rutas de búsqueda y precios (`SOLO_PRECIOS`); las agencias siguen sin acceso. Publicar:
 subir los cambios y desplegar `infoauto` (`verify_jwt: true`) como `agencias`: un `index.ts` puente de una línea que
 importa `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit completo>/supabase/functions/infoauto/index.ts` (hoy
-`3ea5d6053b6b1af851be18fcfa679ade940495dd`, versión 12). Para volver atrás, el puente con `d6df800` (SHA completo).
+`c67a3df63063a854b1b91c7eeb56453c8e58b608`, versión 13). Para volver atrás, el puente con `3ea5d6053b6b1af851be18fcfa679ade940495dd` (versión 12).
 **Ajustes** (30/11/2026, pedido de la persona): se sacaron las columnas Marca y Modelo (se busca solo por nombre; quedan Año → Versión →
 Precio; reemplaza el recorrido de arriba) y el recuadro del precio lo cruza una línea amarilla en diagonal (de abajo hacia arriba): a la izquierda el precio y a la
 derecha «El 45 % es $ …» del precio elegido (redondeado al peso). La persona la quiere cruzada, no horizontal. A la derecha, arriba el 45 % y, bajo una raya horizontal
