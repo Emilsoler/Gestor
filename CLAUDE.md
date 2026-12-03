@@ -1181,6 +1181,11 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
   balanceador de Google Cloud). En ese mismo rato SSL Labs vio la cadena completa y válida (hoja api.preciosa.com.ar → WR3 → GTS Root R1,
   sin problemas), así que el servidor de InfoAuto a veces manda un certificado que Deno no puede validar (lo más probable, la cadena sin
   el intermedio). Es del lado de InfoAuto; el reintento no alcanza cuando dura unos segundos. No se apagó la verificación de certificados.
+  **Arreglo de nuestro lado** (03/12/2026, pedido de la persona; ella avisa a InfoAuto): las dos funciones guardan el intermedio público
+  «WR3» de Google Trust Services (`WR3_PEM`, vence el 20/02/2029) y hablan con InfoAuto con `Deno.createHttpClient({ caCerts: [WR3_PEM] })`
+  (además de las raíces normales), así la cadena se arma aunque InfoAuto no mande el intermedio. Al arrancar, cada función deja en el
+  registro `{"agencias":"tls","intermedio":true}` (o `infoauto`); si dijera `false`, el entorno no tiene `createHttpClient` y se usa el
+  fetch común. Cuando WR3 se acerque a vencer o InfoAuto cambie de emisor, revisar la cadena en SSL Labs y actualizar el PEM.
 
 ### Prenda directa (29/11/2026, pedido de la persona)
 
