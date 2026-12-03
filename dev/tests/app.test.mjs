@@ -149,7 +149,7 @@ test('inicio: nombre, frase con busto, acciones rápidas y las fotos; la app abr
   await p.click('.t-acuerdos'); await p.waitForSelector('#main .empty, #main .acuerdos, #main [data-ac]'); await p.click('#vInicio');
   await p.click('.t-plantillas'); await p.waitForSelector('.panel'); await p.keyboard.press('Escape'); await cerrado(p);
   await p.click('.t-legislacion'); await p.waitForSelector('#main .leyes');
-  assert.deepEqual(await p.locator('.ley b').allTextContents(), ['InfoLeg', 'CCCN', 'LCT', 'CPLCBA']);
+  assert.deepEqual(await p.locator('.ley b').allTextContents(), ['InfoLeg', 'CCCN', 'LCT', 'CPLCBA', 'CPCCBA', 'Prenda', 'Pagaré', 'Cheques', 'Aranceles', 'LDC', 'Mutuales']);
   assert.equal(await p.getAttribute('.ley >> nth=0', 'href'), 'https://www.infoleg.gob.ar/');
   await p.click('#vInicio');
   await p.click('.t-jurisprudencia'); await p.waitForSelector('#fJuris');

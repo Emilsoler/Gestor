@@ -413,6 +413,15 @@ const LEYES = [
   { t: 'CCCN', d: 'Código Civil y Comercial de la Nación', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/texact.htm' },
   { t: 'LCT', d: 'Ley de Contrato de Trabajo 20.744', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/25000-29999/25552/texact.htm' },
   { t: 'CPLCBA', d: 'Código Procesal Laboral de Córdoba', href: 'https://leyes-ar.com/codigo_procesal_laboral_cordoba.htm' },
+  // Sumadas el mismo día, elegidas por la persona: las nacionales en su texto actualizado de InfoLeg; las de Córdoba en
+  // leyes-ar.com, como el CPLCBA (no hay un texto actualizado oficial en la web).
+  { t: 'CPCCBA', d: 'Código Procesal Civil y Comercial de Córdoba (Ley 8465)', href: 'https://leyes-ar.com/codigo_procesal_civil_y_comercial_cordoba.htm' },
+  { t: 'Prenda', d: 'Prenda con Registro (DL 15.348/46, t.o. Dec. 897/95)', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/30000-34999/31308/norma.htm' },
+  { t: 'Pagaré', d: 'Letra de cambio y pagaré (DL 5965/63)', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/65000-69999/69687/texact.htm' },
+  { t: 'Cheques', d: 'Ley de Cheques 24.452', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/10000-14999/14733/texact.htm' },
+  { t: 'Aranceles', d: 'Código Arancelario de Córdoba (Ley 9459)', href: 'https://leyes-ar.com/codigo_arancelario_para_abogados_y_procuradores_cordoba.htm' },
+  { t: 'LDC', d: 'Ley de Defensa del Consumidor 24.240', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/0-4999/638/texact.htm' },
+  { t: 'Mutuales', d: 'Ley Orgánica de Mutuales 20.321', href: 'https://servicios.infoleg.gob.ar/infolegInternet/anexos/25000-29999/25392/texact.htm' },
 ];
 function vistaLeg() {
   return `<div class="leyes">${LEYES.map((x) => `<a class="ley" href="${esc(x.href)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b><span>${esc(x.d)}</span></a>`).join('')}</div>`;

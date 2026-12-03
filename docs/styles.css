@@ -682,6 +682,7 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .ley:hover,.ley:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
 .ley b{font:700 22px/1.1 var(--f-foto);color:var(--accent);letter-spacing:.02em}
 .ley span{font-size:13px;color:var(--muted)}
+@media (max-width:720px){.leyes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ley{padding:14px 14px}.ley b{font-size:18px}.ley span{font-size:12px}}
 .b-jueces{height:clamp(150px,21vw,240px)}
 .b-jueces img{object-fit:contain;object-position:85% 50%;background:#000}
 .banda h2{position:absolute;z-index:1;left:20px;bottom:14px;margin:0;color:#fff;font:700 clamp(24px,3vw,34px)/1.1 var(--f-foto);text-shadow:0 2px 14px rgba(0,0,0,.7)}

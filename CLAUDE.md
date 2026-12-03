@@ -451,8 +451,9 @@ recién cuando la persona toca "Presentar ahora" y después "Ejecutar ahora" en 
   Causas, Agenda, Acuerdos, Plantillas, Créditos y Cobros (`cobranzas/`), Jurisprudencia, SAC (enlace
   al extranet), Planillas Judiciales, Legislación y Jueces de Paz. **Liquidaciones** ya no tiene tarjeta (pedido de la persona del 03/12/2026;
   la pantalla sigue en `#vista=liq`). **Legislación** (`vistaLeg`, `LEYES` en `app.js`, `#vista=leg`; pedido del 03/12/2026) abre una pantalla con un
-  botón por norma, cada uno a su texto en otra pestaña: InfoLeg, CCCN, LCT y CPLCBA, con los enlaces que dio la persona. No sumar normas ni cambiar
-  enlaces sin que lo pida. Sin hora, fecha ni tarjetas de vencimientos. Los avisos de cuotas por vencer no se muestran en el inicio.
+  botón por norma, cada uno a su texto en otra pestaña: InfoLeg, CCCN, LCT y CPLCBA (enlaces que dio la persona) y, elegidas por ella el mismo
+  día, CPCCBA, Prenda, Pagaré, Cheques, Aranceles, LDC y Mutuales (nacionales en InfoLeg, texto actualizado; las de Córdoba en leyes-ar.com, como el
+  CPLCBA). No sumar normas ni cambiar enlaces sin que lo pida. Sin hora, fecha ni tarjetas de vencimientos. Los avisos de cuotas por vencer no se muestran en el inicio.
 - **Jurisprudencia** (`vistaJuris`): el campo y el botón «Buscar» están desactivados a propósito: la persona pidió dejar la solapa
   sin buscador y decidir más adelante cómo tener uno (en nov 2026 se probó un sistema de pedidos a Claude con Jurisemia y lo
   descartó; no volver a armarlo sin que lo pida). **Liquidaciones** (`vistaLiq`): las causas con planilla, con total, cobrado y saldo; tocarla abre la causa.
