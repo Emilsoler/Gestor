@@ -435,8 +435,9 @@ function vistaInicio() {
     return `<button type="button" class="tile t-${x.k}" data-ir="${x.ir}">${img}</button>`;
   };
   return `<section class="presenta" aria-label="Presentación">
-    <h2 class="nombre" id="nombre"><span><i>D</i>r. <i>S</i>oler</span> <span><i>E</i>miliano</span></h2>
-    <div class="prof">Abogado</div>
+    <img class="portada-foto" src="img/justicia.jpg" alt="">
+    <div><h2 class="nombre" id="nombre">Dr. Soler Emiliano</h2>
+    <div class="prof">Abogado</div></div>
     <div class="frase-fila">
       <blockquote class="frase"><p>“${esc(FRASE.t)}”</p><footer>${esc(FRASE.a)}</footer></blockquote>
       <img class="busto" src="img/${FRASE.b}.jpg" alt="Busto de ${esc(FRASE.a)}">
@@ -448,20 +449,9 @@ function vistaInicio() {
       <button type="button" class="btn" data-inicio="escrito"><span class="mas" aria-hidden="true">+</span>Nuevo escrito para el SAC</button>
       <button type="button" class="btn" data-inicio="acuerdo"><span class="mas" aria-hidden="true">+</span>Nuevo acuerdo de pago</button>
     </aside>
-    <div class="tiles">${TILES.map(tile).join('')}</div>
+    <section aria-label="Navegación"><h3 class="nav-tit">Navegación</h3><div class="tiles">${TILES.map(tile).join('')}</div></section>
   </div>`;
 }
-
-// El nombre ocupa todo el ancho: se mide con un tamaño de prueba y se escala (en el celular, en dos renglones).
-function ajustarNombre() {
-  const h = $('#nombre'); if (!h) return;
-  h.classList.toggle('dos', window.innerWidth < 640);
-  h.style.fontSize = '100px';
-  const w = h.getBoundingClientRect().width, ancho = h.parentElement.clientWidth;
-  if (w > 0 && ancho > 0) h.style.fontSize = (100 * ancho / w * 0.995) + 'px';
-}
-window.addEventListener('resize', ajustarNombre);
-if (document.fonts?.ready) document.fonts.ready.then(ajustarNombre);
 
 function vistaJuris() {
   return `<section class="juris"><form id="fJuris" role="search" class="juris-form">
@@ -536,7 +526,7 @@ function dibujar() {
   $('#q').placeholder = v === 'jueces' ? 'Buscar localidad, juez o departamento…' : isAc ? 'Buscar acuerdo por demandado, deudor o expediente…' : 'Buscar por demandado, actor, expediente o acción…';
   $('#tVista').textContent = { agenda: 'Agenda', acuerdos: 'Acuerdos', juris: 'Jurisprudencia', liq: 'Liquidaciones', jueces: 'Jueces de Paz', leg: 'Legislación', inicio: 'Inicio' }[v] || 'Causas'; // título en la computadora, con la barra lateral
   if (v === 'inicio') {
-    main.innerHTML = vistaInicio(); $('#sub').textContent = ''; ajustarNombre();
+    main.innerHTML = vistaInicio(); $('#sub').textContent = '';
   } else if (v === 'juris') {
     main.innerHTML = vistaJuris(); $('#sub').textContent = '';
   } else if (v === 'jueces') {

@@ -439,15 +439,14 @@ recién cuando la persona toca "Presentar ahora" y después "Ejecutar ahora" en 
 
 - Textos de la interfaz en castellano rioplatense, de vos, frases cortas. Un botón dice lo que
   hace ("Guardar cambios") y el aviso posterior usa las mismas palabras ("Cambios guardados").
-- **Rediseño oscuro (nov 2026)**: tema oscuro único (fondo negro, tarjetas azul noche `--surface`, dorado `--accent` como
-  acento y `--grad` para el botón principal y la vista elegida), IBM Plex Sans y Plex Mono, y fotos de estatuas y bustos
-  griegos (en `docs/img/`, las puso la persona; no sumar fotos de internet). Los estilos del rediseño están al final de
-  `styles.css` («Rediseño»); las variables de color, arriba. Tipografías de la portada en `docs/fonts/`: Cinzel (el nombre),
-  EB Garamond cursiva (la frase) y Poppins (títulos de tarjetas), servidas por la app (sin CDN).
+- **Tema claro y limpio (04/12/2026, pedido y aprobado por la persona; reemplaza al rediseño oscuro de nov 2026)**: tema claro
+  único (fondo marfil muy claro, tarjetas blancas `--surface` con borde fino, dorado oscuro `--accent` como acento), IBM Plex
+  Sans y Plex Mono, y las fotos de estatuas y bustos griegos (en `docs/img/`, las puso la persona; no sumar fotos de internet).
+  Las variables de color, arriba de `styles.css`; inicio y bandas, en «Rediseño», al final. EB Garamond cursiva (la frase) y
+  Poppins (títulos), servidas por la app (sin CDN). En el inicio no quiso «Resumen» ni «Próximos plazos».
 - **Inicio** (`vistaInicio` en `app.js`): la app abre siempre ahí (no recuerda la última vista; un enlace con `#vista=lista`,
-  `agenda`, `acuerdos`, `juris` o `liq` abre esa pantalla). Solo «Dr. Soler Emiliano · Abogado» (el nombre ocupa todo el
-  ancho: `ajustarNombre` lo escala), una frase de filósofos griegos con su busto (`FRASES`, al azar en cada apertura), las
-  acciones rápidas (Nueva causa, Nuevo escrito para el SAC —abre el chat— y Nuevo acuerdo de pago) y ocho tarjetas con foto:
+  `agenda`, `acuerdos`, `juris` o `liq` abre esa pantalla). La foto de la Justicia de portada, «Dr. Soler Emiliano · Abogado», una frase de filósofos griegos con su busto en una tarjeta (`FRASES`, al azar en cada apertura), las
+  acciones rápidas (Nueva causa, Nuevo escrito para el SAC —abre el chat— y Nuevo acuerdo de pago) y las tarjetas de «Navegación», con foto y el título debajo:
   Causas, Agenda, Acuerdos, Plantillas, Créditos y Cobros (`cobranzas/`), Jurisprudencia, SAC (enlace
   al extranet), Planillas Judiciales, Legislación y Jueces de Paz. **Liquidaciones** ya no tiene tarjeta (pedido de la persona del 03/12/2026;
   la pantalla sigue en `#vista=liq`). **Legislación** (`vistaLeg`, `LEYES` en `app.js`, `#vista=leg`; pedido del 03/12/2026) abre una pantalla con un

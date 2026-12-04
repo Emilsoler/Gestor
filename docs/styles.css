@@ -1,5 +1,5 @@
 /* Juicios · Estudio Soler
-   (Rediseño oscuro: ver el bloque «Rediseño» al final.) Celeste y dorado sobre un fondo que va del celeste al marfil: el celeste es el acento (botón
+   (Tema claro: ver «Colores y medidas»; el inicio y las bandas, en «Rediseño», al final.) Celeste y dorado sobre un fondo que va del celeste al marfil: el celeste es el acento (botón
    principal, vista elegida, mensajes propios del chat) y el dorado marca los bordes, las insignias y
    lo que está elegido en el resumen. En la computadora, barra lateral con las vistas y las
    plantillas, resumen en cuatro tarjetas, listado de causas en tarjetas y ficha lateral. En el celular
@@ -27,20 +27,21 @@
 /* ───────── Colores y medidas ─────────
    Un solo tema, claro. Los colores de estado (vencido, por vencer, al día…) están oscurecidos para
    leerse sobre las tarjetas claras y sobre los fondos suaves de pastillas y etiquetas con contraste AA. */
-/* Tema oscuro: fondo negro, tarjetas azul noche y dorado como acento (el rediseño con las fotos de estatuas). */
+/* Tema claro y limpio (dic 2026): marfil muy claro, tarjetas blancas con borde fino y dorado oscuro como acento.
+   Los colores de estado van oscurecidos para leerse con contraste AA sobre blanco y sobre sus fondos suaves. */
 :root{
-  color-scheme:dark;
-  --bg:#000; --side:#0b121c; --surface:#111a27; --raised:#1a2739; --hover:#1a2739; --sunken:#0b121c;
-  --line:#2a3b52; --line-soft:#223249;
-  --fg:#e8eef5; --soft:#c3cfdd; --muted:#a3b3c6;
-  --accent:#f5c518; --accent-txt:#f5c518; --accent-fg:#241a00; --accent-soft:rgba(245,197,24,.14);
-  --grad:linear-gradient(120deg,#f5c518 0%,#ffd84d 100%);
-  --oro:#f5c518; --oro-soft:rgba(245,197,24,.16); --oro-fg:#f5c518; --oro-grad:linear-gradient(120deg,#f5c518,#ffd84d);
-  --celeste:#5bb8f0;
-  --ok:#52d494; --ok-soft:rgba(82,212,148,.15); --warn:#ffb347; --warn-soft:rgba(255,179,71,.15);
-  --bad:#ff7a6b; --bad-soft:rgba(255,122,107,.15); --info:#5bb8f0; --info-soft:rgba(91,184,240,.15);
-  --violet:#b39cff; --violet-soft:rgba(179,156,255,.16);
-  --sombra:0 6px 18px rgba(0,0,0,.55);
+  color-scheme:light;
+  --bg:#fbfaf8; --side:#f5f3ef; --surface:#fff; --raised:#f5f3ef; --hover:#eeece6; --sunken:#f5f3ef;
+  --line:#e0ddd5; --line-soft:#ebe9e3;
+  --fg:#262521; --soft:#45433d; --muted:#5c5a54;
+  --accent:#8a6a1f; --accent-txt:#75590f; --accent-fg:#fff; --accent-soft:rgba(138,106,31,.11);
+  --grad:linear-gradient(120deg,#80621b 0%,#8f6f23 100%);
+  --oro:#8a6a1f; --oro-soft:rgba(138,106,31,.13); --oro-fg:#75590f; --oro-grad:linear-gradient(120deg,#80621b,#8f6f23);
+  --celeste:#1d6fa8;
+  --ok:#1f6b3a; --ok-soft:#e2f1e6; --warn:#7a4d05; --warn-soft:#fbefd6;
+  --bad:#a42d1f; --bad-soft:#fbe5e1; --info:#1d5a92; --info-soft:#e3eefa;
+  --violet:#59419f; --violet-soft:#eeeafa;
+  --sombra:0 1px 3px rgba(40,35,20,.07);
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --r:22px; --r-s:14px;
@@ -67,15 +68,15 @@
 
 /* ───────── Base ───────── */
 *{box-sizing:border-box}
-html{scroll-padding-top:var(--arriba);-webkit-text-size-adjust:100%;background:var(--bg);accent-color:var(--accent);scrollbar-color:#3a4d68 transparent}
+html{scroll-padding-top:var(--arriba);-webkit-text-size-adjust:100%;background:var(--bg);accent-color:var(--accent);scrollbar-color:#cbc7bd transparent}
 body{margin:0;min-height:100dvh;color:var(--fg);font:14px/1.45 var(--f-body);font-optical-sizing:auto;
-  background:#000}
+  background:var(--bg)}
 img{max-width:100%}
 [hidden]{display:none!important}
 button,select,input,textarea{font:inherit;color:inherit}
 textarea{resize:vertical}
 ::placeholder{color:var(--muted);opacity:1}
-::selection{background:rgba(245,197,24,.3)}
+::selection{background:rgba(138,106,31,.25)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
@@ -100,7 +101,7 @@ h1{font:600 20px/1.15 var(--f-body);margin:0;letter-spacing:.14em;text-transform
 .btn{border:1px solid var(--line-soft);background:var(--surface);color:var(--fg);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap;font-weight:500}
 .btn:hover{border-color:var(--line);background:var(--raised)}
 a.btn{display:inline-block;text-decoration:none}
-.btn.primary{background:var(--grad);color:var(--accent-fg);border-color:transparent;box-shadow:0 8px 20px rgba(245,197,24,.18)}
+.btn.primary{background:var(--grad);color:var(--accent-fg);border-color:transparent;box-shadow:0 8px 20px rgba(60,45,10,.16)}
 .btn.primary:hover{background:var(--grad);filter:brightness(1.1)}
 .btn.danger{color:var(--bad)}
 .btn.small{padding:5px 12px;font-size:13px}
@@ -234,9 +235,9 @@ tbody tr:last-child td{border-bottom:0}
 .empty b{display:block;color:var(--fg);font-size:15px;margin-bottom:4px}
 
 /* ───────── Ficha lateral ───────── */
-.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10}
+.scrim{position:fixed;inset:0;background:rgba(30,27,20,.4);z-index:10}
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(580px,100%);background:var(--side);z-index:11;overflow-y:auto;border-left:1px solid var(--line-soft);
-  padding:calc(var(--arriba) + 18px) 20px 0;display:flex;flex-direction:column;gap:16px;overscroll-behavior:contain;box-shadow:-24px 0 60px rgba(20,50,80,.28)}
+  padding:calc(var(--arriba) + 18px) 20px 0;display:flex;flex-direction:column;gap:16px;overscroll-behavior:contain;box-shadow:-24px 0 60px rgba(40,35,20,.14)}
 .panel h2{font:600 20px/1.25 var(--f-body);margin:2px 0 0;text-wrap:balance;overflow-wrap:anywhere}
 .phead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
@@ -312,7 +313,7 @@ label.f input[readonly],label.f textarea[readonly]{color:var(--soft)}
 
 /* Pie fijo de la ficha: guardar siempre a mano */
 .ppie{position:sticky;bottom:0;margin:0 -20px;padding:12px 20px calc(var(--abajo) + 12px);background:var(--side);border-top:1px solid var(--line-soft);
-  display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:1;box-shadow:0 -14px 28px rgba(20,50,80,.12)}
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:1;box-shadow:0 -14px 28px rgba(40,35,20,.14)}
 .ppie .hint{margin-left:auto;text-align:right}
 .pfin{padding-bottom:calc(var(--abajo) + 24px)}
 
@@ -377,7 +378,7 @@ label.f input[readonly],label.f textarea[readonly]{color:var(--soft)}
 
 /* ───────── Avisos del sistema ───────── */
 .franja{background:var(--surface);border:1px solid rgba(154,98,0,.38);box-shadow:inset 3px 0 0 var(--warn);border-radius:var(--r);padding:10px 14px 10px 16px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
-.toast{position:fixed;left:50%;bottom:calc(var(--abajo) + 18px);transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);color:var(--fg);padding:9px 18px;border-radius:999px;z-index:40;font-size:13px;font-weight:500;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.toast{position:fixed;left:50%;bottom:calc(var(--abajo) + 18px);transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);color:var(--fg);padding:9px 18px;border-radius:999px;z-index:40;font-size:13px;font-weight:500;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 10px 26px rgba(40,35,20,.18)}
 .vivo{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .vivo::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(20,128,74,.18)}
 
@@ -386,7 +387,7 @@ label.f input[readonly],label.f textarea[readonly]{color:var(--soft)}
   box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--oro)}
 .cuenta:hover{filter:brightness(1.1)}
 .menu{position:fixed;z-index:31;top:calc(var(--arriba) + 66px);right:max(16px,calc((100vw - 1240px)/2 + 16px));width:min(300px,calc(100vw - 32px));
-  background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:6px;display:grid;gap:2px;box-shadow:0 18px 48px rgba(20,50,80,.28)}
+  background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:6px;display:grid;gap:2px;box-shadow:0 18px 48px rgba(40,35,20,.14)}
 .menu-quien{padding:8px 10px 10px;border-bottom:1px solid var(--line-soft);margin-bottom:4px;overflow-wrap:anywhere}
 .menu-quien b{display:block}
 .menu .op{border:0;background:none;text-align:left;padding:9px 10px;border-radius:var(--r-s);cursor:pointer;width:100%}
@@ -398,7 +399,7 @@ label.f input[readonly],label.f textarea[readonly]{color:var(--soft)}
 /* ───────── Ingreso: la carátula del expediente ───────── */
 .portada{min-height:100dvh;display:grid;align-content:start;justify-items:center;padding:calc(var(--arriba) + min(18vh,150px)) 16px calc(var(--abajo) + 40px)}
 .caratula{position:relative;overflow:hidden;width:min(420px,100%);background:var(--surface);border:1px solid var(--line-soft);border-radius:18px;
-  padding:32px 30px 28px 36px;display:grid;gap:20px;box-shadow:0 26px 60px rgba(20,50,80,.25)}
+  padding:32px 30px 28px 36px;display:grid;gap:20px;box-shadow:0 26px 60px rgba(40,35,20,.14)}
 .caratula::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--grad)}  /* el lomo del expediente */
 .caratula h1{font-size:28px;letter-spacing:.16em}
 .caratula .estudio{color:var(--muted);margin-top:6px;font-size:14px}
@@ -412,7 +413,7 @@ label.f input[readonly],label.f textarea[readonly]{color:var(--soft)}
 .arranque{min-height:60dvh;display:grid;place-items:center;color:var(--muted)}
 
 /* «Nueva causa»: flota abajo a la derecha en todas las pantallas */
-.fab{position:fixed;right:24px;bottom:calc(var(--abajo) + 24px);z-index:9;padding:15px 24px;font-size:15px;box-shadow:0 10px 26px rgba(20,121,189,.38)}
+.fab{position:fixed;right:24px;bottom:calc(var(--abajo) + 24px);z-index:9;padding:15px 24px;font-size:15px;box-shadow:0 10px 26px rgba(60,45,10,.25)}
 
 @media (prefers-reduced-motion:no-preference){
   .panel.entra{animation:slide .18s ease-out}  /* solo al abrir, no en cada redibujo */
@@ -474,7 +475,7 @@ body.con-chat .toast{bottom:calc(var(--abajo) + 84px)}  /* que el aviso no tape 
   /* La marca: en la columna de íconos, la "J" del ícono de la app. */
   .marca{display:grid;place-items:center;text-transform:uppercase;letter-spacing:.14em;font-weight:600;line-height:1.1}
   .marca-j{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--grad);color:var(--accent-fg);font-size:19px;letter-spacing:0;
-    box-shadow:0 8px 20px rgba(245,197,24,.2)}
+    box-shadow:0 8px 20px rgba(60,45,10,.16)}
   .marca-txt,.marca small{display:none}
 
   .seg{flex-direction:column;gap:6px;padding:0;background:none;border:0;border-radius:0}
@@ -506,7 +507,7 @@ body.con-chat .toast{bottom:calc(var(--abajo) + 84px)}  /* que el aviso no tape 
   .seg button{justify-content:flex-start}
   .vista-txt{position:static;width:auto;height:auto;overflow:visible;clip:auto}
   .badge{position:static;margin-left:auto;min-width:22px;width:auto;height:20px;padding:0 6px;border-radius:6px;font-size:11px;color:var(--oro-fg);box-shadow:none}
-  .badge.urg,.badge.pend{color:#1a0d00}
+  .badge.urg,.badge.pend{color:#fff}
   .otra-app{justify-content:flex-start;padding:8px 12px}
   .otra-txt{display:inline}
   header h1{font-size:14px;letter-spacing:.2em;color:var(--soft);font-weight:500}
@@ -527,7 +528,7 @@ body.con-chat .toast{bottom:calc(var(--abajo) + 84px)}  /* que el aviso no tape 
   #stats::-webkit-scrollbar,#chips::-webkit-scrollbar{display:none}
   #stats{padding-top:2px;padding-bottom:14px;margin-top:-2px;margin-bottom:-14px}  /* lugar para la sombra de la tarjeta elegida */
   .stat{flex:none;display:flex;align-items:center;gap:10px;min-height:0;padding:10px 14px;scroll-snap-align:start;box-shadow:none}
-  .stat[aria-pressed="true"]{box-shadow:0 5px 12px rgba(0,0,0,.4)}
+  .stat[aria-pressed="true"]{box-shadow:0 4px 10px rgba(40,35,20,.14)}
   .stat b{font-size:20px;font-weight:500}
   .stat span{font-size:12px;line-height:1.25;max-width:118px;padding-right:0}
   .stat::after{display:none}
@@ -562,7 +563,7 @@ body.con-chat .toast{bottom:calc(var(--abajo) + 84px)}  /* que el aviso no tape 
   .fab{right:16px;bottom:calc(var(--abajo) + 18px);padding:13px 20px}
   .menu{top:auto;bottom:0;left:0;right:0;width:auto;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:8px 8px calc(var(--abajo) + 10px)}
   .menu .op{padding:13px 12px;font-size:15px}
-  .scrim.claro{background:rgba(0,0,0,.6)}
+  .scrim.claro{background:rgba(30,27,20,.4)}
   .caratula{padding:26px 22px 24px 28px}
   .portada{padding-top:calc(var(--arriba) + 8vh)}
 }
@@ -630,30 +631,28 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 #banda:empty{display:none}
 #banda{order:4}
 
-/* Presentación */
-.presenta{padding:6px 0 26px}
-.nombre{display:inline-block;white-space:nowrap;margin:0;font:400 96px/1 var(--f-nombre);letter-spacing:.05em;color:#f3efe6;text-transform:none}
-.nombre i{font-style:normal;font-size:1.28em;line-height:0}
-.nombre.dos span{display:block}
-.prof{margin-top:12px;color:var(--accent);font:400 clamp(14px,1.7vw,20px)/1.2 var(--f-nombre);letter-spacing:.55em;text-transform:uppercase}
-.frase-fila{display:flex;align-items:center;justify-content:space-between;gap:28px;margin-top:24px}
-.frase{margin:0;max-width:700px}
-.frase p{margin:0;font:italic 400 clamp(22px,2.7vw,31px)/1.35 var(--f-cursiva);color:var(--fg)}
-.frase footer{margin-top:10px;color:var(--accent);font-size:14px}
-.busto{flex:none;width:clamp(120px,19vw,230px);height:clamp(150px,24vw,290px);object-fit:contain;background:#000;border-radius:0}
+/* Presentación: foto de portada, el nombre y la frase en su tarjeta */
+.presenta{display:grid;gap:14px;padding:0 0 22px}
+.portada-foto{display:block;width:100%;height:clamp(120px,19vw,200px);object-fit:cover;object-position:50% 24%;border-radius:12px}
+.nombre{margin:0;font:600 clamp(24px,3vw,32px)/1.15 var(--f-foto);color:var(--fg);text-transform:none;letter-spacing:0}
+.prof{margin-top:2px;color:var(--muted);font-size:14px}
+.frase-fila{display:flex;align-items:center;gap:16px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.frase{margin:0;order:1}
+.frase p{margin:0;font:italic 400 clamp(19px,2vw,23px)/1.35 var(--f-cursiva);color:var(--fg)}
+.frase footer{margin-top:4px;color:var(--muted);font-size:13px}
+.busto{flex:none;width:60px;height:78px;object-fit:cover;object-position:50% 30%;border-radius:8px;filter:grayscale(1)}
 
 /* Acciones rápidas y fotos */
-.inicio{display:grid;grid-template-columns:280px minmax(0,1fr);gap:22px;align-items:start}
-.acciones-rapidas{display:grid;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
-.acciones-rapidas h3{margin:0 0 4px;font:600 15px var(--f-foto);color:var(--accent)}
-.acciones-rapidas .btn{display:flex;align-items:center;gap:10px;border-radius:12px;text-align:left;white-space:normal;padding:11px 12px;background:var(--raised)}
-.mas{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-weight:700;line-height:1}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.tile{position:relative;display:block;height:150px;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:#0b121c;cursor:pointer;color:#fff;text-decoration:none}
-.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.78);transition:filter .2s,transform .3s}
-.tile:hover img,.tile:focus-visible img{filter:brightness(.95);transform:scale(1.04)}
-.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55))}
-.tile span{position:absolute;z-index:1;inset:0;display:grid;place-items:center;padding:8px;text-align:center;font:700 clamp(15px,1.45vw,20px)/1.15 var(--f-foto);text-shadow:0 2px 12px rgba(0,0,0,.8);overflow-wrap:break-word}
+.inicio{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
+.acciones-rapidas{display:grid;gap:8px}
+.acciones-rapidas h3,.nav-tit{margin:0 0 2px;font:600 15px var(--f-foto);color:var(--fg)}
+.acciones-rapidas .btn{display:flex;align-items:center;gap:10px;min-height:44px;border-radius:10px;text-align:left;white-space:normal;padding:11px 12px;background:var(--surface)}
+.mas{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;line-height:1}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;color:var(--fg);text-decoration:none;text-align:left;transition:box-shadow .2s,border-color .2s}
+.tile img{display:block;width:100%;height:108px;object-fit:cover;filter:saturate(.75)}
+.tile:hover,.tile:focus-visible{border-color:var(--accent);box-shadow:0 6px 18px rgba(40,35,20,.12)}
+.tile span{display:block;padding:10px 12px;font:600 14px/1.25 var(--f-foto);overflow-wrap:break-word}
 .t-causas img{object-position:50% 60%} .t-agenda img{object-position:45% 50%} .t-acuerdos img{object-position:70% 40%}
 .t-plantillas img{object-position:50% 30%} .t-liquidaciones img{object-position:50% 35%} .t-cobros img{object-position:50% 30%}
 .t-jurisprudencia img{object-position:50% 50%} .t-sac img{object-position:45% 35%} .t-planillas img{object-position:78% 18%} .t-legislacion img{object-position:70% 35%}
@@ -667,7 +666,7 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .juez-ref{color:var(--muted);font-size:13px;padding:8px 14px}
 
 /* Bandas de las pantallas */
-.banda{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);height:clamp(96px,14vw,150px);background:#0b121c}
+.banda{position:relative;overflow:hidden;border-radius:16px;border:1px solid var(--line);height:clamp(96px,14vw,150px);background:var(--raised)}
 .banda img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .banda::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,0) 65%)}
 .b-justicia img{object-position:50% 22%}
@@ -702,9 +701,9 @@ label.f input.falta{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 
 /* El chat con Claude es un botón flotante, no un botón del encabezado */
 #btnChat{position:fixed;right:20px;bottom:calc(var(--abajo) + 20px);z-index:8;padding:13px 22px 13px 18px;border-radius:999px;border:0;
-  display:inline-flex;align-items:center;gap:9px;background:#e8743b;color:#fff;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.6)}
+  display:inline-flex;align-items:center;gap:9px;background:#a8480f;color:#fff;font-weight:700;box-shadow:0 8px 20px rgba(60,30,10,.25)}
 #btnChat::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20stroke=%27black%27%20stroke-width=%272.6%27%20stroke-linecap=%27round%27%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2722.00%27%20y2=%2712.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2720.66%27%20y2=%2717.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2717.00%27%20y2=%2720.66%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2712.00%27%20y2=%2722.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%277.00%27%20y2=%2720.66%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%273.34%27%20y2=%2717.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%272.00%27%20y2=%2712.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%273.34%27%20y2=%277.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%277.00%27%20y2=%273.34%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2712.00%27%20y2=%272.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2717.00%27%20y2=%273.34%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2720.66%27%20y2=%277.00%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20stroke=%27black%27%20stroke-width=%272.6%27%20stroke-linecap=%27round%27%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2722.00%27%20y2=%2712.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2720.66%27%20y2=%2717.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2717.00%27%20y2=%2720.66%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2712.00%27%20y2=%2722.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%277.00%27%20y2=%2720.66%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%273.34%27%20y2=%2717.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%272.00%27%20y2=%2712.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%273.34%27%20y2=%277.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%277.00%27%20y2=%273.34%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2712.00%27%20y2=%272.00%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2717.00%27%20y2=%273.34%27/%3E%3Cline%20x1=%2712%27%20y1=%2712%27%20x2=%2720.66%27%20y2=%277.00%27/%3E%3C/svg%3E") center/contain no-repeat}
-#btnChat:hover{background:#f0834d}
+#btnChat:hover{background:#8f3d0c}
 /* Con una ficha, las plantillas o el chat abiertos, el botón flotante no tapa los botones de abajo */
 body:has(#drawer:not([hidden])) #btnChat,body:has(#drawer:not([hidden])) .fab,body.con-chat #btnChat{display:none}
 .fab{bottom:calc(var(--abajo) + 76px)}
@@ -713,8 +712,8 @@ body:has(#drawer:not([hidden])) #btnChat,body:has(#drawer:not([hidden])) .fab,bo
 @media (max-width:900px){.inicio{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .tile{height:124px}
-  .frase-fila{gap:14px}
+  .tile img{height:88px}
+  .frase-fila{gap:12px;padding:12px}
   /* En el celular las vistas son una barra fija abajo */
   #vistas{position:fixed;left:0;right:0;bottom:0;z-index:8;order:0;border-radius:0;border:0;border-top:1px solid var(--line);
     background:var(--side);padding:4px 2px calc(var(--abajo) + 4px);gap:0}
@@ -769,7 +768,7 @@ body:has(#drawer:not([hidden])) #btnChat,body:has(#drawer:not([hidden])) .fab,bo
 .tl-decreto{--tl-c:var(--info);--tl-s:var(--info-soft)}
 .tl-cedula{--tl-c:var(--violet);--tl-s:var(--violet-soft)}
 .tl-pago{--tl-c:var(--ok);--tl-s:var(--ok-soft)}
-.tl-otro{--tl-c:var(--muted);--tl-s:rgba(163,179,198,.12)}
+.tl-otro{--tl-c:var(--muted);--tl-s:var(--raised)}
 
 /* Hacer demanda (Nueva causa): tipo, archivos adjuntos y cuota en mora */
 .demanda .seg{margin:8px 0 12px;max-width:340px}
