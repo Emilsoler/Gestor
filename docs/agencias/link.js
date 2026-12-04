@@ -1,6 +1,6 @@
 // La «Opción 3 · Enviale este link» del recuadro Documentación del cliente (migración 0062). Solo aparece en la cuenta que
 // tiene la función habilitada: la función `docs-cliente` es la que decide.
-import { PEDIBLES } from './pedido.js?v=20261204b';
+import { PEDIBLES } from './pedido.js?v=20261204c';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const nuevo = (consulta) => ({ consulta, listo: false, habilitado: false, pedido: null, url: '', agencia: '', eligiendo: false, items: null, ocupado: false, error: '' });

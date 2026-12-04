@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from '../../docs/vendor/pdf-lib.js';
-import { datosDeSolicitud, textoVencimientos, faltanFormularios, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, sumarDias, MUTUAL } from '../../docs/agencias/master/prendaforms.js';
+import { montoDelContrato, datosDeSolicitud, textoVencimientos, faltanFormularios, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, sumarDias, MUTUAL } from '../../docs/agencias/master/prendaforms.js';
 
 const sol = { denominacion: 'PEREZ JUAN CARLOS', cuit: '20123456786', monto: 4200000, cuotas: 24, cuota: 301500.5, tasa: 5, vehiculo: 'FIAT CRONOS 1.3 DRIVE', anio: 2021,
   datos: { dni: '12345678', domicilio: 'San Martín 450, Bell Ville', estado_civil: 'casado', actividad: 'Comerciante' } };
@@ -91,4 +91,10 @@ test('la provincia del deudor se pide solo para el Formulario 03, no para los co
   const p = datosDeSolicitud(sol, '2026-11-24');
   assert.ok(!faltanFormularios(p).includes('Deudor: provincia'));
   assert.ok(faltanFormularios(p, { soloF03: true }).includes('Deudor: provincia'));
+});
+
+test('el monto impreso es cuotas × valor de la cuota, no el capital solicitado', () => {
+  const p = datosDeSolicitud({ denominacion: 'PEREZ JUAN', monto: 3000000, cuotas: 12, cuota: 396360, datos: {} }, '2026-12-04');
+  assert.equal(montoDelContrato(p), 4756320);
+  assert.equal(montoDelContrato({ ...p, cuota: 0 }), 0);
 });

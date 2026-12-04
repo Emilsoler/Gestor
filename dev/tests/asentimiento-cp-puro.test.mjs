@@ -16,7 +16,7 @@ const sol = { denominacion: 'PEREZ JUAN CARLOS', monto: 15242800, cuotas: 24, cu
 test('el asentimiento toma lo que cargó la agencia y deja en blanco lo que no está', () => {
   const p = datosDeSolicitud(sol, '2026-11-27');
   const x = datosAsentimiento(p);
-  assert.equal(x.monto, '$15.242.800,00'); assert.equal(x.dni, '22.333.444'); assert.equal(x.fecha, 'lunes, 10 de mayo de 2010');
+  assert.equal(x.monto, '$24.000.000,00'); assert.equal(x.dni, '22.333.444'); assert.equal(x.fecha, 'lunes, 10 de mayo de 2010');
   assert.equal(textoAsentimiento(x).comparece, 'En mi carácter de cónyuge de PEREZ JUAN CARLOS, por matrimonio contraído en Bell Ville, en el día lunes, 10 de mayo de 2010.');
   const textos = textoAsentimiento(x);
   assert.ok(!/COMPRE/.test(textos.asiento) && textos.asiento.includes('A) VENDA; B) GRAVE'));

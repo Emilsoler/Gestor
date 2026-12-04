@@ -2,7 +2,7 @@
 // El texto es el del modelo que usa la Mutual. A diferencia de los formularios del Registro, es una hoja completa
 // (texto y datos) que se imprime en papel común. Lo que no se sabe queda como una línea en blanco: no se inventa nada.
 // Las firmas (cónyuge y quienes certifican) quedan vacías.
-import { fechaLarga } from './prendaforms.js?v=20261204b';
+import { fechaLarga, montoDelContrato } from './prendaforms.js?v=20261204c';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -25,7 +25,7 @@ const importe = (n) => (Number(n) > 0 ? `$${Number(n).toLocaleString('es-AR', { 
 export function datosAsentimiento(p) {
   const d = p.deudor || {}, c = p.conyuge || {}, v = p.vehiculo || {}, a = p.asentimiento || {};
   return {
-    acreedor: limpio(p.acreedor?.nombre), deudor: limpio(d.nombre), monto: importe(p.monto),
+    acreedor: limpio(p.acreedor?.nombre), deudor: limpio(d.nombre), monto: importe(montoDelContrato(p)),
     lugar: limpio(a.lugar), fecha: fechaConDia(a.fecha),
     marca: limpio(v.marca), modelo: limpio(v.modelo), anio: limpio(v.anio), motor: limpio(v.motor), marcaMotor: limpio(v.marcaMotor),
     chasis: limpio(v.chasis), marcaChasis: limpio(v.marcaChasis), dominio: limpio(v.dominio),

@@ -2,14 +2,14 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261204b';
-import { icono, rotuloMenu } from '../iconos.js?v=20261204b';
+import { esLogo, iniciales } from '../perfil.js?v=20261204c';
+import { icono, rotuloMenu } from '../iconos.js?v=20261204c';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261204b';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor } from './prendaforms.js?v=20261204b';
-import { faltanAsentimiento } from './asentimiento.js?v=20261204b';
-import { htmlEstadisticas } from './estadisticas.js?v=20261204b';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261204c';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261204c';
+import { faltanAsentimiento } from './asentimiento.js?v=20261204c';
+import { htmlEstadisticas } from './estadisticas.js?v=20261204c';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -215,7 +215,7 @@ function solicitud(x, A, est, notas) {
 const OPC_EC = [['', '—'], ['soltero', 'Soltero/a'], ['casado', 'Casado/a'], ['viudo', 'Viudo/a'], ['divorciado', 'Divorciado/a']];
 // [ruta dentro de los datos, rótulo, tipo (t texto, d fecha, n número, s lista, c casilla)]
 const GEN_PRENDA = [
-  ['Datos del contrato', [['fecha', 'Fecha', 'd'], ['lugar', 'Lugar', 't'], ['monto', 'Monto del crédito ($)', 'n']]],
+  ['Datos del contrato', [['fecha', 'Fecha', 'd'], ['lugar', 'Lugar', 't'], ['cuotas', 'Cantidad de cuotas', 'n'], ['cuota', 'Valor de la cuota ($)', 'n']]],
   ['Deudor', [['deudor.nombre', 'Apellido y nombre', 't'], ['deudor.dni', 'DNI', 't'], ['deudor.nacionalidad', 'Nacionalidad', 't'], ['deudor.nacimiento', 'Fecha de nacimiento', 'd'], ['deudor.estadoCivil', 'Estado civil', 's'], ['conyuge.nombre', 'Cónyuge (si es casado/a)', 't'],
     ['deudor.calle', 'Calle', 't'], ['deudor.numero', 'Número', 't'], ['deudor.piso', 'Piso', 't'], ['deudor.dep', 'Depto.', 't'], ['deudor.cp', 'Código postal', 't'], ['deudor.localidad', 'Localidad', 't'], ['deudor.partido', 'Departamento', 't'], ['deudor.provincia', 'Provincia', 't']]],
   ['Vehículo (del título del automotor)', [['vehiculo.dominio', 'Dominio', 't'], ['vehiculo.marca', 'Marca', 't'], ['vehiculo.tipo', 'Tipo', 't'], ['vehiculo.modelo', 'Modelo', 't'], ['vehiculo.marcaMotor', 'Marca del motor', 't'], ['vehiculo.motor', 'N° de motor', 't'], ['vehiculo.marcaChasis', 'Marca del chasis', 't'], ['vehiculo.chasis', 'N° de chasis', 't']]],
@@ -224,7 +224,7 @@ const GEN_PRENDA = [
 const GEN_ASENTIMIENTO = ['Asentimiento conyugal (sale junto con la PRENDA, en otro PDF)', [['asentimiento.lugar', 'Lugar del matrimonio', 't'], ['asentimiento.fecha', 'Fecha del matrimonio', 'd'], ['conyuge.dni', 'DNI del cónyuge', 't'], ['conyuge.domicilio', 'Domicilio del cónyuge', 't'], ['vehiculo.anio', 'Año del vehículo', 't']]];
 // El tercer elemento (true) deja el grupo plegado: son datos que casi siempre son los mismos y vienen ya cargados.
 const GEN_CONTRATOS = [
-  ['Datos del contrato', [['fecha', 'Fecha', 'd'], ['lugar', 'Lugar', 't'], ['monto', 'Monto del crédito ($)', 'n'], ['cuotas', 'Cantidad de cuotas', 'n'], ['cuota', 'Valor de la cuota ($)', 'n'], ['tna', 'Interés anual (TNA %)', 'n']]],
+  ['Datos del contrato', [['fecha', 'Fecha', 'd'], ['lugar', 'Lugar', 't'], ['cuotas', 'Cantidad de cuotas', 'n'], ['cuota', 'Valor de la cuota ($)', 'n'], ['tna', 'Interés anual (TNA %)', 'n']]],
   ['Condiciones fijas (ya cargadas: tocá para cambiarlas)', [['primerVto', 'Vencimiento de la primera cuota (hoy + 37 días)', 'd'],
     ['clase', 'Prenda', 's:clase'], ['pagares', 'Pagarés', 's:pagares'], ['concepto', 'Concepto de la deuda', 't'], ['lugarPago', 'Lugar de pago', 't'], ['inspeccion', 'Derechos de inspección del acreedor', 't'], ['gravamenes', 'Gravámenes', 't'],
     ['punitorioAnual', 'Interés punitorio anual (original)', 'n'], ['punitorioMensual', 'Interés punitorio mensual (copia)', 'n'], ['basePct', '% de la deuda como base (copia)', 'n']], true],
@@ -292,7 +292,9 @@ export function htmlFaltanGen(g) {
   const f = faltanFormularios({ ...conDomicilioDelDeudor(g.p), vencimientos: g.p.vencimientos || textoVencimientos(g.p) }, { soloF03: g.tipo === 'prenda' });
   const a = g.tipo === 'prenda' && g.p.deudor?.estadoCivil === 'casado' ? faltanAsentimiento(g.p) : [];
   const aviso = (t, xs) => (xs.length ? `<p class="aviso-chico" role="status"><b>${t}:</b> ${esc(xs.join(', '))}.</p>` : '');
-  return f.length || a.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) : '<p class="hint m0">No falta ningún dato.</p>';
+  const total = montoDelContrato(g.p);
+  const monto = total ? `<p class="m0" role="status">Monto que sale impreso (cuotas × valor de la cuota): <b>$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>` : '';
+  return monto + (f.length || a.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) : '<p class="hint m0">No falta ningún dato.</p>');
 }
 
 /**

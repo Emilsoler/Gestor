@@ -11,7 +11,7 @@
 // escritura pública del Registro).
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js; MIT), cargada recién al pedir el PDF. Nada sale de la app.
-import { deptoDe } from '../cp.js?v=20261204b';
+import { deptoDe } from '../cp.js?v=20261204c';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 
 let lib = null;
@@ -171,12 +171,22 @@ const num = (n) => (n === '' || n == null ? '' : String(n));
 const guion = (v) => String(v ?? '').trim() === '-';
 const pct = (n) => (n === '' || n == null ? '' : `${String(n).replace('.', ',')}`);
 
+/**
+ * El monto que se imprime en el Formulario 03, los contratos y el asentimiento: cantidad de cuotas × valor de la cuota,
+ * no el capital solicitado (pedido de la persona, 04/12/2026). Sin alguno de los dos datos da 0: sale en blanco.
+ */
+export function montoDelContrato(p) {
+  const n = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
+  const total = Math.round(n(p.cuotas) * n(p.cuota) * 100) / 100;
+  return total > 0 ? total : 0;
+}
+
 /** Lo que falta para que los formularios salgan completos, por su nombre. No bloquea: lo que falta queda en blanco. */
 export function faltanFormularios(p, { soloF03 = false } = {}) {
   const f = [];
   const pide = (ok, nombre) => { if (!ok) f.push(nombre); };
   pide(p.fecha, 'Fecha'); pide(p.lugar, 'Lugar');
-  pide(p.monto > 0, 'Monto del crédito'); pide(p.modalidad, 'Préstamo o saldo de precio');
+  pide(montoDelContrato(p) > 0, 'Monto (cantidad y valor de las cuotas)'); pide(p.modalidad, 'Préstamo o saldo de precio');
   if (!soloF03) {
     pide(p.cuotas > 0, 'Cantidad de cuotas'); pide(p.cuota > 0, 'Valor de la cuota'); pide(p.tna > 0 || guion(p.tna), 'Interés anual (TNA)');
     pide(p.clase, 'Prenda fija o flotante'); pide(p.pagares, 'Con o sin pagarés'); pide(p.concepto, 'Concepto de la deuda');
@@ -272,8 +282,9 @@ export async function armarFormularios(p, { dx = 0, dy = 0, hoy = '', fondos = n
   const nac = partes(de.nacimiento), finsc = partes(ac.fechaInscripcion);
   const edad = edadDe(de.nacimiento, hoyISO);
   const descripcionBien = v.descripcion || [v.tipo, v.marca, v.modelo, v.anio && `año ${v.anio}`, v.marcaMotor && `motor ${v.marcaMotor}`, v.motor && `N° ${v.motor}`, v.marcaChasis && `chasis ${v.marcaChasis}`, v.chasis && `N° ${v.chasis}`, v.dominio && `dominio ${v.dominio}`].filter(Boolean).join(', ');
-  const montoTxt = p.monto > 0 ? `$ ${cifra(p.monto)}` : '';
-  const letras = p.monto > 0 ? `Pesos ${enLetras(p.monto)}` : '';
+  const total = montoDelContrato(p);
+  const montoTxt = total > 0 ? `$ ${cifra(total)}` : '';
+  const letras = total > 0 ? `Pesos ${enLetras(total)}` : '';
   const interes = p.tna > 0 ? pct(+(+p.tna).toFixed(2)) : guion(p.tna) ? '-' : '';
   const lugarDia = p.lugar && fp ? `${p.lugar}, ${fp.d} de ${MESES[fp.m - 1]}` : p.lugar || '';
   const mesAnio = fp ? String(fp.a) : '';
