@@ -14,6 +14,9 @@
   h1,h2,h3{font-family:var(--f-titulo);font-weight:700}
   h2{font:italic 800 25px/1.05 var(--f-titulo);text-transform:uppercase}
   h3{font-size:17px}
+  /* «Documentación del cliente», del tamaño del título del paso (pedido de la persona del 04/12/2026). */
+  .doc-titulo{font:italic 800 25px/1.05 var(--f-titulo);text-transform:uppercase}
+  .opcion-t{font:800 20px/1.15 var(--f-titulo);text-transform:uppercase;letter-spacing:.2px}
   .mono,.destacado .cifra,.cuota-grande b,td.num,th.num,.monto-calc,.gastos-det summary b{font-family:var(--f-body);font-variant-numeric:tabular-nums}
 
   /* Encabezado grande: se va con la página; la franja fina (.mini) lo reemplaza. */

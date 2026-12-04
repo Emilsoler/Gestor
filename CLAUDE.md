@@ -1402,6 +1402,14 @@ con la misma hoja de «Nuevo crédito» (`docs/agencias/hoja.js`, que comparten 
 `#hojaPanel`, fuera de `main` (que no se imprime). La de «Vehículos» lleva lo mismo que su WhatsApp (monto, 12 y 24 cuotas) más la
 foto si la hay: sin precio ni 45 %.
 
+### Paso 4 · Documentación ordenado (04/12/2026, pedido de la persona)
+
+Reemplaza lo que digan las notas anteriores sobre el orden del paso 4. Arriba va el recuadro «Documentación del cliente» (título del
+tamaño del «4 · Documentación», `.doc-titulo`) con tres opciones en grande y negrita (`.opcion-t`): **Opción 1 · Adjuntá o arrastrá los
+archivos aquí** (la canasta), **Opción 2 · Sacale fotos** (los botones de cámara) y **Opción 3 · Enviale este link** (el link para el
+cliente, solo en las cuentas con `link_cliente`; su botón dice «Armar el link»). Después, el checklist. **Se sacó el recuadro «Recordá que
+para aprobar el crédito necesitamos…»** (`REQUISITOS`): no volver a sumarlo sin que lo pida.
+
 ### «Link para el cliente» (migración 0062, pedido de la persona del 03/12/2026; a prueba solo en la cuenta «Emiliano Soler»)
 
 En el paso 4 · Documentación, antes de la lista, la agencia genera un enlace (`docs/agencias/cliente/#t=…`) para que el cliente

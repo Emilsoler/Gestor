@@ -1,6 +1,6 @@
-// El recuadro «También podés pedirle al cliente…» del paso Documentación (migración 0062). Solo aparece en la cuenta que
+// La «Opción 3 · Enviale este link» del recuadro Documentación del cliente (migración 0062). Solo aparece en la cuenta que
 // tiene la función habilitada: la función `docs-cliente` es la que decide.
-import { PEDIBLES } from './pedido.js?v=20261203e';
+import { PEDIBLES } from './pedido.js?v=20261204a';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const nuevo = (consulta) => ({ consulta, listo: false, habilitado: false, pedido: null, url: '', agencia: '', eligiendo: false, items: null, ocupado: false, error: '' });
@@ -39,11 +39,11 @@ export function htmlLink() {
     cuerpo += `<p class="m0"><b>¿Qué tiene que subir el cliente?</b></p>${ctx.pedibles().map((k) => `<label class="check"><input type="checkbox" data-linkitem="${k}" ${L.items.has(k) ? 'checked' : ''}> ${esc(PEDIBLES[k])}</label>`).join('')}
       <div class="acciones"><button class="btn primario" type="button" data-link="generar" ${off}>Generar link</button></div>`;
   } else {
-    cuerpo += `<div class="acciones"><button class="btn ${p ? '' : 'primario'}" type="button" data-link="elegir" ${off}>${p ? 'Generar un link nuevo' : 'Enviale este link'}</button>
+    cuerpo += `<div class="acciones"><button class="btn ${p ? '' : 'primario'}" type="button" data-link="elegir" ${off}>${p ? 'Generar un link nuevo' : 'Armar el link'}</button>
       ${p ? `<button class="btn" type="button" data-link="ver" ${off}>Actualizar</button>` : ''}${p?.estado === 'abierto' ? `<button class="btn" type="button" data-link="anular" ${off}>Anular link</button>` : ''}</div>`;
   }
-  return `<div class="link-cliente"><p class="m0"><b>También podés pedirle al cliente que adjunte la documentación.</b></p>
-    <p class="hint m0">El link sirve para este cliente y vence en 48 horas. Para entrar le pide los últimos 3 números de su ${ctx.juridica() ? 'CUIT' : 'DNI'}.</p>
+  return `<div class="link-cliente"><p class="opcion-t m0">Opción 3 · Enviale este link</p>
+    <p class="hint m0">El cliente adjunta él mismo la documentación desde su celular. El link sirve para este cliente y vence en 48 horas. Para entrar le pide los últimos 3 números de su ${ctx.juridica() ? 'CUIT' : 'DNI'}.</p>
     ${cuerpo}${L.error ? `<p class="aviso m0" role="alert">${esc(L.error)}</p>` : ''}</div>`;
 }
 

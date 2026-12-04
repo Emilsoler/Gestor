@@ -12,14 +12,14 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261203e';
-import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261203e';
-import { htmlHoja, imprimir } from './hoja.js?v=20261203e';
-import { iniciarChat, apagarChat } from './chat.js?v=20261203e';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261203e';
-import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261203e';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261203e';
-import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261203e';
+import { esLogo, iniciales } from './perfil.js?v=20261204a';
+import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261204a';
+import { htmlHoja, imprimir } from './hoja.js?v=20261204a';
+import { iniciarChat, apagarChat } from './chat.js?v=20261204a';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261204a';
+import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261204a';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261204a';
+import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261204a';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -29,7 +29,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261203e')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261204a')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -986,30 +986,6 @@ function htmlRelacion() {
     ${asociado}`;
 }
 
-/** Lo que la Mutual necesita para aprobar el crédito (texto pedido por la persona, 20/11/2026). */
-const REQUISITOS_PERSONA = `<p class="m0"><b>Recordá que para aprobar el crédito necesitamos estos archivos (PDF o fotos):</b></p>
-  <ol class="requisitos">
-    <li>Foto de DNI (ambos lados)</li>
-    <li>Foto de un impuesto o servicio para constatar el domicilio</li>
-    <li>A) En caso de ser empleado en relación de dependencia: últimos 3 recibos de sueldo.<br>
-      B) En caso de ser monotributista: constancia de inscripción y últimos 3 pagos.<br>
-      C) En caso de ser responsable inscripto: constancia de inscripción, últimas 3 DDJJ de IVA y última DDJJ de Ganancias.</li>
-    <li>Título del automotor</li>
-  </ol>
-  <p class="hint m0">Cada archivo puede pesar hasta 10 MB (las fotos se achican solas).</p>`;
-const REQUISITOS_EMPRESA = `<p class="m0"><b>Recordá que para aprobar el crédito necesitamos estos archivos (PDF o fotos):</b></p>
-  <ol class="requisitos">
-    <li>Foto del DNI del representante (ambos lados)</li>
-    <li>Foto de un impuesto o servicio que acredite la sede social</li>
-    <li>Constancia de inscripción, últimas 3 DDJJ de IVA y última DDJJ de Ganancias</li>
-    <li>Título del automotor</li>
-    __NOASOC__
-  </ol>
-  <p class="hint m0">Cada archivo puede pesar hasta 10 MB (las fotos se achican solas).</p>`;
-const requisitos = () => (juridica()
-  ? REQUISITOS_EMPRESA.replace('__NOASOC__', asociadoDe(S.sol) === false ? `<li>Por no ser asociada: ${DOCS_NO_ASOCIADA.map((t) => t.charAt(0).toLowerCase() + t.slice(1)).join(', ')}.</li>` : '')
-  : REQUISITOS_PERSONA);
-
 /** Lista que tilda la propia agencia a medida que sube cada documento. No mira los archivos ni se guarda: es solo una ayuda para no olvidarse. */
 const INGRESOS_LISTA = {
   dependencia: ['Recibos de sueldo'],
@@ -1031,7 +1007,7 @@ function htmlCamara(xs) {
     const n = xs.filter((x) => x.tipo === t.k).length;
     return `<label class="camara-btn ${n ? 'hecho' : ''}"><span class="camara-ico" aria-hidden="true">${n ? '✅' : '📷'}</span><span>${esc(t.t)}${n > 1 ? ` (${n})` : ''}</span><input class="oculto" type="file" accept="image/*" capture="environment" data-camara="${t.k}" aria-label="Sacar foto: ${esc(t.t)}"></label>`;
   }).join('');
-  return `<div class="camara"><p class="m0"><b>Opción 1 · Sacale las fotos ahora</b> <span class="hint">Tocá el botón del documento, sacale la foto y queda cargada. Si necesitás más fotos del mismo documento (por ejemplo, varios recibos), tocá el botón otra vez.</span></p>
+  return `<div class="camara"><p class="opcion-t m0">Opción 2 · Sacale fotos</p><p class="hint m0">Tocá el botón del documento, sacale la foto y queda cargada. Si necesitás más fotos del mismo documento (por ejemplo, varios recibos), tocá el botón otra vez.</p>
     <div class="camara-grid">${botones}</div>
     </div>`;
 }
@@ -1042,10 +1018,12 @@ function casillero(slot) {
   const lleno = xs.length >= d.max;
   const etq = xs.length ? `<span class="etq ok">${xs.length} ${xs.length === 1 ? 'archivo' : 'archivos'}</span>` : '<span class="etq">Sin adjuntar</span>';
   return `<div class="doc" id="doc-${slot}">
-    <div class="card-cab"><b>${esc(d.titulo)}</b>${etq}</div>
+    <div class="card-cab"><h3 class="doc-titulo">${esc(d.titulo)}</h3>${etq}</div>
+    ${lleno || L.enviando ? '' : `<div class="opcion"><p class="opcion-t m0">Opción 1 · Adjuntá o arrastrá los archivos aquí</p>
+    <p class="hint m0">Si ya tenés las fotos o los PDF guardados, tocá + Elegir archivos (podés elegir varios a la vez) o arrastralos hasta acá. Cada archivo puede pesar hasta 10 MB (las fotos se achican solas).</p>
+    <label class="canasta" data-canasta="${slot}"><span class="canasta-t">Arrastrá los archivos acá</span><span class="canasta-btn" aria-hidden="true">+ Elegir archivos</span><input class="oculto" type="file" accept="application/pdf,image/*" multiple data-slot="${slot}"></label></div>`}
     ${lleno || L.enviando ? '' : htmlCamara(xs)}
-    ${lleno || L.enviando ? '' : `<p class="m0"><b>Opción 2 · Subí archivos</b> <span class="hint">Si ya tenés las fotos o los PDF guardados, tocá el botón + Elegir archivos (podés elegir varios a la vez) o arrastralos hasta acá.</span></p>
-    <label class="canasta" data-canasta="${slot}"><span class="canasta-t">Arrastrá los archivos acá</span><span class="canasta-btn" aria-hidden="true">+ Elegir archivos</span><input class="oculto" type="file" accept="application/pdf,image/*" multiple data-slot="${slot}"></label>`}
+    ${L.enviando ? '' : htmlLink()}
     ${lleno ? `<p class="hint m0">Llegaste al máximo de ${d.max} archivos.</p>` : ''}
     ${xs.length ? `<ul class="doc-lista">${xs.map((x, i) => `<li><span class="doc-nombre">${esc(x.nombre)}</span><span class="hint">${tamano(x.file.size)}</span><button class="btn chico" type="button" data-quitar="${slot}" data-i="${i}" ${L.enviando ? 'disabled' : ''}>Quitar</button></li>`).join('')}</ul>` : ''}
   </div>`;
@@ -1071,8 +1049,6 @@ function vistaSolicitud() {
   const v = (k) => esc(L[k] ?? '');
   const dniCuit = dniDelCuit(S.bcra?.cuit), dni = soloDigitos(L.dni);
   if (!MOSTRADOR) html += `<section class="card no-imprimir"><h2>4 · Documentación</h2>
-    ${htmlLink()}
-    <div class="requisitos-caja">${requisitos()}</div>
     ${casillero('documentacion')}
     ${checklistArchivos(L)}
   </section>`;
