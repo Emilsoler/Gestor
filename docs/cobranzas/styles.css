@@ -916,6 +916,10 @@ body:has(#drawer:not([hidden])) #btnClaudeWeb,body:has(#menu:not([hidden])) #btn
 .tabla td.cuota-acc{text-align:right;white-space:nowrap}
 .tabla tr.cuota-abre td{padding:4px 0 12px;white-space:normal}
 .tabla-plan .solo-cel{display:none}
+.tabla-ed input[type=date]{max-width:100%;padding:6px 8px;font-size:13px}
+.ed-pagos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ed-pago{display:grid;gap:8px;border:1px solid var(--line-soft);border-radius:var(--r-s);padding:12px}
+@media (max-width:640px){.tabla.tabla-ed{min-width:0}.tabla-ed th,.tabla-ed td{padding-left:3px;padding-right:3px}.tabla-ed input.imp-cuota{width:96px}.tabla-ed input[type=date]{width:128px}}
 .cuota-pago{display:grid;gap:10px;background:var(--surface);border:1px solid rgba(166,224,126,.35);border-radius:var(--r-s);padding:12px}
 @media (max-width:640px){
   .tabla.tabla-plan{min-width:0}

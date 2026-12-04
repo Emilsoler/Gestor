@@ -189,6 +189,54 @@ export function aplicarAcuerdo(d, { id, fecha, cuotas, cada = 'mes', caducidad =
   return plan;
 }
 
+/** Si un pago tiene la imputación que sale sola del plan (la de «Pagó» y «Repartir como el plan»). */
+export function imputadoComoPlan(pago, base = {}) {
+  const igual = imputacionDelPlan(totalPago(pago), base), tiene = Object.entries(pago.imp || {}).filter(([, v]) => centavos(v) > 0);
+  return tiene.length === Object.keys(igual).length && tiene.every(([k, v]) => centavos(v) === centavos(igual[k] || 0));
+}
+
+/**
+ * Guardar la edición de un acuerdo vigente en el deudor `d` (lo modifica). `cuotas` es la lista completa como
+ * queda: `{antes, vto, importe}` (`antes`: el número que tenía; null, cuota nueva). Se numeran en el orden de la
+ * lista. `pagos` trae solo los pagos del plan que cambian: `{id, borrar}` o `{id, fecha, imp, medio, recibo, cuota}`
+ * (`cuota`: el número que tenía antes la cuota a la que va, 0 el anticipo, null en orden). Un pago atado a una
+ * cuota que se quita pasa a cubrir en orden. En un acuerdo directo la deuda son sus cuotas: cambian con él.
+ */
+export function editarAcuerdo(d, planId, { fecha, caducidad, nota, anticipo = 0, anticipoVto = '', cuotas, pagos = [], idCuota }) {
+  const p = (d.planes || []).find((x) => x.id === planId && x.estado === 'vigente');
+  if (!p) return null;
+  const nuevas = cuotas.map((q, k) => ({ n: k + 1, vto: q.vto, importe: pesos(centavos(q.importe)) }));
+  const numero = new Map(cuotas.map((q, k) => [q.antes, k + 1]).filter(([a]) => a != null));
+  const conAnticipo = !p.directo && centavos(anticipo) > 0;
+  const destino = (antes) => (antes === 0 ? (conAnticipo ? 0 : null) : numero.get(antes) ?? null);
+  const cambios = new Map(pagos.map((x) => [x.id, x]));
+  d.pagos = (d.pagos || []).filter((g) => !(g.plan === planId && cambios.get(g.id)?.borrar)).map((g) => {
+    if (g.plan !== planId) return g;
+    const c = cambios.get(g.id);
+    const va = c ? c.cuota : entero(g.cuota);
+    const nuevo = c ? { ...g, fecha: c.fecha, imp: c.imp, medio: c.medio, recibo: c.recibo } : { ...g };
+    const n = va == null ? null : destino(va);
+    if (n == null) delete nuevo.cuota; else nuevo.cuota = n;
+    return nuevo;
+  });
+  Object.assign(p, { fecha, caducidad: Math.max(1, Math.trunc(+caducidad) || 2), nota, cuotas: nuevas, n: nuevas.length, primer_vto: nuevas[0]?.vto || '' });
+  if (p.directo) {
+    const suyas = (d.cuotas || []).filter((q) => q.plan === planId), previa = new Map(suyas.map((q) => [entero(q.n), q]));
+    const deuda = cuotas.map((q, k) => ({
+      ...(q.antes != null && previa.get(q.antes) ? previa.get(q.antes) : { id: idCuota(), op: '', doc: '', plan: planId }),
+      n: k + 1, de: nuevas.length, vto: nuevas[k].vto, importe: nuevas[k].importe,
+    }));
+    d.cuotas = [...(d.cuotas || []).filter((q) => q.plan !== planId), ...deuda];
+    p.deuda = pesos(nuevas.reduce((a, q) => a + centavos(q.importe), 0));
+    p.base = { ...p.base, capital: p.deuda };
+    // Lo imputado «como el plan» en un acuerdo directo es todo capital: no hay nada que repartir de nuevo.
+  } else {
+    p.anticipo = conAnticipo ? pesos(centavos(anticipo)) : 0;
+    p.anticipo_vto = conAnticipo ? anticipoVto : '';
+  }
+  return p;
+}
+
 /**
  * Cómo va un plan: lo pagado (los pagos que lo nombran) se aplica en orden al anticipo y a las
  * cuotas. Una cuota está atrasada si pasaron más de `gracia` días de su vencimiento sin cubrirla.

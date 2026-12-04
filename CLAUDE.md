@@ -503,13 +503,17 @@ una está adentro de la otra), `config.js`, `vendor/`, las tipografías, `liquid
   Cumplido: el deudor queda Cancelado.
   **Importes editables** (pedido de la persona, nov 2026): al armar el plan, «Importe de cada cuota» fija todas y cada cuota de la
   tabla es un campo (`f.plan.cuota` y `f.plan.imp`, aplicados en `borradorPlan`; lo escrito manda sobre la cuenta y la suma puede
-  diferir de lo financiado, la app lo avisa). En un plan vigente, «Editar importes de las cuotas» (`guardarImportesPlan`) cambia solo
-  los importes y anota una gestión. Desde el listado, «Eliminar» en cada fila borra al deudor (con confirmación en la fila).
+  diferir de lo financiado, la app lo avisa). En un plan vigente, «Editar acuerdo» (pedido de la persona del 04/12/2026; reemplaza a «Editar
+  importes de las cuotas») cambia fecha, caducidad, nota, anticipo (no en un acuerdo directo), las cuotas (importe, vencimiento,
+  agregar y quitar; se renumeran) y los pagos del plan (fecha, monto, a qué cuota van, medio, recibo, eliminar) y anota una gestión.
+  La cuenta está en `editarAcuerdo` (`calculo.js`); la pantalla, en `editarAcuerdoHtml` y `guardarEdicion`. Un pago «como el plan» se
+  vuelve a repartir solo si cambia su monto; uno imputado a mano se edita rubro por rubro. Si el plan cambió desde otro lugar
+  mientras se editaba, no se guarda. Desde el listado, «Eliminar» en cada fila borra al deudor (con confirmación en la fila).
 - **Acuerdo directo** («Cargar acuerdo», pedido de la persona del 30/11/2026: sin indicar antes una deuda): deudor (existente o nuevo),
   cantidad de cuotas, monto (de cada cuota o total) y vencimientos, editables cuota por cuota. Se abre desde el encabezado, Inicio,
   Planes y la ficha («Cargar acuerdo ya cerrado»). Cuentas en `cuotasAcuerdo` y `aplicarAcuerdo` (`calculo.js`). Si el deudor no
   debe nada, el plan lleva `directo: true` y las mismas cuotas se agregan a `deudores.cuotas` marcadas con `plan: <id>` (son la deuda
-  original: pagos, caída, liquidación y pase a juicio no cambian). Anularlo sin pagos saca esas cuotas; editar sus importes cambia las
+  original: pagos, caída, liquidación y pase a juicio no cambian). Anularlo sin pagos saca esas cuotas; editarlo cambia las
   dos listas. Si ya tenía deuda, no se agregan cuotas: el acuerdo queda sobre esa deuda. Un deudor nuevo toma el interés de Ajustes
   (corre solo sobre cuotas vencidas). Por SQL, respetar la misma forma.
 - **«Pagó» en cada cuota del plan** (pedido de la persona del 30/11/2026: imputar directo a la cuota, como en los acuerdos del

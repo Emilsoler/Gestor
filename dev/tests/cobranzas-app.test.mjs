@@ -565,6 +565,40 @@ test('cargar un acuerdo directo: deudor nuevo, cuotas, monto y vencimientos', as
   await toast(page, 'Pago eliminado');
   await page.waitForSelector('tr[data-cuota-n="2"] [data-a="cuota-pago"]');
   assert.equal(deudorDe('PRUEBA ACUERDO DIRECTO').pagos.length, 0);
+  // «Editar acuerdo»: vencimientos, importes, cuotas y pagos.
+  await page.click('tr[data-cuota-n="1"] [data-a="cuota-pago"]');
+  await page.click('[data-a="cuota-guardar"]');
+  await page.waitForSelector('tr[data-cuota-n="1"] [data-que="cuota:1"]');
+  await page.click('[data-a="plan-editar"]');
+  await page.fill('[data-k="f.ed.cuotas.0.vto"]', dia(12));
+  await page.fill('[data-k="f.ed.cuotas.1.importe"]', '175000');
+  await page.click('[data-a="ed-agregar"]');
+  assert.match(norm(await page.textContent('#edTotal')), /4 cuotas por \$ 725\.000/);
+  await page.fill('[data-k="f.ed.pagos.0.monto"]', '90000');
+  await page.selectOption('[data-k="f.ed.pagos.0.cuota"]', '2');
+  if (process.env.CAPTURAS) {
+    await page.screenshot({ path: process.env.CAPTURAS + '/editar.png', animations: 'disabled' });
+    await page.locator('.ed-pagos').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.CAPTURAS + '/editar-pagos.png', animations: 'disabled' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.tabla-ed').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.CAPTURAS + '/editar-celular.png', animations: 'disabled' });
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.ed-acuerdo input, .ed-acuerdo select, .ed-acuerdo button')].every((e) => e.getBoundingClientRect().right <= innerWidth + 1)), 'la edición entra en el celular');
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  await page.click('[data-a="ed-guardar"]');
+  await toast(page, 'Cambios guardados');
+  d = deudorDe('PRUEBA ACUERDO DIRECTO');
+  assert.deepEqual(d.planes[0].cuotas.map((c) => c.importe), [150000, 175000, 200000, 200000]);
+  assert.equal(d.planes[0].cuotas[0].vto, dia(12));
+  assert.deepEqual(d.cuotas.map((c) => c.importe), [150000, 175000, 200000, 200000]);
+  assert.deepEqual(d.pagos.map((p) => [p.cuota, p.imp.capital]), [[2, 90000]]);
+  await page.click('[data-a="plan-editar"]');
+  await page.click('[data-a="ed-pago-borrar"]');
+  await page.click('[data-a="ed-guardar"]');
+  await toast(page, 'Cambios guardados');
+  await page.waitForSelector('[data-que="anular"]');
+  assert.equal(deudorDe('PRUEBA ACUERDO DIRECTO').pagos.length, 0);
   // Anularlo sin pagos no deja deuda.
   await page.click('[data-que="anular"]');
   await page.click('[data-a="plan-anular"]');

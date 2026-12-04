@@ -14,7 +14,7 @@ import {
 import { nuevaRefi, vto1Efectivo, estadoRefi, htmlEstadoRefi, htmlPlanRefi, datosCaso, restaurarCaso } from './refinanciacion.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, valorDeReferencia, htmlSimulador, htmlSimuladorManual, estadoSimuladorManual, htmlSimulacion, estadoSimulador, GASTOS_DEFECTO } from './vehiculos.js';
 import {
-  liquidar, resumen, armarPlan, cuotasAcuerdo, aplicarAcuerdo, imputacionDelPlan, estadoPlan, planVigente, sumarMeses, totalPago, TRAMOS, tramoDe, CADAS, nombrePropio, detalleCuotas, ES_FECHA,
+  liquidar, resumen, armarPlan, cuotasAcuerdo, aplicarAcuerdo, imputacionDelPlan, imputadoComoPlan, editarAcuerdo, estadoPlan, planVigente, sumarMeses, totalPago, TRAMOS, tramoDe, CADAS, nombrePropio, detalleCuotas, ES_FECHA,
 } from './calculo.js';
 import {
   esc, hoy, iso, fmt, fmtLargo, fmtDia, nombreMes, mesDe, mesMas, plata, compacto, porciento, cuantos, telefonos, TIPOS_OPERACION,
@@ -1429,7 +1429,7 @@ async function accionCredito(act, b) {
 function fichaNueva(d) {
   return {
     liq: { fecha: hoy(), aVencer: false },
-    pago: null, cuotaPago: null, plan: null, msg: null, edit: null, gasto: null, trasPago: false,
+    pago: null, cuotaPago: null, ed: null, plan: null, msg: null, edit: null, gasto: null, trasPago: false,
     gest: { tipo: 'Llamada', fecha: hoy(), texto: '', pfecha: '', pmonto: '' },
     prox: { texto: d.proxima || '', vence: d.vence || '' },
     tasa: String(d.tasa), hon: String(d.hon_pct),
@@ -1670,7 +1670,7 @@ function borradorPlan(d) {
 function tabPlan(d, r) {
   const cerrados = d.planes.filter((p) => p.estado !== 'vigente');
   const historial = cerrados.length ? `<div class="sec"><h4>Planes anteriores</h4><ul class="hist">${cerrados.map((p) => { const ep = estadoPlan(p, d.pagos, hoy()); return `<li><span class="mono">${fmt(p.fecha)}</span><span>${esc((SITUACION_PLAN[p.estado] || [p.estado])[0])}${p.cierre?.fecha ? ' el ' + esc(fmt(p.cierre.fecha)) : ''} · ${esc(planDetalle(p))} · pagado ${esc(plata(ep.pagado))} de ${esc(plata(ep.total))}${p.cierre?.motivo ? ` <span class="hint">(${esc(p.cierre.motivo)})</span>` : ''}</span><span></span></li>`; }).join('')}</ul></div>` : '';
-  if (r.plan) return planVigenteHtml(d, r) + historial;
+  if (r.plan) return (S.f.ed?.id === r.plan.id ? editarAcuerdoHtml(d, r) : planVigenteHtml(d, r)) + historial;
   if (!S.f.plan) {
     return `<div class="sec"><div class="sec-cab"><h4>Plan de pagos</h4><button class="btn small" data-a="acuerdo-ficha">Cargar acuerdo ya cerrado</button><button class="btn small primary" data-a="plan-nuevo">Armar un plan</button></div>
       <p class="hint m0">Simulá un plan (anticipo, quita, cuotas con o sin interés), mandale la propuesta por WhatsApp y, si la acepta, guardalo. Si deja de pagar, el plan cae y vuelve la deuda original, con los pagos que hizo.</p></div>${historial}`;
@@ -1739,7 +1739,7 @@ function planVigenteHtml(d, r) {
   };
   const filaPlan = (x) => {
     const abajo = bajoCuota(x);
-    return `<tr data-cuota-n="${x.n}"><td>${x.n === 0 ? 'Anticipo' : x.n}</td><td class="mono">${fmt(x.vto)}</td><td class="num mono">${S.f.planImp && x.n > 0 ? `<input class="imp-cuota mono" data-k="f.planImp.${x.n}" value="${esc(S.f.planImp[x.n] ?? '')}" inputmode="decimal" data-importe autocomplete="off" aria-label="Importe de la cuota ${x.n}">` : esc(plata(x.importe))}</td><td class="num mono">${x.cubierto ? esc(plata(x.cubierto)) : '—'}</td><td>${estadoCuota(x)}${x.pago ? ` <span class="hint mono">${fmt(x.pago)}</span>` : ''}${x.estado === 'parcial' ? ` <span class="hint solo-cel">pagó ${esc(plata(x.cubierto))}</span>` : ''}</td><td class="cuota-acc">${S.f.planImp ? '' : accionCuota(x)}</td></tr>${abajo ? `<tr class="cuota-abre"><td colspan="6">${abajo}</td></tr>` : ''}`;
+    return `<tr data-cuota-n="${x.n}"><td>${x.n === 0 ? 'Anticipo' : x.n}</td><td class="mono">${fmt(x.vto)}</td><td class="num mono">${esc(plata(x.importe))}</td><td class="num mono">${x.cubierto ? esc(plata(x.cubierto)) : '—'}</td><td>${estadoCuota(x)}${x.pago ? ` <span class="hint mono">${fmt(x.pago)}</span>` : ''}${x.estado === 'parcial' ? ` <span class="hint solo-cel">pagó ${esc(plata(x.cubierto))}</span>` : ''}</td><td class="cuota-acc">${accionCuota(x)}</td></tr>${abajo ? `<tr class="cuota-abre"><td colspan="6">${abajo}</td></tr>` : ''}`;
   };
   return `<div class="sec">
     <div class="sec-cab"><h4>Plan del ${fmt(plan.fecha)}</h4>${pill(ep.situacion === 'atrasado' ? `${txt} · ${cuantos(ep.impagas, 'cuota', 'cuotas')}` : txt, cls)}</div>
@@ -1749,7 +1749,7 @@ function planVigenteHtml(d, r) {
     <div class="scrollx"><table class="tabla tabla-plan"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th><th class="num">Pagado</th><th>Estado</th><th aria-label="Pago"></th></tr></thead><tbody>
       ${ep.items.map(filaPlan).join('')}
     </tbody></table></div>
-    <div class="actions">${S.f.planImp ? '<button class="btn small primary" data-a="plan-guardar-imp">Guardar importes</button><button class="btn small" data-a="plan-editar-imp-no">Cancelar</button>' : '<button class="btn small" data-a="plan-editar-imp">Editar importes de las cuotas</button>'}</div>
+    <div class="actions"><button class="btn small" data-a="plan-editar">Editar acuerdo</button></div>
     <p class="hint m0">Cae con ${cuantos(ep.caducidad, 'cuota impaga', 'cuotas impagas')} (una cuota cuenta como impaga a los ${cuantos(aj.gracia, 'día', 'días')} de su vencimiento). Con «Pagó» el pago va a esa cuota; los demás pagos del plan cubren las cuotas en orden.${plan.nota ? ' ' + esc(plan.nota) : ''}</p>
     ${ep.situacion === 'para-caer' ? `<div class="nota choque" role="alert"><p><b>El plan está en condiciones de caer:</b> ${esc(cuantos(ep.impagas, 'cuota impaga', 'cuotas impagas'))}.</p></div>` : ''}
     ${ep.situacion === 'cumplido' ? '<div class="nota" role="status"><p><b>El plan está pagado.</b> Cerralo como cumplido: la deuda queda cancelada.</p></div>' : ''}
@@ -1762,6 +1762,131 @@ function planVigenteHtml(d, r) {
     </div>
     ${confirma}
   </div>`;
+}
+
+// ── Editar un acuerdo ya cargado: datos, cuotas (importe y vencimiento) y los pagos del plan ──
+
+function edicionNueva(d, plan) {
+  const suyos = d.pagos.filter((g) => g.plan === plan.id).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+  const pagos = suyos.map((g) => {
+    const auto = imputadoComoPlan(g, plan.base || {});
+    return {
+      id: g.id, borrar: false, auto, fecha: g.fecha || '', medio: g.medio || '', recibo: g.recibo || '', cuota: g.cuota == null ? '' : String(g.cuota),
+      monto: enCelda(totalPago(g)), imp: Object.fromEntries(Object.entries(g.imp || {}).map(([k, v]) => [k, enCelda(+v || 0)])),
+    };
+  });
+  const ed = {
+    id: plan.id, foto: fotoAcuerdo(d, plan.id), fecha: plan.fecha || '', caducidad: String(plan.caducidad || ajustes().caducidad), nota: plan.nota || '',
+    anticipo: +plan.anticipo > 0 ? enCelda(+plan.anticipo) : '', anticipoVto: plan.anticipo_vto || '', nuevas: 0,
+    cuotas: plan.cuotas.map((q) => ({ clave: String(q.n), antes: +q.n, vto: q.vto || '', importe: enCelda(+q.importe || 0) })), pagos,
+  };
+  ed.inicial = Object.fromEntries(pagos.map((g) => [g.id, JSON.stringify(g)]));
+  return ed;
+}
+/** El acuerdo y sus pagos como estaban al abrir la edición: si cambiaron desde otro lugar, no se pisan. */
+const fotoAcuerdo = (d, id) => JSON.stringify([d.planes.find((p) => p.id === id), d.pagos.filter((g) => g.plan === id)]);
+
+function editarAcuerdoHtml(d, r) {
+  const E = S.f.ed, plan = r.plan;
+  const destinos = [['', 'En orden'], ...(!plan.directo && importe(E.anticipo) > 0 ? [['0', 'Anticipo']] : []), ...E.cuotas.map((q, i) => [q.clave, `Cuota ${i + 1}`])];
+  const filaCuota = (q, i) => `<tr data-ed-cuota="${i}"><td>${i + 1}</td><td><input type="date" ${atar(`f.ed.cuotas.${i}.vto`)} aria-label="Vencimiento de la cuota ${i + 1}"></td><td class="num"><input class="imp-cuota mono" ${atar(`f.ed.cuotas.${i}.importe`)} inputmode="decimal" data-importe autocomplete="off" aria-label="Importe de la cuota ${i + 1}"></td><td class="cuota-acc"><button class="x" type="button" data-a="ed-quitar" data-i="${i}" aria-label="Quitar la cuota ${i + 1}">×</button></td></tr>`;
+  const filaPago = (g, i) => (g.borrar
+    ? `<li class="ed-pago"><div class="confirm"><span>Se elimina el pago de ${esc(g.monto)} del ${fmt(g.fecha)} al guardar.</span><button class="btn small" type="button" data-a="ed-pago-volver" data-i="${i}">No eliminar</button></div></li>`
+    : `<li class="ed-pago" data-ed-pago="${i}"><div class="grid4">
+      <label class="f">Fecha<input type="date" ${atar(`f.ed.pagos.${i}.fecha`)} max="${hoy()}"></label>
+      ${g.auto ? `<label class="f">Monto ($)<input ${atar(`f.ed.pagos.${i}.monto`)} inputmode="decimal" data-importe autocomplete="off"></label>`
+    : Object.keys(g.imp).map((k) => `<label class="f">${esc(nombreImp(d, k))} ($)<input ${atar(`f.ed.pagos.${i}.imp.${k}`)} inputmode="decimal" data-importe autocomplete="off"></label>`).join('')}
+      <label class="f">Va a<select data-k="f.ed.pagos.${i}.cuota">${opciones(destinos, g.cuota)}</select></label>
+      <label class="f">Medio<select data-k="f.ed.pagos.${i}.medio">${opciones(MEDIOS, g.medio)}</select></label>
+      <label class="f">N° de recibo u OP<input ${atar(`f.ed.pagos.${i}.recibo`)} autocomplete="off"></label>
+    </div><div class="actions"><button class="btn small danger" type="button" data-a="ed-pago-borrar" data-i="${i}">Eliminar este pago</button></div></li>`);
+  return `<div class="sec ed-acuerdo"><h4>Editar acuerdo</h4>
+    <div class="grid4">
+      <label class="f">Fecha del acuerdo<input type="date" ${atar('f.ed.fecha')}></label>
+      <label class="f">Cae con … cuotas impagas<input type="number" min="1" max="24" ${atar('f.ed.caducidad')}></label>
+      ${plan.directo ? '' : `<label class="f">Anticipo ($)<input ${atar('f.ed.anticipo')} inputmode="decimal" data-importe autocomplete="off" placeholder="0" data-re="1"></label>
+      <label class="f">Fecha del anticipo<input type="date" ${atar('f.ed.anticipoVto')}></label>`}
+      <label class="f ancho">Nota<input ${atar('f.ed.nota')}></label>
+    </div>
+    <h4>Cuotas</h4>
+    <div class="scrollx"><table class="tabla tabla-ed"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th><th aria-label="Quitar"></th></tr></thead><tbody>${E.cuotas.map(filaCuota).join('')}</tbody></table></div>
+    <p class="m0" id="edTotal" aria-live="polite">${esc(totalEdicion())}</p>
+    <div class="actions"><button class="btn small" type="button" data-a="ed-agregar">+ Agregar cuota</button><button class="btn small" type="button" data-a="ed-correr">Vencimientos seguidos desde la 1ª</button><button class="btn small" type="button" data-a="ed-igualar">Importe de la 1ª en todas</button></div>
+    <h4>Pagos del acuerdo</h4>
+    ${E.pagos.length ? `<ul class="ed-pagos">${E.pagos.map(filaPago).join('')}</ul>` : '<p class="hint m0">Todavía no tiene pagos. Se cargan con «Pagó» en cada cuota.</p>'}
+    ${plan.directo ? '<p class="hint m0">En este acuerdo la deuda son sus cuotas: cambia junto con ellas.</p>' : ''}
+    <div class="actions"><button class="btn primary" type="button" data-a="ed-guardar">Guardar cambios</button><button class="btn" type="button" data-a="ed-cancelar">Cancelar</button></div>
+  </div>`;
+}
+function totalEdicion() {
+  const E = S.f.ed;
+  return `${cuantos(E.cuotas.length, 'cuota', 'cuotas')} por ${plata(r2(suma(E.cuotas, (q) => Math.max(0, importe(q.importe)))))}`;
+}
+function accionEdicion(a, d, b) {
+  const E = S.f.ed, plan = planVigente(d); if (!E || !plan) return;
+  const i = +b.dataset.i, cada = plan.cada || 'mes', primera = E.cuotas[0];
+  if (a === 'ed-agregar') {
+    if (E.cuotas.length >= 120) { toast('Como mucho 120 cuotas'); return; }
+    const u = E.cuotas[E.cuotas.length - 1];
+    const vto = ES_FECHA.test(u?.vto || '') ? cuotasAcuerdo({ n: 2, primerVto: u.vto, cada })[1].vto : '';
+    E.cuotas.push({ clave: 'n' + (++E.nuevas), antes: null, vto, importe: u?.importe || '' });
+  } else if (a === 'ed-quitar') {
+    if (E.cuotas.length === 1) { toast('El acuerdo necesita al menos una cuota'); return; }
+    const [q] = E.cuotas.splice(i, 1);
+    for (const g of E.pagos) if (g.cuota === q.clave) g.cuota = '';
+  } else if (a === 'ed-correr') {
+    if (!ES_FECHA.test(primera.vto || '')) { toast('Indicá el vencimiento de la cuota 1'); return; }
+    cuotasAcuerdo({ n: E.cuotas.length, primerVto: primera.vto, cada }).forEach((q, k) => { E.cuotas[k].vto = q.vto; });
+  } else if (a === 'ed-igualar') {
+    if (!(importe(primera.importe) > 0)) { toast('Escribí el importe de la cuota 1'); return; }
+    for (const q of E.cuotas) q.importe = primera.importe;
+  } else if (a === 'ed-pago-borrar') E.pagos[i].borrar = true;
+  else if (a === 'ed-pago-volver') E.pagos[i].borrar = false;
+  renderFicha();
+}
+
+async function guardarEdicion(d, b) {
+  const E = S.f.ed, plan = planVigente(d); if (!E || !plan) return;
+  if (!ES_FECHA.test(E.fecha || '')) { toast('Indicá la fecha del acuerdo'); return; }
+  const cuotas = E.cuotas.map((q) => ({ antes: q.antes, clave: q.clave, vto: q.vto, importe: importe(q.importe) }));
+  const mala = cuotas.findIndex((q) => !ES_FECHA.test(q.vto || '') || !(q.importe > 0));
+  if (mala >= 0) { toast(`Revisá la cuota ${mala + 1}: le falta el vencimiento o el importe`); return; }
+  const desorden = cuotas.findIndex((q, k) => k > 0 && q.vto < cuotas[k - 1].vto);
+  if (desorden >= 0) { toast(`La cuota ${desorden + 1} vence antes que la ${desorden}`); return; }
+  const anticipo = plan.directo ? 0 : Math.max(0, importe(E.anticipo) || 0);
+  if (anticipo > 0 && !ES_FECHA.test(E.anticipoVto || '')) { toast('Indicá la fecha del anticipo'); return; }
+  const pagos = [], notas = [];
+  for (const g of E.pagos) {
+    if (!g.borrar && JSON.stringify(g) === E.inicial[g.id]) continue;
+    const antes = d.pagos.find((x) => x.id === g.id); if (!antes) continue;
+    const era = `${plata(totalPago(antes))} del ${fmtLargo(antes.fecha)}`;
+    if (g.borrar) { pagos.push({ id: g.id, borrar: true }); notas.push(`se eliminó el pago de ${era}`); continue; }
+    if (!ES_FECHA.test(g.fecha || '') || g.fecha > hoy()) { toast('Revisá la fecha de los pagos: no puede faltar ni ser posterior a hoy'); return; }
+    // «Como el plan» se vuelve a repartir solo si cambió el monto; lo imputado a mano se escribe rubro por rubro.
+    const monto = importe(g.monto), cambioMonto = g.auto && r2(monto) !== r2(totalPago(antes));
+    const imp = !g.auto ? Object.fromEntries(Object.entries(g.imp).map(([k, v]) => [k, importe(v)]).filter(([, v]) => v > 0))
+      : cambioMonto ? (monto > 0 ? imputacionDelPlan(monto, plan.directo ? { capital: 1 } : plan.base || {}) : {}) : antes.imp;
+    if (!(totalPago({ imp }) > 0)) { toast('Un pago quedó sin monto: escribilo o eliminalo'); return; }
+    const clave = g.cuota === '' ? null : g.cuota;
+    const cuota = clave == null ? null : clave === '0' ? 0 : cuotas.find((q) => q.clave === clave)?.antes ?? clave;
+    pagos.push({ id: g.id, fecha: g.fecha, imp, medio: g.medio, recibo: g.recibo.trim(), cuota });
+    notas.push(`el pago de ${era} quedó en ${plata(totalPago({ imp }))} del ${fmtLargo(g.fecha)}`);
+  }
+  // A las cuotas nuevas se les da un número provisorio, para que un pago pueda ir a una de ellas.
+  const paraGuardar = cuotas.map((q) => ({ antes: q.antes ?? q.clave, vto: q.vto, importe: q.importe }));
+  await conBoton(b, 'Guardando…', async () => {
+    try {
+      const r = await cambiarDeudor(d.id, (x) => {
+        if (fotoAcuerdo(x, E.id) !== E.foto) return false;
+        const p = editarAcuerdo(x, E.id, { fecha: E.fecha, caducidad: E.caducidad, nota: E.nota.trim(), anticipo, anticipoVto: E.anticipoVto, cuotas: paraGuardar, pagos, idCuota: idNuevo });
+        if (!p) return false;
+        x.gestiones.push({ id: idNuevo(), creado: ahora(), fecha: hoy(), tipo: 'Nota', texto: `Se editó el acuerdo: ${planDetalle(p)}.${notas.length ? ` En los pagos: ${notas.join('; ')}.` : ''}` });
+      });
+      if (r.sinCambios) { S.f.ed = null; toast('El acuerdo cambió desde otro lugar: no se guardó. Abrilo de nuevo'); }
+      else { S.f.ed = null; toast('Cambios guardados'); }
+      renderFicha(false, true);
+    } catch (e) { toast(mensaje(e)); }
+  });
 }
 
 /** El pago de una cuota, abierto debajo de ella: viene completo, solo hay que confirmarlo. */
@@ -2095,9 +2220,10 @@ async function accionFicha(a, b) {
     case 'plan-whatsapp': F.msg = msgNuevo(d, 'plan'); F.msg.propuesta = true; F.msg.texto = F.msg.base = generar(d, F.msg); irATab('mensaje'); return;
     case 'plan-guardar': await guardarPlan(d, b); return;
     case 'plan-recalcular': F.plan.cuota = ''; F.plan.imp = {}; renderFicha(); return;
-    case 'plan-editar-imp': F.planImp = Object.fromEntries(planVigente(d).cuotas.map((q) => [q.n, enCelda(+q.importe || 0)])); renderFicha(); return;
-    case 'plan-editar-imp-no': F.planImp = null; renderFicha(); return;
-    case 'plan-guardar-imp': await guardarImportesPlan(d, b); return;
+    case 'plan-editar': F.ed = edicionNueva(d, planVigente(d)); F.cuotaPago = null; S.confirmar = ''; renderFicha(false, true); return;
+    case 'ed-cancelar': F.ed = null; renderFicha(false, true); return;
+    case 'ed-agregar': case 'ed-quitar': case 'ed-correr': case 'ed-igualar': case 'ed-pago-borrar': case 'ed-pago-volver': accionEdicion(a, d, b); return;
+    case 'ed-guardar': await guardarEdicion(d, b); return;
     case 'plan-caer': case 'plan-anular': case 'plan-cumplido': {
       const r = res(d), plan = r.plan; if (!plan) return;
       const estado = { 'plan-caer': 'caido', 'plan-anular': 'anulado', 'plan-cumplido': 'cumplido' }[a];
@@ -2215,31 +2341,6 @@ async function guardarPlan(d, b) {
       });
       S.f.plan = null; if (S.f.msg?.propuesta) S.f.msg = null;
       toast(r.sinCambios ? 'Ya tenía un plan vigente: no se guardó otro' : 'Plan guardado'); renderFicha(false, true);
-    } catch (e) { toast(mensaje(e)); }
-  });
-}
-
-async function guardarImportesPlan(d, b) {
-  const E = S.f.planImp, pv = planVigente(d); if (!E || !pv) return;
-  const nuevos = {};
-  for (const q of pv.cuotas) {
-    const v = importe(E[q.n]);
-    if (!(v > 0)) { toast(`Escribí el importe de la cuota ${q.n}`); return; }
-    nuevos[q.n] = v;
-  }
-  if (pv.cuotas.every((q) => nuevos[q.n] === +q.importe)) { S.f.planImp = null; renderFicha(); return; }
-  await conBoton(b, 'Guardando…', async () => {
-    try {
-      await cambiarDeudor(d.id, (x) => {
-        const p = x.planes.find((y) => y.id === pv.id && y.estado === 'vigente'); if (!p) return false;
-        p.cuotas = p.cuotas.map((q) => ({ ...q, importe: nuevos[q.n] ?? q.importe }));
-        if (p.directo) { // la deuda de un acuerdo directo son sus propias cuotas
-          x.cuotas = x.cuotas.map((q) => (q.plan === p.id ? { ...q, importe: nuevos[q.n] ?? q.importe } : q));
-          p.deuda = suma(p.cuotas, (q) => q.importe); p.base = { ...p.base, capital: p.deuda };
-        }
-        x.gestiones.push({ id: idNuevo(), creado: ahora(), fecha: hoy(), tipo: 'Nota', texto: `Se cambiaron los importes de las cuotas del plan: ${planDetalle(p)}.` });
-      });
-      S.f.planImp = null; toast('Importes guardados'); renderFicha(false, true);
     } catch (e) { toast(mensaje(e)); }
   });
 }
@@ -2881,6 +2982,7 @@ document.addEventListener('input', (e) => {
   if (k === 'cred.filtro' || k === 'cred.chFiltro' || k === 'cred.veh.fm' || k === 'cred.veh.fv') { render(); return; }
   if (el.dataset.re) return; // fechas, casillas y listas: se redibuja con "change"
   if (k.startsWith('f.pago.')) actualizarPie();
+  if (k.startsWith('f.ed.')) { const t = $('#edTotal'); if (t) t.textContent = totalEdicion(); }
   if (k === 'f.cuotaPago.monto') { const x = deudor(S.abierto), el = $('#cuotaImp'); if (x && el) el.textContent = textoImputacion(x, res(x)); }
   else if (k.startsWith('f.plan.')) {
     // Quita en % o en pesos: al escribir una, la otra se borra (vale la última que se escribió).

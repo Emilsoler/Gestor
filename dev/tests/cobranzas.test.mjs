@@ -8,7 +8,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql, sqlFalla, anon, entrar, crearCuenta, servicio } from './helpers.mjs';
 import {
-  liquidar, armarPlan, estadoPlan, promesa, resumen, detalleCuotas, cuotasImpagas, nombrePropio, sumarMeses, diasEntre, totalPago, cuotasAcuerdo, aplicarAcuerdo, imputacionDelPlan,
+  liquidar, armarPlan, estadoPlan, promesa, resumen, detalleCuotas, cuotasImpagas, nombrePropio, sumarMeses, diasEntre, totalPago, cuotasAcuerdo, editarAcuerdo, aplicarAcuerdo, imputacionDelPlan,
 } from '../../docs/cobranzas/calculo.js';
 import { leerListado, lotes, aSql, verificarSql } from '../importar-listado.mjs';
 
@@ -457,4 +457,23 @@ test('imputación como el plan: en proporción, el redondeo a capital', () => {
   assert.deepEqual(imputacionDelPlan(1239170, { capital: 7435020, intereses: 0, honorarios: 0, gastos: {} }), { capital: 1239170 });
   assert.deepEqual(imputacionDelPlan(100, { capital: 2, intereses: 1 }), { capital: 66.67, intereses: 33.33 });
   assert.deepEqual(imputacionDelPlan(50, {}), { capital: 50 });
+});
+
+test('editar un acuerdo: cuotas, vencimientos, pagos y la deuda de un acuerdo directo', () => {
+  let k = 0;
+  const d = { estado: 'En gestión', tasa: 0, hon_pct: 0, cuotas: [], pagos: [], planes: [], gastos: [] };
+  aplicarAcuerdo(d, { id: 'p', fecha: '2026-11-30', cuotas: cuotasAcuerdo({ n: 3, monto: 100, primerVto: '2026-12-10' }), idCuota: () => 'c' + ++k });
+  const pago = (id, cuota, monto) => ({ id, fecha: '2026-12-01', plan: 'p', cuota, imp: { capital: monto } });
+  d.pagos = [pago('a', 1, 100), pago('b', 2, 50), pago('c', 3, 10), { id: 'z', fecha: '2026-12-01', imp: { capital: 5 } }];
+  const p = editarAcuerdo(d, 'p', {
+    fecha: '2026-12-01', caducidad: 3, nota: 'x', idCuota: () => 'n' + ++k,
+    cuotas: [{ antes: 2, vto: '2027-01-15', importe: 120 }, { antes: 3, vto: '2027-02-15', importe: 100 }, { antes: 'n1', vto: '2027-03-15', importe: 80 }],
+    pagos: [{ id: 'b', fecha: '2026-12-02', imp: { capital: 70 }, medio: 'Efectivo', recibo: '7', cuota: 'n1' }, { id: 'c', borrar: true }],
+  });
+  assert.deepEqual(p.cuotas, [{ n: 1, vto: '2027-01-15', importe: 120 }, { n: 2, vto: '2027-02-15', importe: 100 }, { n: 3, vto: '2027-03-15', importe: 80 }]);
+  assert.deepEqual([p.n, p.primer_vto, p.deuda, p.base.capital, p.caducidad], [3, '2027-01-15', 300, 300, 3]);
+  assert.deepEqual(d.cuotas.map((q) => [q.id, q.n, q.de, q.importe, q.plan]), [['c2', 1, 3, 120, 'p'], ['c3', 2, 3, 100, 'p'], ['n4', 3, 3, 80, 'p']]);
+  // El pago de la cuota que se quitó pasa a cubrir en orden; el que se movió va a la nueva; el ajeno no se toca.
+  assert.deepEqual(d.pagos.map((g) => [g.id, g.cuota, g.imp.capital]), [['a', undefined, 100], ['b', 3, 70], ['z', undefined, 5]]);
+  assert.equal(editarAcuerdo(d, 'otro', { cuotas: [] }), null);
 });
