@@ -4,19 +4,20 @@
 // La base (../../cobranzas/datos.js, con su sesión) y los estilos se comparten con Créditos y Cobros.
 import {
   D, modoPanel, iniciar, reconectar, entrar, salir, cambiarClave, alCambiar, mensaje,
-  leerAgencias, leerConectadas, contarSolicitudes, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
+  leerAgencias, leerConectadas, contarSolicitudes, leerTablero, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   logosAgencias, guardarLogoAgencia, quitarLogoAgencia,
   consultarInfoAuto, consultarInfoAutoTodo,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261204c';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261204c';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261204c';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261204c';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261204c';
-import { imprimir } from '../hoja.js?v=20261204c';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261204c';
-import { armarAsentimiento } from './asentimiento.js?v=20261204c';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261206a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261206a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261206a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261206a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261206a';
+import { imprimir } from '../hoja.js?v=20261206a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261206a';
+import { armarAsentimiento } from './asentimiento.js?v=20261206a';
+import { calcularTablero } from './tablero.js?v=20261206a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -87,7 +88,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261204c');
+    nuevo ||= import('../app.js?v=20261206a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -113,7 +114,7 @@ function render() {
   $('#nuevo').hidden = !esNuevo;
   main.hidden = esNuevo;
   main.innerHTML = esNuevo ? '' : vistaAgencias();
-  if ((S.ag.tab === 'solicitudes' || S.ag.tab === 'agencias' || (S.ag.tab === 'chats' && S.ag.chat.nuevo)) && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
+  if ((S.ag.tab === 'solicitudes' || S.ag.tab === 'agencias' || S.ag.tab === 'estadisticas' || (S.ag.tab === 'chats' && S.ag.chat.nuevo)) && S.ag.datos && !S.ag.logos && !S.ag.logosPidiendo) cargarLogos();
   if (!esNuevo) nuevoAbierto = false;
   else if (!nuevoAbierto && S.ag.datos) { nuevoAbierto = true; abrirNuevo(); }
   else if (!S.ag.datos) {
@@ -235,7 +236,10 @@ async function elegirLogo(id, archivo) {
 
 async function cargarEstadisticas() {
   const E = S.ag.est, dias = E.dias;
-  E.filas = null; E.error = ''; render();
+  E.filas = null; E.error = ''; E.tablero = null; E.errorTablero = ''; render();
+  // El resumen se calcula aparte: si falla, las otras dos vistas siguen andando.
+  leerTablero(dias).then((d) => { if (E.dias === dias) { E.tablero = calcularTablero(d, S.ag.datos?.agencias || [], dias); render(); } })
+    .catch((e) => { if (E.dias === dias) { E.errorTablero = mensaje(e, 'no se pudo calcular el resumen'); render(); } });
   try { const f = await estadisticasAgencias(dias); if (E.dias === dias) E.filas = f; }
   catch (e) { E.error = /PGRST202|42883|does not exist/i.test(`${e.code} ${e.message}`) ? 'Falta activar las estadísticas en la base. Avisale a Claude.' : mensaje(e, 'no se pudieron calcular las estadísticas'); }
   render();
@@ -405,7 +409,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261204c');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261206a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;

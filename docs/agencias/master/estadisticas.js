@@ -1,6 +1,7 @@
-// Solapa «Estadísticas» del panel máster: dos pestañas («Por agencia» y «Ranking»), con columnas y torta con volumen
+// Solapa «Estadísticas» del panel máster: tres pestañas («Resumen», «Por agencia» y «Ranking»), con columnas y torta con volumen
 // dibujadas en SVG (sin librerías ni estilos en línea: la política de seguridad no los deja). Se tocan para ver el detalle.
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
+import { htmlTablero } from './tablero.js?v=20261206a';
 
 const SERIES = [['cotizaciones', 'Cotizaciones', 'a'], ['solicitudes', 'Solicitudes', 'b'], ['aprobadas', 'Aprobadas', 'c']];
 const PERIODOS = [[30, '30 días'], [90, '90 días'], [null, 'Siempre']];
@@ -170,11 +171,12 @@ function vistaAgencias(filas, E) {
       <p class="hint m0">Las solicitudes se cuentan por la fecha en que la agencia las mandó.</p></details>`;
 }
 
-export function htmlEstadisticas(E = {}) {
-  const filas = E.filas || [], vista = E.vista === 'ranking' ? 'ranking' : 'agencia';
-  const pestanas = [['agencia', 'Por agencia'], ['ranking', 'Ranking']].map(([v, t]) => boton('ag-est-vista', `data-vista="${v}"`, t, vista === v)).join('');
+export function htmlEstadisticas(E = {}, ctx = {}) {
+  const filas = E.filas || [], vista = ['agencia', 'ranking'].includes(E.vista) ? E.vista : 'resumen';
+  const pestanas = [['resumen', 'Resumen'], ['agencia', 'Por agencia'], ['ranking', 'Ranking']].map(([v, t]) => boton('ag-est-vista', `data-vista="${v}"`, t, vista === v)).join('');
   const periodos = PERIODOS.map(([d, t]) => boton('ag-est-dias', `data-dias="${d ?? ''}"`, t, E.dias === d)).join('');
-  const cuerpo = E.error ? `<p class="aviso-chico" role="alert">${esc(E.error)}</p>` : !E.filas ? '<p class="hint m0">Calculando…</p>'
+  const resumen = E.errorTablero ? `<p class="aviso-chico" role="alert">${esc(E.errorTablero)}</p>` : htmlTablero(E.tablero, ctx.logos);
+  const cuerpo = vista === 'resumen' ? resumen : E.error ? `<p class="aviso-chico" role="alert">${esc(E.error)}</p>` : !E.filas ? '<p class="hint m0">Calculando…</p>'
     : !filas.length ? '<p class="hint m0">Todavía no hay agencias.</p>' : vista === 'ranking' ? vistaRanking(filas, E) : vistaAgencias(filas, E);
   return `<section class="card es"><div class="card-cab"><h3>Estadísticas</h3></div>
     <div class="es-barra-seg es-vistas">${pestanas}</div><div class="es-barra-seg es-periodos">${periodos}</div>${cuerpo}</section>`;

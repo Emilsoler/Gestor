@@ -2,14 +2,14 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261204c';
-import { icono, rotuloMenu } from '../iconos.js?v=20261204c';
+import { esLogo, iniciales } from '../perfil.js?v=20261206a';
+import { icono, rotuloMenu } from '../iconos.js?v=20261206a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261204c';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261204c';
-import { faltanAsentimiento } from './asentimiento.js?v=20261204c';
-import { htmlEstadisticas } from './estadisticas.js?v=20261204c';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261206a';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261206a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261206a';
+import { htmlEstadisticas } from './estadisticas.js?v=20261206a';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -453,7 +453,7 @@ export function htmlAgencias(A, est) {
         : '<p class="hint m0">Todavía no hay cotizaciones.</p>'}
       <p class="hint m0">Se guarda el CUIT que la agencia consultó. No se guarda el valor del vehículo.</p></section>`;
   } else if (est.tab === 'estadisticas') {
-    cuerpo = htmlEstadisticas(est.est);
+    cuerpo = htmlEstadisticas(est.est, { logos: est.logos });
   } else {
     const pend = pendientes(A.solicitudes), resto = A.solicitudes.filter((x) => !solicitudAbierta(x));
     cuerpo = `${msg}

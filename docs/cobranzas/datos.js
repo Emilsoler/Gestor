@@ -532,6 +532,30 @@ export async function leerConectadas() {
 /** Cotizaciones, solicitudes y aprobaciones de cada agencia en los últimos `dias` (null = desde siempre). Migración 0044. */
 export const estadisticasAgencias = (dias) => pedir(sb.rpc('estadisticas_agencias', { p_dias: dias }));
 
+/** Lo que necesita el «Resumen» de Estadísticas: las cotizaciones y solicitudes del período y del anterior (el doble de días), solo con las
+ *  columnas que se usan. Se pide de a mil filas, que es lo que contesta la API por vez. `dias` null = desde siempre. */
+export async function leerTablero(dias) {
+  if (!sb) throw Object.assign(new Error('La app no está conectada a su base de datos'), { codigo: 'sin_configurar' });
+  const desde = dias ? new Date(Date.now() - 2 * dias * 864e5).toISOString() : null;
+  const todo = async (tabla, columnas, filtro) => {
+    const filas = [];
+    for (let i = 0; i < 20; i += 1) {
+      let q = sb.from(tabla).select(columnas).order('momento', { ascending: false }).range(i * 1000, i * 1000 + 999);
+      if (desde) q = q.gte('momento', desde);
+      if (filtro) q = filtro(q);
+      const r = await pedir(q);
+      filas.push(...r);
+      if (r.length < 1000) break;
+    }
+    return filas;
+  };
+  const [cotizaciones, solicitudes] = await Promise.all([
+    todo('cotizaciones_agencia', 'momento,agencia_id'),
+    todo('solicitudes_credito', 'momento,agencia_id,estado,monto', (q) => q.neq('estado', 'cargando')),
+  ]);
+  return { cotizaciones, solicitudes };
+}
+
 /** Cuántas solicitudes esperan respuesta (para el aviso de la solapa). 0 si no se pudo saber. */
 export async function contarSolicitudes() {
   if (!sb) return 0;

@@ -318,3 +318,43 @@ label.f{min-width:0}
   .va-cols{grid-template-columns:minmax(96px,.55fr) minmax(0,2.2fr) minmax(200px,1.35fr)}
   .va-lista{max-height:min(60vh,500px)}
 }
+
+/* Resumen de Estadísticas (04/12/2026… 06/12/2026): tarjetas negras con acento dorado, como las franjas de la Mutual. */
+.td{display:grid;gap:14px}
+.td-sec{display:grid;gap:8px;padding:12px;border-radius:16px;background:#0d0d0d;color:#f2f2f2}
+.td-sec h4{margin:0;font-size:14px;font-weight:700;color:#d4af37}
+.td-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.td-kpi{display:grid;gap:2px;align-content:start;padding:10px 12px;border-radius:12px;background:#1a1a1a;border:1px solid #2c2c2c;min-width:0}
+.td-m{color:#a0a0a0;font-size:12px}
+.td-n{font-size:22px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.td-v{font-size:12px}
+.td-sube{color:#4cc764}.td-baja{color:#ff6b6b}.td-neutro{color:#a0a0a0}
+.td-spark{display:block;width:100%;height:22px;margin-top:4px}
+.td-tareas,.td-podio{list-style:none;margin:0;padding:0;display:grid}
+.td-tareas>li,.td-podio>li{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #2c2c2c}
+.td-tareas>li:last-child,.td-podio>li:last-child{border:0}
+.td-cuerpo{flex:1;min-width:0;display:grid;font-size:14px;overflow-wrap:anywhere}
+.td-cuerpo small{color:#a0a0a0;font-size:12px}
+.td-ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.td-amarillo{background:#3a2a0a;color:#f2a600}.td-rojo{background:#3a1010;color:#ff6b6b}.td-gris{background:#262626;color:#a0a0a0}.td-verde{background:#0f2e18;color:#4cc764}
+.td-ver{flex:none;min-height:36px;padding:4px 12px;border:1px solid #d4af37;border-radius:10px;background:none;color:#d4af37;font:600 13px var(--f-body);cursor:pointer}
+.td-emb{display:grid;gap:3px;padding-bottom:8px}
+.td-emb-cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:14px}
+.td-emb-cab small{color:#d4af37;font-size:12px;white-space:nowrap}
+.td-barra{display:block;width:100%;height:9px}
+.td-leyenda{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#a0a0a0}
+.td-leyenda span{display:inline-flex;align-items:center;gap:5px}
+.td-cuad{display:inline-block;width:10px;height:10px;border-radius:2px}
+.td-g1{background:#5a5a5a}.td-g2{background:#a98a2c}.td-g3{background:#e0b93f}
+.td-puesto{flex:none;width:18px;color:#d4af37;font-size:16px}
+.td-logo{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#2a2a2a;border:1px solid #d4af37;color:#d4af37;font-weight:700;font-size:13px}
+.td-logo img{width:100%;height:100%;object-fit:cover}
+.td-anillo{flex:none;width:44px;height:44px}
+.td-pc{fill:#f2f2f2;font:600 10px var(--f-body)}
+.td-nota{margin:0;color:#a0a0a0;font-size:12px}
+.td-vacio{margin:0;color:#a0a0a0;font-size:13px}
+.td-calor{display:block;width:100%;height:auto}
+.td-eje{fill:#a0a0a0;font:11px var(--f-body)}
+.td-celda{font:600 11px var(--f-body)}
+.td-escala{display:flex;align-items:center;gap:8px;font-size:12px;color:#a0a0a0}
+.td-pico{margin:0;font-size:13px}
