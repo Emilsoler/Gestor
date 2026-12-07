@@ -963,6 +963,7 @@ function vistaAvanzar() {
   if (L.enviada && L.sinCliente) return '<p class="aviso m0" role="alert">Solicitud enviada, pero no se pudieron sumar los documentos que subió el cliente. Avisale a la Mutual.</p>';
   if (L.enviada) return `<p class="aviso ok m0" role="status">Solicitud enviada a la Mutual, con toda la documentación. Vas a ver la respuesta en «Mis solicitudes».</p>${htmlAvisos(true)}`;
   if (L.abierta) return '';
+  if (S.yo?.solo_cotiza) return ''; // «solo cotiza» (pedido del 07/12/2026): cliente y crédito, sin solicitud
   return `<div class="solicitar no-imprimir">
     <h3>¿El cliente quiere avanzar?</h3>
     ${S.bcra?.sin_consulta ? '<p class="hint m0 no-imprimir">Sin consulta al BCRA no se puede continuar con la solicitud.</p>' : '<div class="acciones"><button class="btn primario" type="button" id="btnAvanzar">Continuar con la solicitud</button></div>'}
@@ -1324,8 +1325,12 @@ const PASOS = [
   ['Documentos', 'adjuntá la documentación'], ['Datos', 'completá los datos y enviá'],
 ];
 
+/** Las agencias «solo cotiza» ven solo Cliente y Crédito. */
+const pasos = () => (S.yo?.solo_cotiza ? PASOS.slice(0, 2) : PASOS);
+
 function pasoActual() {
   const L = S.sol;
+  if (S.yo?.solo_cotiza) return !S.bcra || !S.continuo ? 1 : 2;
   if (!S.bcra || !S.continuo) return 1;
   if (!L.abierta || !S.res?.financiable) return 2;
   if (!relacionOk() || !L.categoria) return 3;
@@ -1337,7 +1342,7 @@ function pasoActual() {
 function pintarAvance() {
   const caja = $('#avance');
   if (!caja) return;
-  const enviada = !!S.sol.enviada, actual = enviada ? PASOS.length + 1 : pasoActual();
+  const PASOS = pasos(), enviada = !!S.sol.enviada, actual = enviada ? PASOS.length + 1 : pasoActual();
   // Los documentos se pueden mandar después: sin ningún archivo, ese paso no se tilda.
   const hecho = (n) => n < actual && (n !== 4 || enviada || Object.values(S.sol.docs).some((xs) => xs.length));
   const texto = enviada ? 'Solicitud enviada a la Mutual' : `Paso ${actual} de ${PASOS.length}: ${PASOS[actual - 1][1]}`;
@@ -1383,7 +1388,7 @@ function render() {
   else {
     const rapida = S.yo.rapida && !S.yo.miembro;
     const tecla = (k, t) => `<button role="tab" data-vista="${k}" aria-selected="${S.vista === k}">${icono(k)}${rotuloMenu(t)}</button>`;
-    const tabs = S.yo.habilitado && !S.yo.miembro ? `<nav class="tabs menu no-imprimir" role="tablist">${tecla('cotizar', 'Cotizar')}${rapida ? tecla('rapida', 'Simulación rápida') : ''}${tecla('historial', 'Mis cotizaciones')}${tecla('solicitudes', esc(rotuloSolicitudes()))}</nav>` : '';
+    const tabs = S.yo.habilitado && !S.yo.miembro ? `<nav class="tabs menu no-imprimir" role="tablist">${tecla('cotizar', 'Cotizar')}${rapida ? tecla('rapida', 'Simulación rápida') : ''}${tecla('historial', 'Mis cotizaciones')}${S.yo.solo_cotiza ? '' : tecla('solicitudes', esc(rotuloSolicitudes()))}</nav>` : '';
     const cargando = S.vista !== 'solicitudes' && S.vista !== 'historial' && !(S.vista === 'rapida' && rapida) && (S.yo.habilitado || S.yo.miembro);
     const avance = cargando ? '<nav id="avance" class="avance no-imprimir" aria-label="Avance de la solicitud"></nav>' : '';
     m.innerHTML = tabs + avance + (S.vista === 'solicitudes' ? vistaSolicitudes() : S.vista === 'historial' ? vistaHistorial() : S.vista === 'rapida' && rapida ? vistaRapida() : vistaCotizar());

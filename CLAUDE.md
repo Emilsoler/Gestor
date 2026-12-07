@@ -1172,6 +1172,10 @@ No quiere que al cambiar de solapa «se cargue otra pantalla»: no volver a sepa
 - **Simulación rápida de las agencias**: sin cambios de permisos. La persona decidió (29/11/2026) que Dario Sosa, Tomás Malbrán y
   Nancy Ulla sigan con la versión completa, igual que «Emiliano Soler»; las demás ponen solo capital y cuotas y ven solo el total de gastos.
   En la versión básica, `yo` ya no manda la tasa ni el detalle de los gastos al navegador (publicado el 29/11/2026, versión 40).
+- **Solo cotiza** (migración 0064, pedido de la persona del 07/12/2026): `agencias.solo_cotiza = true` (Nancy Ulla, Tomás Malbrán y Dario Sosa)
+  deja en «Cotizar» solo Cliente (BCRA) y Crédito (vehículo, capital y cuotas): sin «Continuar con la solicitud», sin «Mis solicitudes» y la
+  barra de avance con dos pasos. La función rechaza `solicitar`, `archivo` y `enviar` a esas cuentas. La simulación rápida no cambia.
+- **Teclas de plazo de la simulación rápida** (07/12/2026): además de los plazos de Parámetros, 36, 48 y 60 y el número escrito (la rápida acepta de 1 a 120).
 - **Cómo está publicada `agencias`**: un `index.ts` puente de una línea que importa
   `https://raw.githubusercontent.com/Emilsoler/Gestor/<commit>/supabase/functions/agencias/index.ts` (commit fijo, hoy `c67a3df63063a854b1b91c7eeb56453c8e58b608`, versión 44, la del reintento con InfoAuto).
   Para publicar un cambio: subirlo a GitHub y desplegar ese puente con el commit nuevo; para volver atrás, con el anterior (`fa161c381d964eafa50d1a053e6fe01b3421ef86`, versión 43; las tablas de la migración 0063 pueden quedar).

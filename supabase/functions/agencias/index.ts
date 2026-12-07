@@ -833,6 +833,8 @@ export async function manejar(req: Request): Promise<Response> {
         habilitado: !!a.habilitado, plazos: plazosValidos(a), leyenda: String(a.leyenda || ''), contacto: String(a.contacto || ''),
         relacion_max: Number(a.relacion_max) || 45,
         chat: !!a.chat_habilitado && !ag.miembro,
+        // «Solo cotiza» (migración 0064): consulta al BCRA, vehículo, capital y cuotas; no envía solicitudes.
+        ...(ag.solo_cotiza === true ? { solo_cotiza: true } : {}),
         // Solo la agencia marcada (la de prueba de la persona): los valores con que arranca la simulación rápida.
         // `completa`: escribe también la tasa y los gastos; si no, solo capital y cuotas (tasa fija de los parámetros, migración 0050).
         ...(ag.simulacion_rapida ? { rapida: { completa: ag.simulacion_completa === true, ...(ag.simulacion_completa === true ? { tasa: tasaPara('0km', a, new Date().getFullYear()), gastos: a.gastos || {} } : {}) } } : {}),
@@ -935,7 +937,9 @@ export async function manejar(req: Request): Promise<Response> {
       g.redondeo = null; // automático, como en el cotizador
       const sim = simularCredito({ capital, cuotas, g, tasa });
       if (!sim) throw new Falla('No se pudo calcular el crédito con estos datos.', 400, 'calculo');
-      const opciones = plazosValidos(a).map((n) => { const s = simularCredito({ capital, cuotas: n, g, tasa }); return s ? { cuotas: n, cuota: s.cuota } : null; }).filter(Boolean);
+      // Pedido del 07/12/2026: en la rápida las teclas también pasan de 24 (36, 48 y 60), además de Parámetros y lo escrito.
+      const plazosRapida = [...new Set([...plazosValidos(a), 36, 48, 60, cuotas])].sort((x, y) => x - y);
+      const opciones = plazosRapida.map((n) => { const s = simularCredito({ capital, cuotas: n, g, tasa }); return s ? { cuotas: n, cuota: s.cuota } : null; }).filter(Boolean);
       return responder({
         financiable: true, rapida: true, monto: capital, cuotas, cuota: sim.cuota, total: sim.totalCredito,
         gastos_otorgamiento: sim.gastos, opciones,
@@ -984,6 +988,7 @@ export async function manejar(req: Request): Promise<Response> {
       }, 200, cors);
     }
     if (accion === 'solicitar') {
+      if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');
       if (ag.miembro) throw new Falla('En la vista previa no se envían solicitudes.', 400, 'vista_previa');
       const consulta = String(pedido.consulta || '');
       if (!esUuid(consulta)) throw new Falla('Primero consultá el CUIT del cliente.', 400, 'consulta');
@@ -1019,6 +1024,7 @@ export async function manejar(req: Request): Promise<Response> {
       return responder({ ok: true, id: g.id, requeridos: docsRequeridos(categoria, c.anio) }, 200, cors);
     }
     if (accion === 'archivo') {
+      if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');
       if (ag.miembro) throw new Falla('En la vista previa no se envían solicitudes.', 400, 'vista_previa');
       const id = String(form?.get('id') || ''), slot = String(form?.get('slot') || ''), f = form?.get('archivo');
       if (!esUuid(id) || !Object.hasOwn(DOCS, slot) || !(f instanceof File)) throw new Falla('Falta el archivo.', 400, 'pedido');
@@ -1043,6 +1049,7 @@ export async function manejar(req: Request): Promise<Response> {
       return responder({ ok: true }, 200, cors);
     }
     if (accion === 'enviar') {
+      if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');
       if (ag.miembro) throw new Falla('En la vista previa no se envían solicitudes.', 400, 'vista_previa');
       if (!esUuid(pedido.id)) throw new Falla('Falta la solicitud.', 400, 'pedido');
       const g = await rpc('agencia_enviar', { p_user: uid, p_id: pedido.id });
