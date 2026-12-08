@@ -1,8 +1,8 @@
 // Salones de venta: vidriera pública, panel de cada agencia y panel del administrador.
 // Habla solo con su base ("marketplace-autos"); las reglas de quién ve qué están en la base.
 
-import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208f';
-import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208f';
+import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208g';
+import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208g';
 
 const { url, key } = window.MARKET_CONFIG;
 const sb = window.supabase.createClient(url, key);
@@ -748,7 +748,7 @@ async function pintarEditorVehiculo(cuerpo, id) {
   cuerpo.innerHTML = `
     <form id="fVeh" class="caja ancho760" novalidate>
       <h2>${id ? 'Editar vehículo' : 'Publicar vehículo'}</h2>
-      <div class="campo"><label>Tipo</label><div class="chips" id="vTipo">${TIPOS.slice(1).map(([t, n]) => `<button type="button" class="chip ${t === v.tipo ? 'activo' : ''}" data-t="${t}">${n}</button>`).join('')}</div></div>
+      <div class="campo"><span class="rotulo">Tipo</span><div class="tipos-ed" id="vTipo">${TIPOS.slice(1).map(([t, n]) => `<button type="button" class="medalla ${t === v.tipo ? 'activo' : ''}" data-t="${t}">${ico(t)}<span>${n.replace('Maquinaria agrícola', 'Maquinaria')}</span></button>`).join('')}</div></div>
       <div class="grilla3">
         <div class="campo"><label for="vMarca">Marca</label><input type="text" id="vMarca" value="${esc(v.marca)}" required></div>
         <div class="campo"><label for="vModelo">Modelo</label><input type="text" id="vModelo" value="${esc(v.modelo)}" required></div>
@@ -769,9 +769,10 @@ async function pintarEditorVehiculo(cuerpo, id) {
       </div>
       <label class="check"><input type="checkbox" id="vMostrar" ${v.mostrar_precio ? 'checked' : ''}> Mostrar el precio en la vidriera (si no, dice "Consultar precio")</label>
       <div class="campo"><label for="vCom">Comentarios</label><textarea id="vCom" maxlength="1500" placeholder="Único dueño, service al día, toma usado…">${esc(v.comentario)}</textarea></div>
-      <div class="campo"><label>Fotos (hasta ${MAX_FOTOS}; la marcada en dorado es la portada)</label>
+      <div class="campo"><span class="rotulo">Fotos · hasta ${MAX_FOTOS}</span>
+        <label class="foyer" id="vZona" for="vArch">${ico('foto')}<b>Arrastrá las fotos acá o tocá para elegirlas</b><small>La primera es la portada: la marcamos con la estrella dorada.</small></label>
+        <input class="oculto-arch" type="file" id="vArch" accept="image/*" multiple>
         <div class="fotos-ed" id="vFotos"></div>
-        <label class="btn claro chico subir-btn" for="vArch">+ Agregar fotos</label><input class="oculto-arch" type="file" id="vArch" accept="image/*" multiple>
       </div>
       <p class="error" id="vErr" hidden></p>
       <div class="fila-btn"><button class="btn azul" type="submit">${id ? 'Guardar cambios' : 'Publicar'}</button><a class="btn claro" href="#panel/vehiculos">Cancelar</a></div>
@@ -785,12 +786,12 @@ async function pintarEditorVehiculo(cuerpo, id) {
   ajustarTipo();
   document.getElementById('vTipo').addEventListener('click', (e) => {
     const b = e.target.closest('[data-t]'); if (!b) return;
-    tipo = b.dataset.t; document.querySelectorAll('#vTipo .chip').forEach((x) => x.classList.toggle('activo', x === b)); ajustarTipo();
+    tipo = b.dataset.t; document.querySelectorAll('#vTipo .medalla').forEach((x) => x.classList.toggle('activo', x === b)); ajustarTipo();
   });
 
   const pintarFotos = () => {
     document.getElementById('vFotos').innerHTML = fotos.map((f, i) => `
-      <div class="foto-ed ${i === 0 ? 'portada' : ''}" data-bg="${esc(f.url)}" data-i="${i}">
+      <div class="foto-ed ${i === 0 ? 'portada' : ''}" data-bg="${esc(f.url)}" data-i="${i}">${i ? '' : '<span class="estrella">★ Portada</span>'}
         <button type="button" class="quitar" data-q="${i}" aria-label="Quitar foto">✕</button>
         ${i ? `<button type="button" class="hacer" data-p="${i}">Portada</button>` : ''}
       </div>`).join('');
@@ -801,13 +802,19 @@ async function pintarEditorVehiculo(cuerpo, id) {
     if (q) { const [f] = fotos.splice(+q.dataset.q, 1); if (f.viejo) quitadas.push(f); else URL.revokeObjectURL(f.url); pintarFotos(); }
     if (p) { const [f] = fotos.splice(+p.dataset.p, 1); fotos.unshift(f); pintarFotos(); }
   });
-  document.getElementById('vArch').addEventListener('change', (e) => {
-    const nuevos = [...e.target.files].filter((f) => f.type.startsWith('image/'));
+  const sumarFotos = (lista) => {
+    const nuevos = [...lista].filter((f) => f.type.startsWith('image/'));
     const lugar = MAX_FOTOS - fotos.length;
     if (nuevos.length > lugar) aviso(`Se agregan ${Math.max(lugar, 0)}: el máximo es ${MAX_FOTOS} fotos.`, true);
     nuevos.slice(0, Math.max(lugar, 0)).forEach((file) => fotos.push({ file, url: URL.createObjectURL(file) }));
-    e.target.value = ''; pintarFotos();
-  });
+    pintarFotos();
+  };
+  document.getElementById('vArch').addEventListener('change', (e) => { sumarFotos(e.target.files); e.target.value = ''; });
+  // En la computadora también se pueden soltar las fotos arrastrándolas.
+  const zona = document.getElementById('vZona');
+  ['dragenter', 'dragover'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add('encima'); }));
+  ['dragleave', 'drop'].forEach((ev) => zona.addEventListener(ev, () => zona.classList.remove('encima')));
+  zona.addEventListener('drop', (e) => { e.preventDefault(); sumarFotos(e.dataTransfer.files); });
 
   document.getElementById('fVeh').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -858,10 +865,10 @@ async function pintarConsultas(cuerpo) {
     .select('id,mensaje,pide_financiacion,estado,created_at,vehiculos(id,marca,modelo,anio),clientes(nombre,whatsapp,dni)')
     .eq('comercio_id', miComercio.id).order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
-  cuerpo.innerHTML = `<div class="caja">${data.length ? data.map((q) => {
+  cuerpo.innerHTML = `<div class="cartas">${data.length ? data.map((q) => {
     const auto = q.vehiculos ? `${q.vehiculos.marca} ${q.vehiculos.modelo} ${q.vehiculos.anio || ''}`.trim() : 'Vehículo borrado';
     const saludo = `Hola ${q.clientes?.nombre?.split(' ')[0] || ''}, te escribo de ${miComercio.nombre} por tu consulta del ${auto}.`;
-    return `<div class="consulta" data-id="${q.id}">
+    return `<div class="consulta carta ${q.estado}" data-id="${q.id}">${q.estado === 'nueva' ? '<span class="lacre" aria-hidden="true">N</span>' : ''}
       <div class="cab-c"><div><b>${esc(q.clientes?.nombre)}</b> <span class="etq ${q.estado}">${esc(q.estado)}</span> ${q.pide_financiacion ? '<span class="etq mutual">Pide financiación</span>' : ''}</div><span class="nota">${esc(fecha(q.created_at))}</span></div>
       <div class="nota">Por: ${q.vehiculos ? `<a href="#auto/${q.vehiculos.id}">${esc(auto)}</a>` : esc(auto)}${q.clientes?.dni ? ` · DNI ${esc(q.clientes.dni)}` : ''}</div>
       ${q.mensaje ? `<p class="cita pre">“${esc(q.mensaje)}”</p>` : ''}
@@ -870,7 +877,7 @@ async function pintarConsultas(cuerpo) {
         <span class="nota">${esc(q.clientes?.whatsapp)}</span>
         <select data-est aria-label="Estado de la consulta" class="sel-chico">${['nueva', 'contactada', 'cerrada'].map((s) => `<option value="${s}" ${s === q.estado ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>
       </div></div>`;
-  }).join('') : '<p class="vacio">Todavía no recibiste consultas. Cuando alguien toque "Me interesa" en uno de tus vehículos, aparece acá.</p>'}</div>`;
+  }).join('') : '<p class="vacio caja">Todavía no recibiste consultas. Cuando alguien toque "Me interesa" en uno de tus vehículos, aparece acá.</p>'}</div>`;
   cuerpo.querySelectorAll('[data-est]').forEach((s) => s.addEventListener('change', async () => {
     const { error: er } = await sb.from('consultas').update({ estado: s.value }).eq('id', s.closest('.consulta').dataset.id);
     if (er) aviso(errorTexto(er), true); else { aviso('Consulta actualizada.'); pintarConsultas(cuerpo); }

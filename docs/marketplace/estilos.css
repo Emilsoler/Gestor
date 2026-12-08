@@ -515,3 +515,48 @@ input:focus,select:focus,textarea:focus{border-color:var(--bronce);
 .campo>label.subir-btn{font:500 .84rem "Plex",system-ui,sans-serif;letter-spacing:.01em;text-transform:none;color:var(--tinta);margin:0}
 @media (max-width:480px){.pase{padding:8px 13px;font-size:.82rem}.pestanas.entradas{gap:5px}}
 .campo>label.subir-logo{display:flex;font:400 .9rem "Plex",system-ui,sans-serif;letter-spacing:normal;text-transform:none;color:var(--tinta);margin:0}
+
+/* ── Editor: tipo con medallones y el foyer para las fotos ── */
+.tipos-ed{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tipos-ed .medalla{font:inherit;font-size:.78rem}
+@media (max-width:480px){.tipos-ed .medalla{padding:10px 2px 8px;font-size:.7rem}.tipos-ed .medalla .ico{width:38px;height:38px;padding:8px}}
+.foyer{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:22px 14px;margin:0 0 10px;border-radius:18px;cursor:pointer;
+  border:1px dashed rgba(217,174,102,.5);color:var(--suave);transition:all .2s;
+  background:radial-gradient(70% 90% at 50% 0%,rgba(217,174,102,.12),transparent 70%),rgba(8,7,9,.45)}
+.foyer .ico{width:40px;height:40px;color:var(--bronce3);margin-bottom:4px}
+.foyer b{color:var(--bronce3);font-weight:500}
+.foyer small{font-size:.78rem}
+.foyer:hover,.foyer.encima{border-style:solid;border-color:var(--bronce);box-shadow:0 0 24px rgba(217,174,102,.2);color:var(--tinta)}
+.foyer:has(+.oculto-arch:focus-visible){outline:2px solid var(--bronce);outline-offset:2px}
+.foto-ed{border-radius:10px;box-shadow:0 6px 14px rgba(0,0,0,.45)}
+.foto-ed .estrella{position:absolute;left:6px;bottom:6px;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:600;color:#1B1208;background:var(--grad-bronce)}
+.foto-ed .quitar{border-radius:50%;width:24px;height:24px;padding:0;display:grid;place-items:center}
+
+/* ── Consultas: cada una, una invitación con lacre ── */
+.cartas{display:grid;gap:14px}
+.carta.consulta{position:relative;padding:18px 18px 16px;border-radius:6px;border:0;color:#2b2015;
+  background:radial-gradient(120% 90% at 50% 0%,#FBF4E3,#EFE3C8 70%,#E2D1AC);
+  box-shadow:0 14px 30px rgba(0,0,0,.45),inset 0 0 0 4px #F6ECD5,inset 0 0 0 5px #B08848}
+.carta.cerrada{filter:saturate(.4) brightness(.8)}
+.carta .cab-c b{color:#5b1a1f}
+.carta .nota{color:#6b5a44}
+.carta .nota a{color:#7a0f17}
+.carta .cita{color:#3a2c1c}
+.carta .etq{background:rgba(255,255,255,.5)}
+.carta .etq.nueva{color:#1d4ed8;border-color:rgba(29,78,216,.35)}
+.carta .etq.mutual{color:#b45309;border-color:rgba(180,83,9,.4)}
+.carta select{background-color:#fffaf0;color:#2b2015;border-color:#c9ad7c;box-shadow:none}
+.carta .nota+.nota,.carta .fila-btn .nota{color:#6b5a44}
+.lacre{position:absolute;top:-10px;right:16px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+  font:400 .9rem "Cinzel",serif;color:#FFE6C2;background:radial-gradient(circle at 35% 30%,#b0242e,#5a0b12 75%);
+  box-shadow:0 3px 8px rgba(0,0,0,.45),inset 0 0 0 3px rgba(0,0,0,.15)}
+
+/* ── Pie: el borde del escenario, con flecos de telón ── */
+.pie{position:relative;border-top:0;margin-top:30px;padding-top:34px}
+.pie::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;
+  background:linear-gradient(180deg,var(--terciopelo),var(--terciopelo2));
+  -webkit-mask:radial-gradient(circle 7px at 7px 0,#000 98%,transparent) 0 0/14px 14px repeat-x;
+  mask:radial-gradient(circle 7px at 7px 0,#000 98%,transparent) 0 0/14px 14px repeat-x}
+.pie::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--bronce2),transparent)}
+.campo>label.foyer{display:flex;font:400 .9rem "Plex",system-ui,sans-serif;letter-spacing:normal;text-transform:none;color:var(--suave);margin:0 0 10px}
+#fVeh>h2{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.08em;color:var(--bronce3);text-transform:uppercase;font-size:1.15rem}
