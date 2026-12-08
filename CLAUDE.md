@@ -1480,6 +1480,10 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   conectado: **la licencia actual no cubre una web para el público** (ver "Cotizador para agencias"), así que no mostrar
   datos, valores ni CODIA de InfoAuto en el marketplace sin un contrato que lo permita.
 - La CSP no deja estilos escritos en el HTML: las fotos de fondo usan `data-bg` y se ponen por código.
+- **Diseño de teatro** (08/12/2026, pedido de la persona: «nada de rectángulos y letras básicos», estilo aprobado el 7/12): sala oscura,
+  terciopelo rojo y bronce. La portada es un escenario (`img/escenario.jpg`, generada con IA, sin el cartel porque salió mal escrito: el
+  título lo pone la página en Cinzel bronce) con un telón que se abre la primera vez; el precio de cada auto es una entrada de teatro; los
+  rubros son medallones de bronce con íconos propios (`ICONOS` en `app.js`). No volver a un diseño plano sin que lo pida.
 - **Guía de servicios** (`#servicios`, `#servicios/<rubro>`; migración `barrios_servicios`, 08/12/2026): talleres, repuestos,
   gomerías, auxilio (`grua`), lavaderos, gestorías y productores de seguros. Se dan de alta igual que una agencia («Soy comercio»
   → eligen el rubro) y quedan `pendiente` hasta que el administrador los habilita. Muestran descripción, zona, horario, matrícula
