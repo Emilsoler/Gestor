@@ -186,6 +186,27 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 48px}
 .financ{position:relative;border-radius:14px;padding:12px 14px 12px 16px;font-size:.86rem;margin:14px 0;
   background:linear-gradient(90deg,rgba(240,138,75,.14),rgba(240,138,75,.04));border:1px solid rgba(240,138,75,.35);color:#F5D3BB}
 .financ b{color:var(--mutual)}
+/* Cuota de la Mutual: en la tarjeta, una línea; en la ficha, el simulador */
+.fin-quien{display:block;font-family:"Cinzel",serif;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mutual)}
+.financia{display:flex;flex-direction:column;gap:2px;margin:8px 0 2px;padding:8px 10px;border-radius:10px;border-left:3px solid var(--mutual);
+  background:linear-gradient(90deg,rgba(240,138,75,.13),rgba(240,138,75,.02));font-size:.78rem;color:#F5D3BB}
+.fin-cuota b{color:var(--tinta);font-weight:600}
+.nw{white-space:nowrap}
+.fin-tasas{font-size:.72rem;color:var(--suave)} .fin-tasas b{color:var(--mutual)}
+.financ.simu label{display:block;margin:10px 0 4px;color:var(--suave);font-size:.8rem}
+.financ.simu input[type=range]{width:100%;accent-color:var(--mutual)}
+.s-monto{font-family:"Cinzel",serif;font-size:1.15rem;color:var(--tinta)}
+.plazos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.plazos span{color:var(--suave);font-size:.8rem;margin-left:2px}
+.plazo{min-width:42px;padding:6px 8px;border-radius:999px;border:1px solid rgba(240,138,75,.45);background:transparent;color:#F5D3BB;cursor:pointer;font:inherit}
+.plazo.activo{background:var(--mutual);border-color:var(--mutual);color:#1B1008;font-weight:600}
+.s-res{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0}
+.s-res>div{padding:10px 12px;border-radius:12px;background:rgba(10,9,11,.45);border:1px solid rgba(240,138,75,.3)}
+.s-res small{display:block;font-family:"Cinzel",serif;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--suave)}
+.s-res b{font-size:1.35rem;color:var(--tinta);white-space:nowrap}
+.s-res .cft b{color:var(--mutual)}
+.s-det{margin:6px 0;font-size:.76rem;color:#F5D3BB}
+.s-ley{margin:8px 0 0;font-size:.7rem;line-height:1.4;color:var(--tenue)}
 .ok-caja{border-radius:14px;padding:14px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.35)}
 
 /* ───────── Medallones de bronce (rubros) ───────── */

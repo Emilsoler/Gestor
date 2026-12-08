@@ -1486,6 +1486,13 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   rubros son medallones de bronce con íconos propios (`ICONOS` en `app.js`). No volver a un diseño plano sin que lo pida.
 - **Salón de cada agencia** (`#salon/<id>`): el mismo escenario con el logo de la agencia en un atril bajo el reflector (el atril es SVG
   y CSS, `atrilHtml`; sin logo, el nombre en bronce), sus vehículos y «Otros salones». La vidriera lista «Los salones» y la ficha enlaza al suyo.
+- **Cuota de la Mutual** (08/12/2026, pedido de la persona): cada auto con precio en pesos muestra «Hasta $ X en 24 cuotas de $ Y · CFT · TNA»
+  y la ficha tiene un simulador (monto y plazo; cuota, CFT, TNA, TEA, total, gastos y la leyenda). La cuenta es `docs/marketplace/credito.js`,
+  **copia exacta** de `supabase/functions/agencias/credito.js` (si se cambia una, cambiar la otra). Las condiciones están en la tabla
+  `public.financistas` de esta base (fila `mutual-bell`, cargada con los parámetros del cotizador al 08/12/2026: 45 %, tasas por año, 24 cuotas,
+  modelos 2012+, tope $ 18.000.000, redondeo $ 50.000, sin gestoría); las cambia el administrador en `#admin/financiacion`. **No se sincroniza
+  sola** con los parámetros del cotizador (son bases distintas): si la Mutual cambia sus condiciones, cambiarlas en los dos lados.
+  Sin precio, en dólares, maquinaria o modelo muy viejo: no muestra cuota. El CFT siempre va junto a la cuota (art. 36 LDC).
 - **Guía de servicios** (`#servicios`, `#servicios/<rubro>`; migración `barrios_servicios`, 08/12/2026): talleres, repuestos,
   gomerías, auxilio (`grua`), lavaderos, gestorías y productores de seguros. Se dan de alta igual que una agencia («Soy comercio»
   → eligen el rubro) y quedan `pendiente` hasta que el administrador los habilita. Muestran descripción, zona, horario, matrícula

@@ -1,6 +1,8 @@
 // Salones de venta: vidriera pública, panel de cada agencia y panel del administrador.
 // Habla solo con su base ("marketplace-autos"); las reglas de quién ve qué están en la base.
 
+import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208d';
+
 const { url, key } = window.MARKET_CONFIG;
 const sb = window.supabase.createClient(url, key);
 const $main = document.getElementById('main');
@@ -52,6 +54,7 @@ let sesion = null;          // usuario logueado (o null)
 let miComercio = null;      // la agencia del usuario
 let soyAdmin = false;
 let cacheVidriera = null;
+let financista = null;      // condiciones de la Mutual (tabla financistas)
 
 // ───────── utilidades ─────────
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,6 +74,38 @@ const portada = (fotos) => {
   return f[0]?.url || '';
 };
 const uso = (v) => v.tipo === 'maquinaria' ? (v.horas_uso != null ? num(v.horas_uso) + ' h de uso' : '') : (v.km != null ? num(v.km) + ' km' : '');
+
+// ───────── financiación ─────────
+const pctTxt = (x) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(x) + '\u00a0%';
+const pesos = (n) => '$\u00a0' + num(Math.round(n));
+async function traerFinancista() {
+  if (financista) return financista;
+  const { data } = await sb.from('financistas').select('*').eq('id', 'mutual-bell').eq('activo', true).maybeSingle();
+  financista = data || null;
+  return financista;
+}
+// Lo máximo que financia sobre el precio publicado (null si el vehículo no entra: sin precio, en dólares, maquinaria o muy viejo).
+function montoFinanciable(v, f = financista) {
+  if (!f || !v.mostrar_precio || v.moneda !== 'ARS' || !(v.precio > 0) || v.tipo === 'maquinaria') return null;
+  const anio = new Date().getFullYear();
+  if (!v.anio || v.anio < anioMinimo(f, anio)) return null;
+  let m = Math.floor(v.precio * f.pct_financiable / 100);
+  if (Number(f.monto_maximo) > 0) m = Math.min(m, Number(f.monto_maximo));
+  const paso = Math.max(1, Number(f.redondeo) || 1);
+  m = Math.floor(m / paso) * paso;
+  return m > 0 && m >= Number(f.monto_minimo || 0) ? m : null;
+}
+function simular(v, monto, cuotas, f = financista) {
+  const sim = simularCredito({ capital: monto, cuotas, g: f.gastos, tasa: tasaPara(v.anio, f, new Date().getFullYear()) });
+  return sim && { ...sim, ...tasasDelCredito(sim) };
+}
+function financiaHtml(v) {
+  const m = montoFinanciable(v); if (!m) return '';
+  const s = simular(v, m, financista.plazo_max); if (!s) return '';
+  return `<div class="financia"><span class="fin-quien">Financia Mutual Bell</span>
+    <span class="fin-cuota">Hasta ${pesos(m)} en <b>${s.cuotas} cuotas</b> de <b class="nw">${pesos(s.cuota)}</b></span>
+    <span class="fin-tasas"><b>CFT ${pctTxt(s.cft)}</b> · TNA ${pctTxt(s.tna)}</span></div>`;
+}
 
 function aviso(texto, mal = false) {
   const a = document.getElementById('aviso');
@@ -159,11 +194,13 @@ async function ruta() {
 const filtro = { tipo: '', texto: '', ciudad: '', tope: '' };
 
 async function traerVidriera() {
+  traerFinancista();
   const { data, error } = await sb.from('vehiculos')
     .select('id,tipo,marca,modelo,version,anio,km,horas_uso,combustible,caja,precio,moneda,mostrar_precio,estado,created_at,comercios(id,nombre,ciudad,logo_url,estado),fotos(url,orden,portada)')
     .in('estado', ['disponible', 'reservado'])
     .order('created_at', { ascending: false }).limit(300);
   if (error) throw error;
+  await traerFinancista();
   return (data || []).filter((v) => v.comercios?.estado === 'activo');
 }
 
@@ -225,6 +262,7 @@ const tarjetaHtml = (v) => {
         <div class="ver">${esc(v.version || tipoNombre(v.tipo))}</div>
         <div class="ver">${[v.anio, uso(v)].filter(Boolean).map(esc).join(' · ')}</div>
         <div class="entrada"><span>Precio</span><b>${esc(precio(v))}</b></div>
+        ${financiaHtml(v)}
         <div class="ag">${logoAg(v.comercios)}<span><i>Presenta</i>${esc(v.comercios.nombre)} · ${esc(v.comercios.ciudad)}</span></div>
       </div></a>`;
 };
@@ -351,7 +389,7 @@ async function verFicha(id) {
           <div class="nota">${esc(v.version || '')}</div>
           <div class="entrada grande"><span>Precio</span><b>${esc(precio(v))}</b></div>
           <div class="agencia"><small class="presenta">Presenta</small>${logoAg(c)}<div><b>${esc(c.nombre)}</b> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}<div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}</div>${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}<a class="nota" href="#salon/${c.id}">Ver todo su salón →</a></div></div>
-          <div class="financ"><b>¿Necesitás financiación?</b> Marcalo en la consulta y la Asociación Mutual Bell te contacta por un crédito prendario (para asociados, sujeto a aprobación).</div>
+          <div id="simulador"></div>
           <form id="fConsulta" novalidate>
             <h3 class="titulo-d">Me interesa</h3>
             <div class="campo"><label for="cNombre">Nombre y apellido</label><input type="text" id="cNombre" autocomplete="name" required maxlength="80"></div>
@@ -379,6 +417,8 @@ async function verFicha(id) {
     gal.tabIndex = 0;
     gal.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') ir(-1); if (e.key === 'ArrowRight') ir(1); });
   }
+  await traerFinancista();
+  pintarSimulador(v);
   const fin = document.getElementById('cFin');
   const textoConsent = () => TEXTO_CONSENT + (fin.checked ? TEXTO_CONSENT_FIN : '.');
   fin.addEventListener('change', () => { document.getElementById('cOkTexto').textContent = textoConsent(); });
@@ -399,6 +439,35 @@ async function verFicha(id) {
     if (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; btn.textContent = 'Enviar consulta a la agencia'; return; }
     e.target.outerHTML = `<div class="ok-caja"><b>¡Listo! La consulta le llegó a ${esc(c.nombre)}.</b><br>Te van a escribir al WhatsApp que dejaste${fin.checked ? '. La Mutual Bell también te contacta por la financiación' : ''}.</div>`;
   });
+}
+
+// El simulador de la ficha: plazo y monto, con cuota, total, TNA, TEA y CFT y la leyenda legal.
+function pintarSimulador(v) {
+  const caja = document.getElementById('simulador'); if (!caja) return;
+  const max = montoFinanciable(v);
+  if (!max) {
+    caja.innerHTML = `<div class="financ"><span class="fin-quien">Financia Mutual Bell</span><p class="m0">¿Necesitás financiación? Marcalo en la consulta y la Asociación Mutual Bell te contacta por un crédito prendario (para asociados, sujeto a aprobación).</p></div>`;
+    return;
+  }
+  const f = financista, paso = Math.max(1, Number(f.redondeo) || 1);
+  const plazos = [...new Set([6, 12, 18, 24, 36, 48, f.plazo_max].filter((n) => n <= f.plazo_max))].sort((a, b) => a - b);
+  let plazo = f.plazo_max, monto = max;
+  const pintar = () => {
+    const s = simular(v, monto, plazo);
+    caja.innerHTML = `<div class="financ simu">
+      <span class="fin-quien">Financia Mutual Bell · simulá tu cuota</span>
+      <label for="sMonto">Monto a financiar (hasta ${pesos(max)})</label>
+      <input type="range" id="sMonto" min="${paso}" max="${max}" step="${paso}" value="${monto}">
+      <div class="s-monto">${pesos(monto)}</div>
+      <div class="plazos" role="group" aria-label="Cantidad de cuotas">${plazos.map((n) => `<button type="button" class="plazo ${n === plazo ? 'activo' : ''}" data-n="${n}">${n}</button>`).join('')}<span>cuotas</span></div>
+      ${s ? `<div class="s-res"><div><small>Cuota</small><b>${pesos(s.cuota)}</b></div><div class="cft"><small>CFT</small><b>${pctTxt(s.cft)}</b></div></div>
+      <p class="s-det">${s.cuotas} cuotas mensuales · Total ${pesos(s.totalCredito)} · TNA ${pctTxt(s.tna)} · TEA ${pctTxt(s.tea)} · Gastos de otorgamiento ${pesos(s.gastos)}</p>` : ''}
+      <p class="s-ley">${esc(f.leyenda)} CFT expresado en tasa efectiva anual, sin IVA.</p>
+    </div>`;
+    caja.querySelector('#sMonto').addEventListener('input', (e) => { monto = Number(e.target.value); const r = simular(v, monto, plazo); caja.querySelector('.s-monto').textContent = pesos(monto); if (r) { caja.querySelector('.s-res').innerHTML = `<div><small>Cuota</small><b>${pesos(r.cuota)}</b></div><div class="cft"><small>CFT</small><b>${pctTxt(r.cft)}</b></div>`; caja.querySelector('.s-det').textContent = `${r.cuotas} cuotas mensuales · Total ${pesos(r.totalCredito)} · TNA ${pctTxt(r.tna)} · TEA ${pctTxt(r.tea)} · Gastos de otorgamiento ${pesos(r.gastos)}`; } });
+    caja.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { plazo = Number(b.dataset.n); pintar(); }));
+  };
+  pintar();
 }
 
 // ───────── panel de la agencia ─────────
@@ -734,8 +803,9 @@ async function pintarConsultas(cuerpo) {
 // ───────── administrador ─────────
 async function verAdmin(pestana) {
   if (!soyAdmin) { $main.innerHTML = '<p class="vacio">Esta parte es solo para el administrador.</p>'; return; }
-  const tabs = `<div class="pestanas">${[['comercios', 'Comercios'], ['consultas', 'Consultas']].map(([t, n]) => `<a class="chip ${t === pestana ? 'activo' : ''}" href="#admin/${t}">${n}</a>`).join('')}</div>`;
+  const tabs = `<div class="pestanas">${[['comercios', 'Comercios'], ['consultas', 'Consultas'], ['financiacion', 'Financiación']].map(([t, n]) => `<a class="chip ${t === pestana ? 'activo' : ''}" href="#admin/${t}">${n}</a>`).join('')}</div>`;
   if (pestana === 'consultas') return verAdminConsultas(tabs);
+  if (pestana === 'financiacion') return verAdminFinanciacion(tabs);
   const { data, error } = await sb.from('comercios').select('*').order('created_at', { ascending: false });
   if (error) throw error;
   const pend = data.filter((c) => c.estado === 'pendiente').length;
@@ -774,6 +844,46 @@ async function verAdminConsultas(tabs) {
         <div class="fila-btn mt8"><a class="btn claro chico" href="${esc(wa(q.comercios?.whatsapp, `Hola ${q.comercios?.nombre || ''}, te escribo de Salones de venta por la consulta de ${q.clientes?.nombre?.split(' ')[0] || 'un cliente'} sobre el ${auto}.`))}" target="_blank" rel="noopener">Escribirle a la agencia</a></div>
       </div>`;
     }).join('') : '<p class="vacio">Todavía no llegó ninguna consulta.</p>'}</div>`;
+}
+
+// Las condiciones de la Mutual que usa la vidriera (cuota y CFT). Los gastos se cambian por la base.
+async function verAdminFinanciacion(tabs) {
+  financista = null;
+  const f = await traerFinancista();
+  if (!f) { $main.innerHTML = `<h1>Administrar</h1>${tabs}<p class="vacio">No hay condiciones cargadas.</p>`; return; }
+  const tasasTxt = (f.tasas || []).map((t) => `${t.desde}=${t.tasa}`).join('; ');
+  $main.innerHTML = `<h1>Administrar</h1>${tabs}
+    <form id="fFin" class="caja ancho560i" novalidate>
+      <p class="nota m0">Las condiciones con las que la vidriera calcula la cuota y el CFT de cada vehículo. Hoy son las mismas del cotizador para agencias.</p>
+      <div class="grilla2 mt12">
+        <div class="campo"><label for="fPct">% del precio que financia</label><input type="number" id="fPct" value="${esc(f.pct_financiable)}" step="1" min="1" max="100"></div>
+        <div class="campo"><label for="fMax">Monto máximo ($)</label><input type="number" id="fMax" value="${esc(f.monto_maximo ?? '')}" step="1000"></div>
+        <div class="campo"><label for="fPlazo">Cuotas máximas</label><input type="number" id="fPlazo" value="${esc(f.plazo_max)}" min="1" max="120"></div>
+        <div class="campo"><label for="fAnio">Modelos desde el año</label><input type="number" id="fAnio" value="${esc(f.anio_minimo ?? '')}"></div>
+      </div>
+      <div class="campo"><label for="fTasas">Tasa mensual según el año del modelo</label><input type="text" id="fTasas" value="${esc(tasasTxt)}" placeholder="2021=5; 2018=6; 2014=7"></div>
+      <div class="campo"><label for="fBase">Tasa mensual para los modelos más viejos (%)</label><input type="number" id="fBase" value="${esc(f.tasa_mensual)}" step="0.1"></div>
+      <div class="campo"><label for="fLey">Leyenda legal</label><textarea id="fLey" maxlength="600">${esc(f.leyenda)}</textarea></div>
+      <label class="check"><input type="checkbox" id="fAct" ${f.activo ? 'checked' : ''}> Mostrar la financiación en la vidriera</label>
+      <p class="error" id="fErr" hidden></p>
+      <button class="btn oro" type="submit">Guardar condiciones</button>
+    </form>`;
+  document.getElementById('fFin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('fErr'); err.hidden = true;
+    const tasas = document.getElementById('fTasas').value.split(/[;,]/).map((x) => x.trim()).filter(Boolean).map((x) => { const [d, t] = x.split('=').map((y) => Number(y.replace(',', '.'))); return { desde: d, tasa: t }; });
+    if (tasas.some((t) => !(t.desde > 1900) || !(t.tasa >= 0))) { err.textContent = 'Revisá las tasas: tienen que ir como 2021=5; 2018=6.'; err.hidden = false; return; }
+    const cambio = {
+      pct_financiable: Number(document.getElementById('fPct').value), monto_maximo: Number(document.getElementById('fMax').value) || null,
+      plazo_max: Number(document.getElementById('fPlazo').value), anio_minimo: Number(document.getElementById('fAnio').value) || null,
+      tasas, tasa_mensual: Number(document.getElementById('fBase').value), leyenda: document.getElementById('fLey').value.trim(),
+      activo: document.getElementById('fAct').checked,
+    };
+    if (!(cambio.pct_financiable > 0 && cambio.pct_financiable <= 100) || !(cambio.plazo_max >= 1 && cambio.plazo_max <= 120) || !cambio.leyenda) { err.textContent = 'Revisá el porcentaje, las cuotas y la leyenda.'; err.hidden = false; return; }
+    const { error } = await sb.from('financistas').update(cambio).eq('id', f.id);
+    if (error) { err.textContent = errorTexto(error); err.hidden = false; return; }
+    financista = null; cacheVidriera = null; aviso('Condiciones guardadas.'); verAdminFinanciacion(tabs);
+  });
 }
 
 // Las fotos de fondo se ponen por código (la política de seguridad no deja estilos escritos en el HTML).
