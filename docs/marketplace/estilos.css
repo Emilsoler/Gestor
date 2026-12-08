@@ -133,9 +133,6 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 48px}
 .cono{position:absolute;inset:-20% 10% 0;pointer-events:none;z-index:1;opacity:.45;transition:opacity .4s;
   background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(255,232,185,.22) 180deg,transparent 200deg);mix-blend-mode:screen}
 .tarj:hover .cono{opacity:1}
-.sinfoto{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;color:var(--tenue);font-size:.82rem;height:100%;
-  background:radial-gradient(60% 70% at 50% 30%,rgba(217,174,102,.10),transparent 70%)}
-.sinfoto .ico{width:54px;height:54px;color:var(--bronce2);stroke-width:1}
 .sello{position:absolute;top:14px;right:-34px;z-index:2;transform:rotate(35deg);padding:4px 40px;
   background:var(--terciopelo);color:#FFE6C2;font-family:"Cinzel",serif;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;
   box-shadow:0 2px 10px rgba(0,0,0,.5);border-top:1px solid var(--bronce2);border-bottom:1px solid var(--bronce2)}
@@ -171,14 +168,6 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 48px}
 .galeria{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;background:#0E0C0F;scrollbar-width:none}
 .galeria::-webkit-scrollbar{display:none}
 .galeria img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:start;min-width:0}
-.gal-ctrl{display:flex;justify-content:space-between;align-items:center;margin:10px 2px 0}
-.programa{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:18px 0 0;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
-@media (max-width:520px){.programa{grid-template-columns:1fr 1fr}}
-.programa div{padding:12px 4px;text-align:center;border-right:1px solid var(--linea)}
-.programa div:nth-child(3n){border-right:0}
-@media (max-width:520px){.programa div:nth-child(3n){border-right:1px solid var(--linea)}.programa div:nth-child(2n){border-right:0}}
-.programa dt{font-family:"Cinzel",serif;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--bronce)}
-.programa dd{margin:2px 0 0;font-size:1rem}
 .titulo-ficha{font-size:clamp(1.8rem,4vw,2.4rem);margin:0}
 .agencia{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .agencia .presenta{flex-basis:100%;margin-bottom:-4px}
@@ -258,8 +247,6 @@ input[type=text],input[type=email],input[type=password],input[type=number],input
 select{appearance:none;-webkit-appearance:none;padding-right:34px;
   background:rgba(10,9,11,.6) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D9AE66' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 10px center/16px no-repeat}
 select option{background:var(--palco);color:var(--tinta)}
-input[type=file]{font-size:.84rem;color:var(--suave)}
-input[type=file]::file-selector-button{margin-right:10px;border:1px solid var(--linea2);border-radius:10px;padding:7px 12px;background:var(--palco);color:var(--tinta);cursor:pointer}
 textarea{min-height:84px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--bronce);box-shadow:0 0 0 3px rgba(217,174,102,.18)}
 .check{display:flex;gap:9px;align-items:flex-start;font-size:.86rem;color:var(--tinta);margin:0 0 11px}
@@ -365,3 +352,166 @@ main>h1{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.08em;color:va
 .pie-legal{margin-top:6px}
 .ancho760{max-width:760px;margin-left:auto;margin-right:auto}
 .nota.mini{font-size:.75rem;margin:4px 0 0}
+
+/* ═════════ Pulido 08/12: menos cajas lisas, más teatro ═════════ */
+
+/* Lamparitas de marquesina: cuatro hileras de focos alrededor del borde */
+.marquesina{--foco:radial-gradient(circle,#FFF3CF 0 2px,rgba(255,206,120,.55) 3px,transparent 4.5px)}
+
+/* ── Campos: terciopelo con filo de bronce ── */
+.campo>label,.rotulo{display:block;font-family:"Cinzel",serif;font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--bronce);margin:0 0 6px}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],input[type=search],select,textarea{
+  background-color:rgba(8,7,9,.72);border-color:#3a3031;border-radius:10px;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.55),inset 0 -1px 0 rgba(217,174,102,.10)}
+input:focus,select:focus,textarea:focus{border-color:var(--bronce);
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.5),0 0 0 3px rgba(217,174,102,.15),0 6px 18px -8px rgba(217,174,102,.5)}
+.check input{appearance:none;-webkit-appearance:none;width:20px;height:20px;border-radius:6px;border:1px solid var(--bronce2);background:rgba(8,7,9,.7);display:grid;place-content:center;cursor:pointer;transition:all .2s}
+.check input::after{content:"";width:10px;height:6px;border:2px solid #1B1208;border-top:0;border-right:0;transform:rotate(-45deg) scale(0);transition:transform .15s;margin-top:-2px}
+.check input:checked{background:var(--grad-bronce);border-color:transparent;box-shadow:0 0 10px rgba(217,174,102,.45)}
+.check input:checked::after{transform:rotate(-45deg) scale(1)}
+.check input:focus-visible{outline:2px solid var(--bronce);outline-offset:2px}
+
+/* ── Botones: bronce con brillo que pasa, terciopelo ribeteado ── */
+.btn{border-radius:999px;position:relative;overflow:hidden}
+.btn .ico{width:18px;height:18px}
+.btn.oro{box-shadow:0 6px 20px rgba(217,174,102,.28),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(120,80,30,.35)}
+.btn.oro::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;transform:skewX(-20deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transition:left .6s ease}
+.btn.oro:hover::after{left:130%}
+.btn.azul{box-shadow:inset 0 0 0 1px rgba(217,174,102,.5),inset 0 1px 0 rgba(255,255,255,.15),0 8px 22px -8px rgba(122,15,23,.9);
+  font-family:"Cinzel",serif;letter-spacing:.08em;border-color:transparent}
+.btn.wa{background:linear-gradient(180deg,#1f9a55,#0f6b36);box-shadow:inset 0 0 0 1px rgba(217,174,102,.55),0 6px 16px -6px rgba(30,158,84,.6)}
+.btn.claro{border-color:rgba(217,174,102,.35)}
+.btn.claro:hover{border-color:var(--bronce);color:var(--bronce3)}
+
+/* ── Sin fotos: la silueta sola en el escenario ── */
+.sinfoto{position:relative;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:radial-gradient(70% 55% at 50% 100%,rgba(122,15,23,.30),transparent 70%),linear-gradient(180deg,#0b0a0c,#151116)}
+.sf-haz{position:absolute;left:50%;top:-10%;width:120%;height:115%;transform:translateX(-50%);
+  background:conic-gradient(from 180deg at 50% 0%,transparent 164deg,rgba(255,232,185,.13) 176deg,rgba(255,238,205,.2) 180deg,rgba(255,232,185,.13) 184deg,transparent 196deg)}
+.sf-piso{position:absolute;left:50%;bottom:22%;width:62%;height:16%;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,226,170,.28),transparent)}
+.sf-silueta.ico{position:relative;width:46%;height:auto;aspect-ratio:1;color:#d8c39b;stroke-width:.9;opacity:.85;margin-top:6%;
+  filter:drop-shadow(0 0 10px rgba(255,220,150,.35))}
+.sf-txt{position:absolute;bottom:9%;left:0;right:0;text-align:center;font-family:"Garamond",Georgia,serif;font-style:italic;color:var(--suave);font-size:.9rem}
+.tarj .sf-txt{bottom:30%}
+
+/* ── Ficha: galería con flechas de bronce y miniaturas ── */
+.escena-gal{position:relative;border-radius:14px;overflow:hidden}
+.flecha{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(217,174,102,.7);background:rgba(10,9,11,.55);color:var(--bronce3);font:300 1.9rem/1 "Plex",sans-serif;
+  display:grid;place-items:center;padding-bottom:4px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:all .2s}
+.flecha:hover{background:var(--grad-bronce);color:#1B1208}
+.flecha.izq{left:10px}.flecha.der{right:10px}
+.gal-num{position:absolute;right:12px;bottom:12px;padding:3px 12px;border-radius:999px;font-family:"Cinzel",serif;font-size:.72rem;letter-spacing:.12em;
+  color:#1B1208;background:var(--grad-bronce)}
+.miniaturas{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}
+.miniaturas::-webkit-scrollbar{display:none}
+.mini-f{flex:0 0 72px;aspect-ratio:4/3;border-radius:8px;border:1px solid transparent;background:#0E0C0F center/cover no-repeat;cursor:pointer;opacity:.5;transition:all .2s}
+.mini-f.activo,.mini-f:hover{opacity:1;border-color:var(--bronce);box-shadow:0 0 12px rgba(217,174,102,.4)}
+
+/* ── El programa de mano: datos con ícono, papel crema y filete dorado ── */
+.programa-mano{position:relative;margin:20px 0 0;padding:22px 16px 14px;border-radius:6px;color:#2b2015;
+  background:radial-gradient(120% 90% at 50% 0%,#FBF4E3,#EFE3C8 70%,#E2D1AC);
+  box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 0 0 5px #F6ECD5,inset 0 0 0 6px #B08848,inset 0 0 26px rgba(120,80,30,.25)}
+.pm-tit{position:absolute;top:-13px;left:0;right:0;margin:0;text-align:center}
+.pm-tit span{display:inline-block;padding:4px 18px;border-radius:999px;background:var(--terciopelo);color:#FFE6C2;border:1px solid var(--bronce2);
+  font:400 .72rem "Cinzel",serif;letter-spacing:.22em;text-transform:uppercase}
+.programa{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 0;margin:0}
+.programa div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;text-align:center;position:relative}
+.programa div+div::before{content:"";position:absolute;left:0;top:18%;bottom:18%;border-left:1px dotted rgba(120,80,30,.4)}
+.programa div:nth-child(3n+1)::before{display:none}
+.programa .ico{width:22px;height:22px;color:#8a5f2a;stroke-width:1.4}
+.programa dt{font-family:"Cinzel",serif;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:#8a5f2a}
+.programa dd{margin:0;font-size:1rem;font-weight:500;color:#2b2015}
+@media (max-width:520px){.programa{grid-template-columns:1fr 1fr}.programa div:nth-child(3n+1)::before{display:block}.programa div:nth-child(2n+1)::before{display:none}}
+.nota-agencia{margin:18px 0 0;padding:16px 18px 16px 22px;border-left:2px solid var(--bronce2);
+  background:linear-gradient(90deg,rgba(217,174,102,.07),transparent);border-radius:0 14px 14px 0}
+.nota-agencia p{font-family:"Garamond",Georgia,serif;font-style:italic;font-size:1.08rem;color:#E7DCC8}
+
+/* ── "Me interesa": talón de entrada troquelado ── */
+.talon{position:relative;margin:18px -4px 0;padding:0 16px 16px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(122,15,23,.22),rgba(20,17,22,.6) 40%);border:1px solid rgba(217,174,102,.35)}
+.talon::before{content:"";position:absolute;left:14px;right:14px;top:74px;border-top:2px dashed rgba(217,174,102,.35)}
+.talon::after{content:"";position:absolute;left:-1px;right:-1px;top:64px;height:20px;pointer-events:none;
+  background:radial-gradient(circle 10px at 0 50%,var(--sala) 9px,rgba(217,174,102,.35) 10px,transparent 11px),radial-gradient(circle 10px at 100% 50%,var(--sala) 9px,rgba(217,174,102,.35) 10px,transparent 11px)}
+.talon-cab{height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;margin-bottom:18px}
+.talon-cab span{font:400 .6rem "Cinzel",serif;letter-spacing:.3em;text-transform:uppercase;color:var(--bronce)}
+.talon-cab h3{margin:0;font:400 1.35rem "Cinzel",serif;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--grad-bronce);-webkit-background-clip:text;background-clip:text;color:transparent}
+.talon-cab small{font-family:"Garamond",Georgia,serif;font-style:italic;color:var(--suave);font-size:.88rem}
+.letra-chica{margin:-4px 0 12px 29px;font-size:.78rem;color:var(--suave)}
+.letra-chica summary{cursor:pointer;color:var(--bronce);list-style:none}
+.letra-chica summary::-webkit-details-marker{display:none}
+.letra-chica summary::before{content:"▸ ";transition:transform .2s}
+.letra-chica[open] summary::before{content:"▾ "}
+.letra-chica p{margin:6px 0 0;line-height:1.5}
+
+/* ── Guía de servicios: cada comercio con su placa de bronce ── */
+.serv{padding:22px 18px 18px;border-color:rgba(217,174,102,.22)}
+.serv::before{height:2px}
+.serv-sello{position:absolute;right:-18px;bottom:-18px;width:110px;height:110px;border-radius:50%;display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(circle,rgba(217,174,102,.10),transparent 70%)}
+.serv-sello .ico{width:54px;height:54px;margin:0 14px 14px 0;color:var(--bronce);opacity:.18;stroke-width:1}
+.serv.roja .serv-sello .ico{color:#F87171}
+.serv-cab b{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.05em;font-size:1.08rem;color:var(--bronce3)}
+.serv .m0.pre{font-family:"Garamond",Georgia,serif;font-style:italic;font-size:1.04rem;color:#E7DCC8;padding:8px 0;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);margin:6px 0}
+
+/* ── Boletería (ingreso de comercios) ── */
+.boleteria{max-width:440px;margin:26px auto}
+.marquesina{position:relative;text-align:center;padding:22px 20px 18px;border-radius:20px 20px 6px 6px;
+  background:var(--foco) top left/18px 12px repeat-x,var(--foco) bottom left/18px 12px repeat-x,var(--foco) top left/12px 18px repeat-y,var(--foco) top right/12px 18px repeat-y,
+    linear-gradient(180deg,#5a0b12,var(--terciopelo2));
+  box-shadow:0 0 30px rgba(255,200,110,.18),inset 0 0 0 1px rgba(217,174,102,.4);animation:focos 3s ease-in-out infinite}
+@keyframes focos{0%,100%{box-shadow:0 0 30px rgba(255,200,110,.14),inset 0 0 0 1px rgba(217,174,102,.4)}50%{box-shadow:0 0 42px rgba(255,200,110,.3),inset 0 0 0 1px rgba(217,174,102,.6)}}
+.marquesina h1{font-size:2rem;margin:0}
+.marquesina .esc-sub{color:#FFD9A8}
+.ventanilla{position:relative;margin:0 14px;padding:26px 20px 20px;border-radius:0 0 18px 18px;
+  background:linear-gradient(180deg,rgba(32,27,34,.97),rgba(18,15,20,.97));border:1px solid var(--linea2);border-top:0;
+  box-shadow:0 24px 50px rgba(0,0,0,.55)}
+.ventanilla::before{content:"";position:absolute;left:18%;right:18%;top:0;height:10px;border-radius:0 0 50% 50%/0 0 100% 100%;
+  background:linear-gradient(180deg,rgba(255,226,170,.18),transparent)}
+.vent-tit{text-align:center;font-family:"Cinzel",serif;font-weight:400;font-size:1.05rem;letter-spacing:.08em;color:var(--bronce3)}
+
+/* ── Panel: el camarín, con espejo de luces ── */
+.camarin{display:flex;align-items:center;gap:18px;margin:4px 0 18px;padding:16px 18px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(32,27,34,.92),rgba(18,15,20,.92));border:1px solid var(--linea2);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.camarin-espejo{flex:none;border-radius:50%;padding:4px;background:conic-gradient(from 0deg,#F7DFA6,#9C6E31,#F7DFA6,#9C6E31,#F7DFA6);box-shadow:0 0 28px rgba(255,200,110,.25)}
+.camarin-logo.logo-ag{width:74px;height:74px;font-size:1.2rem;border:3px solid #120f13;box-shadow:0 0 0 2px rgba(255,236,190,.6),0 0 24px rgba(255,210,130,.45)}
+.camarin-txt{min-width:0}
+.camarin h1{font-size:clamp(1.25rem,4vw,1.8rem);margin:0 0 4px;overflow-wrap:anywhere}
+.camarin .esc-sub{margin:0}
+
+/* Solapas como pases de entrada */
+.pestanas.entradas{gap:8px;padding:2px 2px 4px;margin-bottom:18px}
+.pase{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 18px;text-decoration:none;color:var(--suave);font-size:.86rem;
+  background:var(--palco);border:1px solid var(--linea2);border-radius:6px;
+  -webkit-mask:radial-gradient(circle 6px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 6px at 0 50%,transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,transparent 98%,#000) right/51% 100% no-repeat;transition:all .2s}
+.pase .ico{width:17px;height:17px}
+.pase:hover{color:var(--tinta)}
+.pase.activo{background:var(--grad-bronce);color:#1B1208;border-color:transparent;font-weight:600}
+
+/* Subir logo: un retrato redondo en vez del botón del navegador */
+.subir-logo{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:16px;cursor:pointer;margin:0;
+  border:1px dashed rgba(217,174,102,.45);background:rgba(8,7,9,.45);transition:all .2s}
+.subir-logo:hover{border-style:solid;border-color:var(--bronce);background:rgba(217,174,102,.06)}
+.subir-logo b{display:block;color:var(--bronce3);font-weight:500;font-size:.92rem}
+.subir-logo small{color:var(--suave);font-size:.76rem}
+.logo-prev{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#fff center/contain no-repeat;
+  box-shadow:0 0 0 2px var(--bronce2),0 0 0 5px rgba(217,174,102,.12)}
+.logo-prev:empty,.logo-prev:has(.ico){background-color:var(--butaca)}
+.logo-prev .ico{color:var(--bronce);width:26px;height:26px}
+.subir-logo:has(+.oculto-arch:focus-visible){outline:2px solid var(--bronce);outline-offset:2px}
+
+/* Listas del panel: cada vehículo como una butaca numerada */
+.fila .mini{border-radius:10px;box-shadow:0 0 0 1px rgba(217,174,102,.35),0 6px 14px rgba(0,0,0,.45)}
+.fila .info b{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.04em;color:var(--bronce3)}
+.consulta{padding:16px 0}
+.consulta .cab-c b{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.04em;color:var(--bronce3)}
+.tarj .sf-silueta.ico{width:36%;margin-top:-16%}
+.tarj .sf-piso{bottom:36%;width:50%}
+.tarj .sf-txt{bottom:24%}
+.campo>label.subir-btn{font:500 .84rem "Plex",system-ui,sans-serif;letter-spacing:.01em;text-transform:none;color:var(--tinta);margin:0}
+@media (max-width:480px){.pase{padding:8px 13px;font-size:.82rem}.pestanas.entradas{gap:5px}}
+.campo>label.subir-logo{display:flex;font:400 .9rem "Plex",system-ui,sans-serif;letter-spacing:normal;text-transform:none;color:var(--tinta);margin:0}

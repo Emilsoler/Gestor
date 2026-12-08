@@ -1498,6 +1498,11 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   → eligen el rubro) y quedan `pendiente` hasta que el administrador los habilita. Muestran descripción, zona, horario, matrícula
   (gestor y productor) y «Atiende las 24 h» (`atiende_24h`); el contacto es su WhatsApp, sin guardar datos de quien consulta.
   **Solo las agencias publican vehículos** (disparador `solo_agencias_publican`) y el rubro no lo cambia el comercio, solo el administrador.
+- **Pulido del 08/12/2026** (pedido de la persona: «quiero diseño», nada de cajas lisas): ficha con flechas de bronce y miniaturas,
+  los datos como «programa de mano» (papel crema con íconos) y el «Me interesa» como talón de entrada (el texto completo del
+  consentimiento, plegado en «Leer lo que acepto»; se guarda entero igual); ingreso como «boletería» con lamparitas; panel como
+  «camarín» con solapas en forma de pase y el logo en un retrato redondo (sin el botón del navegador); sin fotos, la silueta bajo
+  el reflector. Todo en `estilos.css`, sección «Pulido 08/12».
 - **Términos y privacidad** (08/12/2026, pedido de la persona): `docs/marketplace/legal.js` (`#legal/terminos`, `#legal/privacidad`; enlaces al pie).
   Responsable: POTE S.A.; CUIT, domicilio y correo salen «a completar» hasta que la persona los pase (`RESPONSABLE`). La base está en San Pablo
   (Brasil): la política lo avisa y el texto que acepta quien consulta también. El alta pide aceptar términos, privacidad y uso de logo

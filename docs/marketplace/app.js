@@ -1,8 +1,8 @@
 // Salones de venta: vidriera pública, panel de cada agencia y panel del administrador.
 // Habla solo con su base ("marketplace-autos"); las reglas de quién ve qué están en la base.
 
-import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208e';
-import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208e';
+import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208f';
+import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208f';
 
 const { url, key } = window.MARKET_CONFIG;
 const sb = window.supabase.createClient(url, key);
@@ -44,8 +44,18 @@ const ICONOS = {
   gestor: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7M9 19h4"/>',
   lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
   productor: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/>',
+  anio: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  km: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.3"/>',
+  comb: '<path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M4 20h11M6.5 8h6M14 9h2l2 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  caja: '<circle cx="6" cy="5.5" r="1.6"/><circle cx="12" cy="5.5" r="1.6"/><circle cx="18" cy="5.5" r="1.6"/><circle cx="6" cy="18.5" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/><path d="M6 7v10M12 7v10M18 7v5H6"/>',
+  color: '<path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/>',
+  foto: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/>',
+  llave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/>',
 };
 const ico = (k, clase = 'ico') => `<svg class="${clase}" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k] || ICONOS['']}</svg>`;
+// Sin fotos: la silueta del vehículo sola en el escenario, bajo el reflector.
+const sinFoto = (tipo, extra = '') => `<div class="sinfoto ${extra}"><span class="sf-haz"></span>${ico(tipo, 'ico sf-silueta')}<span class="sf-piso"></span><span class="sf-txt">Fotos en camino</span></div>`;
 const rubroNombre = (r) => (RUBROS.find((x) => x[0] === r) || [, r])[1];
 const SERVICIOS = RUBROS.filter((r) => r[0] !== 'agencia');
 const CON_MATRICULA = ['gestor', 'productor'];
@@ -258,7 +268,7 @@ function salonesHtml(vehiculos, actual = '') {
 const tarjetaHtml = (v) => {
   const f = portada(v.fotos);
     return `<a class="tarj" href="#auto/${v.id}">
-      <div class="foto" ${f ? `data-bg="${esc(f)}"` : ''}>${f ? '' : `<div class="sinfoto">${ico(v.tipo)}<span>Sin fotos</span></div>`}
+      <div class="foto" ${f ? `data-bg="${esc(f)}"` : ''}>${f ? '' : `${sinFoto(v.tipo)}`}
         <span class="cono"></span>
         ${v.estado === 'reservado' ? '<span class="sello">Reservado</span>' : ''}</div>
       <div class="cuerpo">
@@ -346,7 +356,7 @@ async function verServicios(rubro) {
       ${SERVICIOS.map(([r, , plural]) => `<a class="medalla ${r === rubro ? 'activo' : ''} ${r === 'grua' ? 'roja' : ''}" href="#servicios/${r}">${ico(r)}<span>${plural}</span><small>${cuenta(r)}</small></a>`).join('')}
     </nav>
     <div class="servicios">${lista.length ? lista.map((c) => `
-      <article class="serv ${c.rubro === 'grua' ? 'roja' : ''}">
+      <article class="serv ${c.rubro === 'grua' ? 'roja' : ''}"><span class="serv-sello">${ico(c.rubro)}</span>
         <div class="serv-cab">${logoAg(c)}<div><b>${esc(c.nombre)}</b>
           <div class="serv-rubro">${ico(c.rubro)}${esc(rubroNombre(c.rubro))}</div></div>
           ${c.verificado ? '<span class="etq verif">Verificado</span>' : ''}</div>
@@ -355,7 +365,7 @@ async function verServicios(rubro) {
         <div class="nota mt6">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}${c.zona ? ` · Cubre: ${esc(c.zona)}` : ''}</div>
         ${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}
         ${c.matricula ? `<div class="nota">Matrícula: ${esc(c.matricula)}</div>` : ''}
-        <div class="fila-btn mt8"><a class="btn wa chico" href="${esc(wa(c.whatsapp, `Hola ${c.nombre}, te encontré en Salones de venta y quería consultarte.`))}" target="_blank" rel="noopener">Escribir por WhatsApp</a></div>
+        <div class="fila-btn mt8"><a class="btn wa chico" href="${esc(wa(c.whatsapp, `Hola ${c.nombre}, te encontré en Salones de venta y quería consultarte.`))}" target="_blank" rel="noopener">${ico('wa')}Escribir por WhatsApp</a></div>
       </article>`).join('') : `<p class="vacio">Todavía no hay ${rubro ? esc(SERVICIOS.find((r) => r[0] === rubro)[2].toLowerCase()) : 'comercios'} en la guía. ¿Tenés uno? <a href="#panel">Sumalo a la guía</a>.</p>`}</div>`;
 }
 
@@ -373,17 +383,19 @@ async function verFicha(id) {
   const c = v.comercios;
   const nombre = `${v.marca} ${v.modelo}`;
   const datos = [
-    ['Tipo', tipoNombre(v.tipo)], ['Año', v.anio], [v.tipo === 'maquinaria' ? 'Horas de uso' : 'Kilómetros', v.tipo === 'maquinaria' ? (v.horas_uso != null ? num(v.horas_uso) : '') : (v.km != null ? num(v.km) : '')],
-    ['Combustible', v.combustible], ['Caja', v.caja], ['Color', v.color],
+    ['Tipo', tipoNombre(v.tipo), v.tipo], ['Año', v.anio, 'anio'], [v.tipo === 'maquinaria' ? 'Horas de uso' : 'Kilómetros', v.tipo === 'maquinaria' ? (v.horas_uso != null ? num(v.horas_uso) : '') : (v.km != null ? num(v.km) : ''), 'km'],
+    ['Combustible', v.combustible, 'comb'], ['Caja', v.caja, 'caja'], ['Color', v.color, 'color'],
   ].filter((d) => d[1] !== null && d[1] !== undefined && d[1] !== '');
   $main.innerHTML = `
     <a class="volver" href="#inicio">← Volver a los salones</a>
     <div class="ficha">
       <div>
-        <div class="marco"><div class="galeria" id="gal">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f.url)}" alt="${esc(nombre)} foto ${i + 1}" ${i ? 'loading="lazy"' : ''}>`).join('') : `<div class="sinfoto sinfoto-g">${ico(v.tipo)}<span>Sin fotos</span></div>`}</div></div>
-        ${fotos.length > 1 ? `<div class="gal-ctrl"><button class="btn claro chico" id="gAnt" type="button">‹ Anterior</button><span class="nota" id="gNum">1 / ${fotos.length}</span><button class="btn claro chico" id="gSig" type="button">Siguiente ›</button></div>` : ''}
-        <dl class="programa">${datos.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>
-        ${v.comentario ? `<div class="caja mt12"><h3 class="titulo-d">Comentarios de la agencia</h3><p class="m0 pre">${esc(v.comentario)}</p></div>` : ''}
+        <div class="marco"><div class="escena-gal"><div class="galeria" id="gal">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f.url)}" alt="${esc(nombre)} foto ${i + 1}" ${i ? 'loading="lazy"' : ''}>`).join('') : sinFoto(v.tipo, 'sinfoto-g')}</div>
+          ${fotos.length > 1 ? `<button class="flecha izq" id="gAnt" type="button" aria-label="Foto anterior">‹</button><button class="flecha der" id="gSig" type="button" aria-label="Foto siguiente">›</button><span class="gal-num" id="gNum">1 / ${fotos.length}</span>` : ''}</div>
+          ${fotos.length > 1 ? `<div class="miniaturas" id="gMini">${fotos.map((f, i) => `<button type="button" class="mini-f ${i ? '' : 'activo'}" data-g="${i}" data-bg="${esc(f.url)}" aria-label="Ver foto ${i + 1}"></button>`).join('')}</div>` : ''}</div>
+        <section class="programa-mano"><h3 class="pm-tit"><span>Programa</span></h3>
+          <dl class="programa">${datos.map(([k, val, ic]) => `<div>${ico(ic)}<dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl></section>
+        ${v.comentario ? `<blockquote class="nota-agencia"><h3 class="titulo-d">Palabras de la agencia</h3><p class="m0 pre">${esc(v.comentario)}</p></blockquote>` : ''}
       </div>
       <div>
         <div class="caja">
@@ -394,8 +406,8 @@ async function verFicha(id) {
           <div class="entrada grande"><span>Precio</span><b>${esc(precio(v))}</b></div>
           <div class="agencia"><small class="presenta">Presenta</small>${logoAg(c)}<div><b>${esc(c.nombre)}</b> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}<div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}</div>${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}<a class="nota" href="#salon/${c.id}">Ver todo su salón →</a></div></div>
           <div id="simulador"></div>
-          <form id="fConsulta" novalidate>
-            <h3 class="titulo-d">Me interesa</h3>
+          <form id="fConsulta" class="talon" novalidate>
+            <div class="talon-cab"><span>Admisión</span><h3>Me interesa</h3><small>La agencia te escribe por WhatsApp</small></div>
             <div class="campo"><label for="cNombre">Nombre y apellido</label><input type="text" id="cNombre" autocomplete="name" required maxlength="80"></div>
             <div class="grilla2">
               <div class="campo"><label for="cWa">WhatsApp</label><input type="tel" id="cWa" autocomplete="tel" inputmode="tel" placeholder="3534 123456" required></div>
@@ -403,8 +415,9 @@ async function verFicha(id) {
             </div>
             <div class="campo"><label for="cMsg">Mensaje (opcional)</label><textarea id="cMsg" maxlength="500" placeholder="¿Toman usado? ¿Cuándo lo puedo ver?"></textarea></div>
             <label class="check"><input type="checkbox" id="cFin"> Quiero que me contacten por financiación de la Mutual Bell</label>
-            <label class="check"><input type="checkbox" id="cOk"> <span id="cOkTexto">${esc(TEXTO_CONSENT + TEXTO_POLITICA())}</span></label>
-            <p class="nota mini">Ver <a href="#legal/privacidad" target="_blank" rel="noopener">política de privacidad</a> y <a href="#legal/terminos" target="_blank" rel="noopener">términos</a>.</p>
+            <label class="check"><input type="checkbox" id="cOk"> <span>Acepto que mis datos se envíen para responder esta consulta.</span></label>
+            <details class="letra-chica"><summary>Leer lo que acepto</summary><p id="cOkTexto">${esc(TEXTO_CONSENT + TEXTO_POLITICA())}</p>
+              <p>Ver <a href="#legal/privacidad" target="_blank" rel="noopener">política de privacidad</a> y <a href="#legal/terminos" target="_blank" rel="noopener">términos</a>.</p></details>
             <p class="error" id="cErr" hidden></p>
             <button class="btn oro ancho" type="submit">Enviar consulta a la agencia</button>
           </form>
@@ -418,7 +431,13 @@ async function verFicha(id) {
     const ir = (d) => gal.scrollTo({ left: gal.clientWidth * (Math.round(gal.scrollLeft / gal.clientWidth) + d), behavior: 'smooth' });
     document.getElementById('gAnt').onclick = () => ir(-1);
     document.getElementById('gSig').onclick = () => ir(1);
-    gal.addEventListener('scroll', () => { document.getElementById('gNum').textContent = `${Math.round(gal.scrollLeft / gal.clientWidth) + 1} / ${fotos.length}`; }, { passive: true });
+    const minis = [...document.querySelectorAll('#gMini .mini-f')];
+    minis.forEach((m) => m.addEventListener('click', () => gal.scrollTo({ left: gal.clientWidth * +m.dataset.g, behavior: 'smooth' })));
+    gal.addEventListener('scroll', () => {
+      const i = Math.round(gal.scrollLeft / gal.clientWidth);
+      document.getElementById('gNum').textContent = `${i + 1} / ${fotos.length}`;
+      minis.forEach((m, j) => m.classList.toggle('activo', j === i));
+    }, { passive: true });
     gal.tabIndex = 0;
     gal.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') ir(-1); if (e.key === 'ArrowRight') ir(1); });
   }
@@ -483,12 +502,14 @@ async function verPanel(pestana) {
   if (!(await legalesAlDia(c.id))) return pintarReaceptar(c);
   const esAgencia = c.rubro === 'agencia';
   if (!pestana || (!esAgencia && pestana !== 'datos')) pestana = esAgencia ? 'vehiculos' : 'datos';
-  const tabs = esAgencia ? [['vehiculos', 'Mis vehículos'], ['consultas', 'Consultas'], ['datos', 'Datos de la agencia']] : [['datos', 'Datos del comercio']];
+  const tabs = esAgencia ? [['vehiculos', 'Mis vehículos'], ['consultas', 'Consultas'], ['datos', 'Mis datos']] : [['datos', 'Mis datos']];
   $main.innerHTML = `
-    <div class="agencia">${logoAg(c)}<div><h1 class="m0">${esc(c.nombre)}</h1><div class="nota">${esc(rubroNombre(c.rubro))} · ${esc(c.ciudad)} · <span class="etq ${c.estado}">${esc(c.estado)}</span></div></div></div>
+    <header class="camarin"><div class="camarin-espejo">${logoAg(c, 'logo-ag camarin-logo')}</div>
+      <div class="camarin-txt"><p class="esc-sub">Camarín de</p><h1 class="bronce">${esc(c.nombre)}</h1>
+      <div class="nota">${esc(rubroNombre(c.rubro))} · ${esc(c.ciudad)} · <span class="etq ${c.estado}">${esc(c.estado)}</span></div></div></header>
     ${c.estado === 'pendiente' ? (esAgencia ? '<div class="estado-ag pendiente">Tu agencia está en revisión. Ya podés cargar tus vehículos: se van a ver en la vidriera apenas la habilitemos.</div>' : '<div class="estado-ag pendiente">Tu comercio está en revisión: aparece en la guía de servicios apenas lo habilitemos.</div>') : ''}
     ${c.estado === 'pausado' ? (esAgencia ? '<div class="estado-ag pausado">Tu agencia está pausada: tus vehículos no se ven en la vidriera.</div>' : '<div class="estado-ag pausado">Tu comercio está pausado: no aparece en la guía.</div>') : ''}
-    <div class="pestanas">${tabs.map(([t, n]) => `<a class="chip ${t === pestana || (pestana.startsWith('editar') && t === 'vehiculos') ? 'activo' : ''}" href="#panel/${t}" >${n}</a>`).join('')}</div>
+    <nav class="pestanas entradas">${tabs.map(([t, n]) => `<a class="pase ${t === pestana || (pestana.startsWith('editar') && t === 'vehiculos') ? 'activo' : ''}" href="#panel/${t}">${ico({ vehiculos: 'auto', consultas: 'wa', datos: 'llave' }[t])}<span>${n}</span></a>`).join('')}</nav>
     <div id="panelCuerpo"><p class="cargando">Cargando…</p></div>`;
   const cuerpo = document.getElementById('panelCuerpo');
   if (pestana === 'consultas') return pintarConsultas(cuerpo);
@@ -534,9 +555,11 @@ function pintarIngreso() {
   let modo = 'entrar';
   const pintar = () => {
     $main.innerHTML = `
-      <div class="caja ancho420">
-        <h1>${modo === 'entrar' ? 'Entrar a mi comercio' : 'Crear la cuenta de mi comercio'}</h1>
-        <p class="nota">${modo === 'entrar' ? 'Agencias, talleres, repuestos, gomerías, auxilio, lavaderos, gestorías y seguros.' : 'Creá tu usuario; después cargás los datos de tu comercio.'}</p>
+      <div class="boleteria ancho420">
+        <div class="marquesina"><span class="esc-sub">Entrada de artistas</span><h1 class="bronce">${modo === 'entrar' ? 'Boletería' : 'Nueva función'}</h1></div>
+        <div class="ventanilla">
+        <h2 class="vent-tit">${modo === 'entrar' ? 'Entrar a mi comercio' : 'Crear la cuenta de mi comercio'}</h2>
+        <p class="nota centro">${modo === 'entrar' ? 'Agencias, talleres, repuestos, gomerías, auxilio, lavaderos, gestorías y seguros.' : 'Creá tu usuario; después cargás los datos de tu comercio.'}</p>
         <form id="fIngreso" novalidate>
           <div class="campo"><label for="iEmail">Email</label><input type="email" id="iEmail" autocomplete="email" required></div>
           <div class="campo"><label for="iClave">Contraseña</label><input type="password" id="iClave" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>
@@ -544,6 +567,7 @@ function pintarIngreso() {
           <button class="btn azul ancho" type="submit">${modo === 'entrar' ? 'Entrar' : 'Crear cuenta'}</button>
         </form>
         <p class="nota centro mt12"><a href="#" id="iCambio">${modo === 'entrar' ? '¿Primera vez? Crear la cuenta de mi comercio' : 'Ya tengo cuenta: entrar'}</a></p>
+        </div>
       </div>`;
     document.getElementById('iCambio').onclick = (e) => { e.preventDefault(); modo = modo === 'entrar' ? 'crear' : 'entrar'; pintar(); };
     document.getElementById('fIngreso').addEventListener('submit', async (e) => {
@@ -575,7 +599,20 @@ function camposAgencia(c = {}, rubro = c.rubro || 'agencia') {
     <div class="campo"><label for="aZona">Zona que cubrís (opcional)</label><input type="text" id="aZona" value="${esc(c.zona)}" placeholder="Bell Ville y 50 km"></div>`}
     ${CON_MATRICULA.includes(rubro) ? `<div class="campo"><label for="aMat">Matrícula</label><input type="text" id="aMat" value="${esc(c.matricula)}"></div>` : ''}
     ${CON_24H.includes(rubro) ? `<label class="check"><input type="checkbox" id="a24" ${c.atiende_24h ? 'checked' : ''}> Atiendo urgencias las 24 h</label>` : ''}
-    <div class="campo"><label for="aLogo">Logo (imagen)</label><input type="file" id="aLogo" accept="image/*"></div>`;
+    <div class="campo"><span class="rotulo">Logo</span>
+      <label class="subir-logo" for="aLogo"><span class="logo-prev" id="aLogoPrev" ${c.logo_url ? `data-bg="${esc(c.logo_url)}"` : ''}>${c.logo_url ? '' : ico('foto')}</span>
+        <span><b id="aLogoTxt">${c.logo_url ? 'Cambiar el logo' : 'Elegir el logo'}</b><small>Una imagen JPG o PNG, mejor si es cuadrada.</small></span></label>
+      <input class="oculto-arch" type="file" id="aLogo" accept="image/*"></div>`;
+}
+// Muestra el logo elegido en el retrato antes de guardarlo.
+function prepararLogo() {
+  const inp = document.getElementById('aLogo'); if (!inp) return;
+  inp.addEventListener('change', () => {
+    const f = inp.files[0]; if (!f) return;
+    const prev = document.getElementById('aLogoPrev');
+    prev.innerHTML = ''; prev.style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
+    document.getElementById('aLogoTxt').textContent = f.name;
+  });
 }
 function leerAgencia() {
   const val = (id) => document.getElementById(id);
@@ -616,6 +653,7 @@ function pintarAltaAgencia(rubro = '') {
       </form>
     </div>`;
   document.getElementById('aOtro').onclick = (e) => { e.preventDefault(); pintarAltaAgencia(); };
+  prepararLogo();
   document.getElementById('fAlta').addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = leerAgencia(), err = document.getElementById('aErr'); err.hidden = true;
@@ -640,6 +678,7 @@ function pintarAltaAgencia(rubro = '') {
 
 async function pintarDatosAgencia(cuerpo) {
   cuerpo.innerHTML = `<form id="fDatos" class="caja ancho560i" novalidate>${camposAgencia(miComercio)}<p class="error" id="aErr" hidden></p><button class="btn azul" type="submit">Guardar cambios</button></form>`;
+  prepararLogo();
   document.getElementById('fDatos').addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = leerAgencia(), err = document.getElementById('aErr'); err.hidden = true;
@@ -827,7 +866,7 @@ async function pintarConsultas(cuerpo) {
       <div class="nota">Por: ${q.vehiculos ? `<a href="#auto/${q.vehiculos.id}">${esc(auto)}</a>` : esc(auto)}${q.clientes?.dni ? ` · DNI ${esc(q.clientes.dni)}` : ''}</div>
       ${q.mensaje ? `<p class="cita pre">“${esc(q.mensaje)}”</p>` : ''}
       <div class="fila-btn mt8">
-        <a class="btn wa chico" href="${esc(wa(q.clientes?.whatsapp, saludo))}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+        <a class="btn wa chico" href="${esc(wa(q.clientes?.whatsapp, saludo))}" target="_blank" rel="noopener">${ico('wa')}Escribir por WhatsApp</a>
         <span class="nota">${esc(q.clientes?.whatsapp)}</span>
         <select data-est aria-label="Estado de la consulta" class="sel-chico">${['nueva', 'contactada', 'cerrada'].map((s) => `<option value="${s}" ${s === q.estado ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>
       </div></div>`;
@@ -841,7 +880,7 @@ async function pintarConsultas(cuerpo) {
 // ───────── administrador ─────────
 async function verAdmin(pestana) {
   if (!soyAdmin) { $main.innerHTML = '<p class="vacio">Esta parte es solo para el administrador.</p>'; return; }
-  const tabs = `<div class="pestanas">${[['comercios', 'Comercios'], ['consultas', 'Consultas'], ['financiacion', 'Financiación']].map(([t, n]) => `<a class="chip ${t === pestana ? 'activo' : ''}" href="#admin/${t}">${n}</a>`).join('')}</div>`;
+  const tabs = `<nav class="pestanas entradas">${[['comercios', 'Comercios', 'agencia'], ['consultas', 'Consultas', 'wa'], ['financiacion', 'Financiación', 'llave']].map(([t, n, i]) => `<a class="pase ${t === pestana ? 'activo' : ''}" href="#admin/${t}">${ico(i)}<span>${n}</span></a>`).join('')}</nav>`;
   if (pestana === 'consultas') return verAdminConsultas(tabs);
   if (pestana === 'financiacion') return verAdminFinanciacion(tabs);
   const { data, error } = await sb.from('comercios').select('*').order('created_at', { ascending: false });
