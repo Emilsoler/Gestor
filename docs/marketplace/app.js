@@ -140,12 +140,13 @@ async function ruta() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'inicio';
   if (h === 'salir') { await sb.auth.signOut(); await cargarSesion(); location.hash = 'inicio'; return; }
   const [base, id] = h.split('/');
-  pintarNav(base === 'auto' ? 'inicio' : base);
+  pintarNav(base === 'auto' || base === 'salon' ? 'inicio' : base);
   window.scrollTo(0, 0);
   try {
     if (base === 'auto' && id) return await verFicha(id);
     if (base === 'panel') return await verPanel(id || '');
     if (base === 'servicios') return await verServicios(id || '');
+    if (base === 'salon' && id) return await verSalon(id);
     if (base === 'admin') return await verAdmin(id || 'comercios');
     return await verVidriera();
   } catch (e) {
@@ -189,6 +190,7 @@ async function verVidriera() {
         <input type="number" id="fTope" inputmode="numeric" placeholder="Precio hasta $" value="${esc(filtro.tope)}" aria-label="Precio hasta">
       </div>
     </div>
+    ${salonesHtml(cacheVidriera)}
     <p class="contador" id="contador"></p>
     <div class="tarjetas" id="tarjetas"></div>`;
   const repintar = () => pintarTarjetas();
@@ -204,19 +206,16 @@ async function verVidriera() {
   repintar();
 }
 
-function pintarTarjetas() {
-  const t = filtro.texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/\s+/).filter(Boolean);
-  const tope = Number(filtro.tope) || 0;
-  const lista = cacheVidriera.filter((v) => {
-    if (filtro.tipo && v.tipo !== filtro.tipo) return false;
-    if (filtro.ciudad && v.comercios.ciudad !== filtro.ciudad) return false;
-    if (tope && v.mostrar_precio && v.moneda === 'ARS' && v.precio > tope) return false;
-    const h = `${v.marca} ${v.modelo} ${v.version || ''} ${v.anio || ''}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    return t.every((p) => h.includes(p));
-  });
-  document.getElementById('contador').textContent = lista.length === 1 ? '1 vehículo' : `${lista.length} vehículos`;
-  document.getElementById('tarjetas').innerHTML = lista.length ? lista.map((v) => {
-    const f = portada(v.fotos);
+// Las agencias que tienen algo publicado, cada una con su "puerta" al salón.
+function salonesHtml(vehiculos, actual = '') {
+  const ags = [...new Map(vehiculos.map((v) => [v.comercios.id, v.comercios])).values()].filter((a) => a.id !== actual).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  if (!ags.length) return '';
+  const n = (id) => vehiculos.filter((v) => v.comercios.id === id).length;
+  return `<section class="salones"><h2 class="titulo-d">${actual ? 'Otros salones' : 'Los salones'}</h2>
+    <div class="puertas">${ags.map((a) => `<a class="puerta" href="#salon/${a.id}">${logoAg(a, 'logo-ag grande')}<b>${esc(a.nombre)}</b><small>${esc(a.ciudad)} · ${n(a.id)} ${n(a.id) === 1 ? 'vehículo' : 'vehículos'}</small></a>`).join('')}</div></section>`;
+}
+const tarjetaHtml = (v) => {
+  const f = portada(v.fotos);
     return `<a class="tarj" href="#auto/${v.id}">
       <div class="foto" ${f ? `data-bg="${esc(f)}"` : ''}>${f ? '' : `<div class="sinfoto">${ico(v.tipo)}<span>Sin fotos</span></div>`}
         <span class="cono"></span>
@@ -228,7 +227,58 @@ function pintarTarjetas() {
         <div class="entrada"><span>Precio</span><b>${esc(precio(v))}</b></div>
         <div class="ag">${logoAg(v.comercios)}<span><i>Presenta</i>${esc(v.comercios.nombre)} · ${esc(v.comercios.ciudad)}</span></div>
       </div></a>`;
-  }).join('') : '<p class="vacio telon-vacio">El escenario está vacío con estos filtros. Probá con otros.</p>';
+};
+
+function pintarTarjetas() {
+  const t = filtro.texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/\s+/).filter(Boolean);
+  const tope = Number(filtro.tope) || 0;
+  const lista = cacheVidriera.filter((v) => {
+    if (filtro.tipo && v.tipo !== filtro.tipo) return false;
+    if (filtro.ciudad && v.comercios.ciudad !== filtro.ciudad) return false;
+    if (tope && v.mostrar_precio && v.moneda === 'ARS' && v.precio > tope) return false;
+    const h = `${v.marca} ${v.modelo} ${v.version || ''} ${v.anio || ''}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return t.every((p) => h.includes(p));
+  });
+  document.getElementById('contador').textContent = lista.length === 1 ? '1 vehículo' : `${lista.length} vehículos`;
+  document.getElementById('tarjetas').innerHTML = lista.length ? lista.map(tarjetaHtml).join('') : '<p class="vacio telon-vacio">El escenario está vacío con estos filtros. Probá con otros.</p>';
+}
+
+// ───────── salón de una agencia ─────────
+// El escenario con el logo de la agencia en un atril bajo el reflector, y sus vehículos detrás.
+function atrilHtml(c) {
+  const contenido = c.logo_url ? `<img src="${esc(c.logo_url)}" alt="${esc(c.nombre)}">` : `<span class="bronce">${esc(c.nombre)}</span>`;
+  return `<div class="atril"><svg class="patas" viewBox="0 0 200 200" aria-hidden="true"><defs>
+      <linearGradient id="nogal" x1="0" x2="1"><stop offset="0" stop-color="#2a1a0e"/><stop offset=".5" stop-color="#5b3a1f"/><stop offset="1" stop-color="#22150b"/></linearGradient>
+      <linearGradient id="laton" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#F7DFA6"/><stop offset="1" stop-color="#8a5f2a"/></linearGradient></defs>
+      <path d="M100 0L100 186" stroke="#1a1009" stroke-width="7"/>
+      <path d="M96 0L26 196M104 0L174 196" stroke="url(#nogal)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M58 104h84" stroke="url(#laton)" stroke-width="4"/>
+      <circle cx="26" cy="195" r="4" fill="url(#laton)"/><circle cx="174" cy="195" r="4" fill="url(#laton)"/></svg>
+    <div class="tabla ${c.logo_url ? '' : 'sin-logo'}">${contenido}</div><div class="repisa"></div></div>`;
+}
+
+async function verSalon(id) {
+  if (!cacheVidriera) { $main.innerHTML = '<p class="cargando">Abriendo el salón…</p>'; cacheVidriera = await traerVidriera(); }
+  const suyos = cacheVidriera.filter((v) => v.comercios.id === id);
+  const { data: c, error } = await sb.from('comercios').select('id,nombre,ciudad,direccion,whatsapp,horario,logo_url,verificado,estado,rubro').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!c || c.estado !== 'activo' || c.rubro !== 'agencia') { $main.innerHTML = '<p class="vacio">Este salón no está abierto. <a href="#inicio">Ver todos los salones</a></p>'; return; }
+  $main.innerHTML = `
+    <a class="volver" href="#inicio">← Todos los salones</a>
+    <section class="escenario salon abrir">
+      <div class="esc-foto"></div><div class="esc-haz"></div>
+      <div class="telon izq"></div><div class="telon der"></div>
+      ${atrilHtml(c)}
+    </section>
+    <div class="palco cartel">
+      <p class="esc-sub">El salón de</p>
+      <h1 class="bronce">${esc(c.nombre)}</h1>
+      <p class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}${c.horario ? ` · ${esc(c.horario)}` : ''} ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}</p>
+      <div class="fila-btn centro-f mt8"><a class="btn wa chico" href="${esc(wa(c.whatsapp, `Hola ${c.nombre}, vi su salón en Salones de venta y quería consultar.`))}" target="_blank" rel="noopener">Escribir por WhatsApp</a></div>
+    </div>
+    <p class="contador">${suyos.length === 1 ? '1 vehículo en este salón' : `${suyos.length} vehículos en este salón`}</p>
+    <div class="tarjetas">${suyos.length ? suyos.map(tarjetaHtml).join('') : '<p class="vacio">Este salón todavía no tiene vehículos a la vista.</p>'}</div>
+    ${salonesHtml(cacheVidriera, id)}`;
 }
 
 // ───────── guía de servicios ─────────
@@ -300,7 +350,7 @@ async function verFicha(id) {
           <h1 class="titulo-ficha">${esc(v.modelo)}</h1>
           <div class="nota">${esc(v.version || '')}</div>
           <div class="entrada grande"><span>Precio</span><b>${esc(precio(v))}</b></div>
-          <div class="agencia"><small class="presenta">Presenta</small>${logoAg(c)}<div><b>${esc(c.nombre)}</b> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}<div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}</div>${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}</div></div>
+          <div class="agencia"><small class="presenta">Presenta</small>${logoAg(c)}<div><b>${esc(c.nombre)}</b> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}<div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}</div>${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}<a class="nota" href="#salon/${c.id}">Ver todo su salón →</a></div></div>
           <div class="financ"><b>¿Necesitás financiación?</b> Marcalo en la consulta y la Asociación Mutual Bell te contacta por un crédito prendario (para asociados, sujeto a aprobación).</div>
           <form id="fConsulta" novalidate>
             <h3 class="titulo-d">Me interesa</h3>

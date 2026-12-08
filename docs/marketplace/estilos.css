@@ -304,3 +304,30 @@ main>h1{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.08em;color:va
 .subir-btn{display:inline-flex;color:var(--tinta);margin:0}
 @media (max-width:480px){.marca-t{font-size:.8rem;letter-spacing:.08em;white-space:nowrap}.marca small{font-size:.75rem}.cab-nav a{padding:7px 7px;font-size:.78rem}.cab{gap:6px}}
 @media (max-width:480px){.medallas{grid-template-columns:repeat(4,1fr);gap:6px}.medalla{padding:10px 2px 8px;font-size:.7rem;border-radius:14px}.medalla .ico{width:38px;height:38px;padding:8px}}
+
+/* ───────── Salón de una agencia: el logo en un atril bajo el reflector ───────── */
+.escenario.salon{aspect-ratio:1024/464;min-height:0;margin-bottom:-46px}
+@media (max-width:640px){.escenario.salon{aspect-ratio:auto;min-height:380px}}
+.escenario.salon .esc-foto::after{background:linear-gradient(180deg,transparent 55%,rgba(5,4,5,.55) 88%,#0A090B 100%)}
+.atril{position:absolute;left:50%;bottom:21%;height:56%;aspect-ratio:.6;translate:-50% 0;z-index:1;
+  filter:drop-shadow(0 18px 18px rgba(0,0,0,.6))}
+.escenario.abrir .atril{animation:aparecer 1.2s ease 1.2s both}
+.patas{position:absolute;left:2%;bottom:0;height:66%;width:96%}
+.tabla{position:absolute;left:0;right:0;top:0;aspect-ratio:1;container-type:inline-size;display:flex;align-items:center;justify-content:center;padding:12%;
+  background:radial-gradient(120% 100% at 50% 0%,#FFFDF6,#ECE3CF 70%,#D9CBAE);border-radius:6px;
+  box-shadow:inset 0 0 0 3px #B08848,inset 0 0 0 6px #EAD9B5,inset 0 0 22px rgba(120,80,30,.35),0 0 50px rgba(255,226,170,.25)}
+.tabla img{max-width:100%;max-height:100%;object-fit:contain;mix-blend-mode:multiply}
+.tabla.sin-logo{background:radial-gradient(90% 70% at 50% 0%,rgba(255,226,170,.22),transparent 70%),radial-gradient(120% 100% at 50% 0%,#2a2016,#120d08 75%)}
+.tabla.sin-logo span{font-size:11cqi;overflow-wrap:anywhere;text-align:center;line-height:1.2;letter-spacing:.06em}
+.atril .repisa{position:absolute;left:-6%;right:-6%;top:59%;height:7px;border-radius:3px;background:linear-gradient(180deg,#F7DFA6,#8a5f2a);box-shadow:0 3px 6px rgba(0,0,0,.5)}
+.cartel{text-align:center;max-width:760px}
+.cartel h1{font-size:clamp(1.5rem,4vw,2.4rem);margin:0 0 6px}
+.centro-f{justify-content:center}
+.salones{margin:36px 0 0}
+.salones .titulo-d{text-align:center;margin-bottom:14px}
+.puertas{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.puerta{width:180px}@media (max-width:480px){.puerta{width:calc(50% - 6px)}}
+.puerta{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 10px 14px;border-radius:999px 999px 18px 18px;text-decoration:none;color:var(--tinta);
+  background:linear-gradient(180deg,rgba(122,15,23,.35),var(--butaca) 60%);border:1px solid var(--linea2);transition:all .25s}
+.puerta:hover{border-color:rgba(217,174,102,.55);transform:translateY(-3px);box-shadow:0 -8px 30px rgba(217,174,102,.12)}
+.puerta small{color:var(--suave);font-size:.76rem}
+.logo-ag.grande{width:64px;height:64px;font-size:1rem}

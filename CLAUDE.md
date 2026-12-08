@@ -1484,6 +1484,8 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   terciopelo rojo y bronce. La portada es un escenario (`img/escenario.jpg`, generada con IA, sin el cartel porque salió mal escrito: el
   título lo pone la página en Cinzel bronce) con un telón que se abre la primera vez; el precio de cada auto es una entrada de teatro; los
   rubros son medallones de bronce con íconos propios (`ICONOS` en `app.js`). No volver a un diseño plano sin que lo pida.
+- **Salón de cada agencia** (`#salon/<id>`): el mismo escenario con el logo de la agencia en un atril bajo el reflector (el atril es SVG
+  y CSS, `atrilHtml`; sin logo, el nombre en bronce), sus vehículos y «Otros salones». La vidriera lista «Los salones» y la ficha enlaza al suyo.
 - **Guía de servicios** (`#servicios`, `#servicios/<rubro>`; migración `barrios_servicios`, 08/12/2026): talleres, repuestos,
   gomerías, auxilio (`grua`), lavaderos, gestorías y productores de seguros. Se dan de alta igual que una agencia («Soy comercio»
   → eligen el rubro) y quedan `pendiente` hasta que el administrador los habilita. Muestran descripción, zona, horario, matrícula
