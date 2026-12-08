@@ -151,3 +151,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--oro2);outline-of
 .oculto-arch{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .subir-btn{display:inline-flex;color:var(--tinta);margin:0}
 @media (max-width:480px){.marca-t{font-size:.98rem;letter-spacing:.05em}.cab-nav a{padding:6px 9px;font-size:.8rem}.cab{gap:8px}}
+
+/* Guía de servicios (los "barrios") */
+.servicios { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.serv .agencia { margin-bottom: 8px; }
+.rubros { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
+.rubros .btn { justify-content: center; }
+.portada .chips { flex-wrap: wrap; margin-top: 12px; }
+.portada .chips a.chip { text-decoration: none; background: #1b1d22; color: #EDE7DA; border-color: #3a3d45; }
+.portada .chips a.chip.activo { background: var(--oro); color: var(--oscuro); border-color: var(--oro); }

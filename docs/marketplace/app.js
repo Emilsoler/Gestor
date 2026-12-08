@@ -11,6 +11,22 @@ const ESTADOS_VEH = ['disponible', 'reservado', 'vendido', 'pausado'];
 const MAX_FOTOS = 8;
 const TEXTO_CONSENT = 'Acepto que mis datos (nombre, WhatsApp y DNI) se envíen a la agencia que publica este vehículo para que me contacte por esta consulta' ;
 const TEXTO_CONSENT_FIN = ' y, como pedí financiación, también a la Asociación Mutual Bell para que me contacte por un crédito prendario.';
+// Rubros de los "barrios". Solo las agencias publican vehículos (la base lo exige); el resto figura en la guía de servicios.
+const RUBROS = [
+  ['agencia', 'Agencia de autos', 'Agencias'],
+  ['taller', 'Taller mecánico', 'Talleres'],
+  ['repuestos', 'Casa de repuestos', 'Repuestos'],
+  ['gomeria', 'Gomería', 'Gomerías'],
+  ['grua', 'Grúa y auxilio', 'Auxilio'],
+  ['lavadero', 'Lavadero', 'Lavaderos'],
+  ['gestor', 'Gestoría del automotor', 'Gestorías'],
+  ['productor', 'Productor de seguros', 'Seguros'],
+];
+const rubroNombre = (r) => (RUBROS.find((x) => x[0] === r) || [, r])[1];
+const SERVICIOS = RUBROS.filter((r) => r[0] !== 'agencia');
+const CON_MATRICULA = ['gestor', 'productor'];
+const CON_24H = ['grua', 'gomeria', 'taller'];
+const TERMINOS_COMERCIO = 'Declaro que los datos de mi comercio son reales y que atiendo yo a quien me contacte: la plataforma solo muestra mis datos. Autorizo a mostrar el logo y los datos comerciales.';
 const TERMINOS_AGENCIA = 'Declaro que los vehículos que publique son de mi agencia o los vendo por cuenta de sus dueños, que los datos y fotos son reales, y que la plataforma solo los exhibe: la venta la hago yo. Autorizo a mostrar el logo y los datos comerciales de la agencia.';
 
 let sesion = null;          // usuario logueado (o null)
@@ -94,7 +110,7 @@ async function cargarSesion() {
 }
 
 function pintarNav(ruta) {
-  const enlaces = [['inicio', 'Vidriera'], ['panel', sesion ? 'Mi agencia' : 'Soy agencia']];
+  const enlaces = [['inicio', 'Vidriera'], ['servicios', 'Servicios'], ['panel', sesion ? (miComercio?.rubro === 'agencia' ? 'Mi agencia' : 'Mi comercio') : 'Soy comercio']];
   if (soyAdmin) enlaces.push(['admin', 'Administrar']);
   $nav.innerHTML = enlaces.map(([h, t]) => `<a href="#${h}" class="${ruta === h ? 'activo' : ''}">${t}</a>`).join('')
     + (sesion ? '<a href="#salir">Salir</a>' : '');
@@ -109,7 +125,8 @@ async function ruta() {
   window.scrollTo(0, 0);
   try {
     if (base === 'auto' && id) return await verFicha(id);
-    if (base === 'panel') return await verPanel(id || 'vehiculos');
+    if (base === 'panel') return await verPanel(id || '');
+    if (base === 'servicios') return await verServicios(id || '');
     if (base === 'admin') return await verAdmin();
     return await verVidriera();
   } catch (e) {
@@ -183,6 +200,34 @@ function pintarTarjetas() {
         <div class="ag">${logoAg(v.comercios)}<span>${esc(v.comercios.nombre)} · ${esc(v.comercios.ciudad)}</span></div>
       </div></a>`;
   }).join('') : '<p class="vacio" >No hay vehículos con esos filtros todavía.</p>';
+}
+
+// ───────── guía de servicios ─────────
+async function verServicios(rubro) {
+  if (rubro && !SERVICIOS.some((r) => r[0] === rubro)) rubro = '';
+  $main.innerHTML = '<p class="cargando">Abriendo la guía…</p>';
+  const { data, error } = await sb.from('comercios')
+    .select('id,rubro,nombre,logo_url,ciudad,direccion,whatsapp,horario,zona,matricula,verificado,descripcion,atiende_24h')
+    .eq('estado', 'activo').neq('rubro', 'agencia').order('verificado', { ascending: false }).order('nombre');
+  if (error) throw error;
+  const cuenta = (r) => data.filter((c) => c.rubro === r).length;
+  const lista = rubro ? data.filter((c) => c.rubro === rubro) : data;
+  $main.innerHTML = `
+    <section class="portada">
+      <h1>Servicios para tu vehículo</h1>
+      <p>Talleres, repuestos, gomerías, auxilio, lavaderos, gestorías y seguros de la zona.</p>
+      <div class="chips"><a class="chip ${rubro ? '' : 'activo'}" href="#servicios">Todos (${data.length})</a>${SERVICIOS.map(([r, , plural]) => `<a class="chip ${r === rubro ? 'activo' : ''}" href="#servicios/${r}">${plural} (${cuenta(r)})</a>`).join('')}</div>
+    </section>
+    <div class="servicios">${lista.length ? lista.map((c) => `
+      <div class="caja serv">
+        <div class="agencia">${logoAg(c)}<div><b>${esc(c.nombre)}</b> ${c.verificado ? '<span class="etq verif">Verificado</span>' : ''}
+          <div class="nota">${esc(rubroNombre(c.rubro))}${c.atiende_24h ? ' · <b>Atiende las 24 h</b>' : ''}</div></div></div>
+        ${c.descripcion ? `<p class="m0 pre">${esc(c.descripcion)}</p>` : ''}
+        <div class="nota mt6">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}${c.zona ? ` · Cubre: ${esc(c.zona)}` : ''}</div>
+        ${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}
+        ${c.matricula ? `<div class="nota">Matrícula: ${esc(c.matricula)}</div>` : ''}
+        <div class="fila-btn mt8"><a class="btn wa chico" href="${esc(wa(c.whatsapp, `Hola ${c.nombre}, te encontré en Salones de venta y quería consultarte.`))}" target="_blank" rel="noopener">Escribir por WhatsApp</a></div>
+      </div>`).join('') : `<p class="vacio">Todavía no hay ${rubro ? esc(SERVICIOS.find((r) => r[0] === rubro)[2].toLowerCase()) : 'comercios'} en la guía. ¿Tenés uno? <a href="#panel">Sumalo a la guía</a>.</p>`}</div>`;
 }
 
 // ───────── ficha ─────────
@@ -273,11 +318,13 @@ async function verPanel(pestana) {
   if (!sesion) return pintarIngreso();
   if (!miComercio) return pintarAltaAgencia();
   const c = miComercio;
-  const tabs = [['vehiculos', 'Mis vehículos'], ['consultas', 'Consultas'], ['datos', 'Datos de la agencia']];
+  const esAgencia = c.rubro === 'agencia';
+  if (!pestana || (!esAgencia && pestana !== 'datos')) pestana = esAgencia ? 'vehiculos' : 'datos';
+  const tabs = esAgencia ? [['vehiculos', 'Mis vehículos'], ['consultas', 'Consultas'], ['datos', 'Datos de la agencia']] : [['datos', 'Datos del comercio']];
   $main.innerHTML = `
-    <div class="agencia">${logoAg(c)}<div><h1 class="m0">${esc(c.nombre)}</h1><div class="nota">${esc(c.ciudad)} · <span class="etq ${c.estado}">${esc(c.estado)}</span></div></div></div>
-    ${c.estado === 'pendiente' ? '<div class="estado-ag pendiente">Tu agencia está en revisión. Ya podés cargar tus vehículos: se van a ver en la vidriera apenas la habilitemos.</div>' : ''}
-    ${c.estado === 'pausado' ? '<div class="estado-ag pausado">Tu agencia está pausada: tus vehículos no se ven en la vidriera.</div>' : ''}
+    <div class="agencia">${logoAg(c)}<div><h1 class="m0">${esc(c.nombre)}</h1><div class="nota">${esc(rubroNombre(c.rubro))} · ${esc(c.ciudad)} · <span class="etq ${c.estado}">${esc(c.estado)}</span></div></div></div>
+    ${c.estado === 'pendiente' ? (esAgencia ? '<div class="estado-ag pendiente">Tu agencia está en revisión. Ya podés cargar tus vehículos: se van a ver en la vidriera apenas la habilitemos.</div>' : '<div class="estado-ag pendiente">Tu comercio está en revisión: aparece en la guía de servicios apenas lo habilitemos.</div>') : ''}
+    ${c.estado === 'pausado' ? (esAgencia ? '<div class="estado-ag pausado">Tu agencia está pausada: tus vehículos no se ven en la vidriera.</div>' : '<div class="estado-ag pausado">Tu comercio está pausado: no aparece en la guía.</div>') : ''}
     <div class="pestanas">${tabs.map(([t, n]) => `<a class="chip ${t === pestana || (pestana.startsWith('editar') && t === 'vehiculos') ? 'activo' : ''}" href="#panel/${t}" >${n}</a>`).join('')}</div>
     <div id="panelCuerpo"><p class="cargando">Cargando…</p></div>`;
   const cuerpo = document.getElementById('panelCuerpo');
@@ -293,15 +340,15 @@ function pintarIngreso() {
   const pintar = () => {
     $main.innerHTML = `
       <div class="caja ancho420">
-        <h1>${modo === 'entrar' ? 'Entrar a mi agencia' : 'Crear la cuenta de mi agencia'}</h1>
-        <p class="nota">${modo === 'entrar' ? 'Para publicar y ver las consultas de tus clientes.' : 'Creá tu usuario; después cargás los datos de la agencia.'}</p>
+        <h1>${modo === 'entrar' ? 'Entrar a mi comercio' : 'Crear la cuenta de mi comercio'}</h1>
+        <p class="nota">${modo === 'entrar' ? 'Agencias, talleres, repuestos, gomerías, auxilio, lavaderos, gestorías y seguros.' : 'Creá tu usuario; después cargás los datos de tu comercio.'}</p>
         <form id="fIngreso" novalidate>
           <div class="campo"><label for="iEmail">Email</label><input type="email" id="iEmail" autocomplete="email" required></div>
           <div class="campo"><label for="iClave">Contraseña</label><input type="password" id="iClave" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>
           <p class="error" id="iErr" hidden></p>
           <button class="btn azul ancho" type="submit">${modo === 'entrar' ? 'Entrar' : 'Crear cuenta'}</button>
         </form>
-        <p class="nota centro mt12"><a href="#" id="iCambio">${modo === 'entrar' ? '¿Primera vez? Crear la cuenta de mi agencia' : 'Ya tengo cuenta: entrar'}</a></p>
+        <p class="nota centro mt12"><a href="#" id="iCambio">${modo === 'entrar' ? '¿Primera vez? Crear la cuenta de mi comercio' : 'Ya tengo cuenta: entrar'}</a></p>
       </div>`;
     document.getElementById('iCambio').onclick = (e) => { e.preventDefault(); modo = modo === 'entrar' ? 'crear' : 'entrar'; pintar(); };
     document.getElementById('fIngreso').addEventListener('submit', async (e) => {
@@ -319,37 +366,61 @@ function pintarIngreso() {
   pintar();
 }
 
-function camposAgencia(c = {}) {
+function camposAgencia(c = {}, rubro = c.rubro || 'agencia') {
+  const ag = rubro === 'agencia';
   return `
-    <div class="campo"><label for="aNombre">Nombre de la agencia</label><input type="text" id="aNombre" value="${esc(c.nombre)}" maxlength="80" required></div>
+    <div class="campo"><label for="aNombre">Nombre ${ag ? 'de la agencia' : 'del comercio'}</label><input type="text" id="aNombre" value="${esc(c.nombre)}" maxlength="80" required></div>
     <div class="grilla2">
       <div class="campo"><label for="aCiudad">Ciudad</label><input type="text" id="aCiudad" value="${esc(c.ciudad || 'Bell Ville')}" required></div>
-      <div class="campo"><label for="aWa">WhatsApp de ventas</label><input type="tel" id="aWa" value="${esc(c.whatsapp)}" inputmode="tel" required></div>
+      <div class="campo"><label for="aWa">WhatsApp ${ag ? 'de ventas' : 'para clientes'}</label><input type="tel" id="aWa" value="${esc(c.whatsapp)}" inputmode="tel" required></div>
     </div>
     <div class="campo"><label for="aDir">Dirección</label><input type="text" id="aDir" value="${esc(c.direccion)}"></div>
     <div class="campo"><label for="aHor">Horario</label><input type="text" id="aHor" value="${esc(c.horario)}" placeholder="Lun a vie 8 a 12 y 16 a 20 · Sáb 9 a 13"></div>
+    ${ag ? '' : `<div class="campo"><label for="aDesc">Qué servicios ofrecés</label><textarea id="aDesc" maxlength="600" placeholder="Ej.: mecánica general, frenos, tren delantero, service de motos">${esc(c.descripcion)}</textarea></div>
+    <div class="campo"><label for="aZona">Zona que cubrís (opcional)</label><input type="text" id="aZona" value="${esc(c.zona)}" placeholder="Bell Ville y 50 km"></div>`}
+    ${CON_MATRICULA.includes(rubro) ? `<div class="campo"><label for="aMat">Matrícula</label><input type="text" id="aMat" value="${esc(c.matricula)}"></div>` : ''}
+    ${CON_24H.includes(rubro) ? `<label class="check"><input type="checkbox" id="a24" ${c.atiende_24h ? 'checked' : ''}> Atiendo urgencias las 24 h</label>` : ''}
     <div class="campo"><label for="aLogo">Logo (imagen)</label><input type="file" id="aLogo" accept="image/*"></div>`;
 }
 function leerAgencia() {
-  return {
+  const val = (id) => document.getElementById(id);
+  const d = {
     nombre: document.getElementById('aNombre').value.trim(), ciudad: document.getElementById('aCiudad').value.trim(),
     whatsapp: soloNumeros(document.getElementById('aWa').value), direccion: document.getElementById('aDir').value.trim() || null,
     horario: document.getElementById('aHor').value.trim() || null,
   };
+  if (val('aDesc')) d.descripcion = val('aDesc').value.trim() || null;
+  if (val('aZona')) d.zona = val('aZona').value.trim() || null;
+  if (val('aMat')) d.matricula = val('aMat').value.trim() || null;
+  if (val('a24')) d.atiende_24h = val('a24').checked;
+  return d;
 }
 
-function pintarAltaAgencia() {
+function pintarAltaAgencia(rubro = '') {
+  if (!rubro) {
+    $main.innerHTML = `
+      <div class="caja ancho560">
+        <h1>¿Qué tipo de comercio tenés?</h1>
+        <p class="nota">Las agencias publican sus vehículos en la vidriera; los demás aparecen en la guía de servicios.</p>
+        <div class="rubros">${RUBROS.map(([r, n]) => `<button class="btn claro" type="button" data-rubro="${r}">${esc(n)}</button>`).join('')}</div>
+      </div>`;
+    $main.querySelectorAll('[data-rubro]').forEach((b) => b.addEventListener('click', () => pintarAltaAgencia(b.dataset.rubro)));
+    return;
+  }
+  const ag = rubro === 'agencia';
   $main.innerHTML = `
     <div class="caja ancho560">
-      <h1>Datos de tu agencia</h1>
-      <p class="nota">Es lo que va a ver la gente en la vidriera.</p>
+      <a href="#panel" class="volver" id="aOtro">← Elegir otro tipo</a>
+      <h1>Datos de tu ${ag ? 'agencia' : 'comercio'}</h1>
+      <p class="nota">${esc(rubroNombre(rubro))}. Es lo que va a ver la gente en ${ag ? 'la vidriera' : 'la guía de servicios'}.</p>
       <form id="fAlta" novalidate>
-        ${camposAgencia()}
-        <label class="check"><input type="checkbox" id="aTerm"> <span>${esc(TERMINOS_AGENCIA)}</span></label>
+        ${camposAgencia({}, rubro)}
+        <label class="check"><input type="checkbox" id="aTerm"> <span>${esc(ag ? TERMINOS_AGENCIA : TERMINOS_COMERCIO)}</span></label>
         <p class="error" id="aErr" hidden></p>
-        <button class="btn azul ancho" type="submit">Dar de alta la agencia</button>
+        <button class="btn azul ancho" type="submit">Dar de alta ${ag ? 'la agencia' : 'el comercio'}</button>
       </form>
     </div>`;
+  document.getElementById('aOtro').onclick = (e) => { e.preventDefault(); pintarAltaAgencia(); };
   document.getElementById('fAlta').addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = leerAgencia(), err = document.getElementById('aErr'); err.hidden = true;
@@ -357,7 +428,7 @@ function pintarAltaAgencia() {
     if (falta) { err.textContent = falta; err.hidden = false; return; }
     const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Guardando…';
     try {
-      const { data: c, error } = await sb.from('comercios').insert({ ...d, rubro: 'agencia' }).select().single();
+      const { data: c, error } = await sb.from('comercios').insert({ ...d, rubro }).select().single();
       if (error) throw error;
       await sb.from('aceptaciones').insert([{ comercio_id: c.id, documento: 'terminos', version: '2026-12-08' }, { comercio_id: c.id, documento: 'uso_de_logo', version: '2026-12-08' }]);
       const archivo = document.getElementById('aLogo').files[0];
@@ -366,9 +437,9 @@ function pintarAltaAgencia() {
         await sb.from('comercios').update({ logo_url: logo }).eq('id', c.id);
       }
       await cargarSesion();
-      location.hash = 'panel/nuevo';
-      aviso('Agencia creada. Ya podés cargar tu primer vehículo.');
-    } catch (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; btn.textContent = 'Dar de alta la agencia'; }
+      if (ag) { location.hash = 'panel/nuevo'; aviso('Agencia creada. Ya podés cargar tu primer vehículo.'); }
+      else { location.hash = 'panel/datos'; ruta(); aviso('Comercio creado. Aparece en la guía apenas lo habilitemos.'); }
+    } catch (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; btn.textContent = ag ? 'Dar de alta la agencia' : 'Dar de alta el comercio'; }
   });
 }
 
@@ -578,15 +649,15 @@ async function verAdmin() {
   const { data, error } = await sb.from('comercios').select('*').order('created_at', { ascending: false });
   if (error) throw error;
   const pend = data.filter((c) => c.estado === 'pendiente').length;
-  $main.innerHTML = `<h1>Agencias</h1><p class="nota">${data.length} en total · ${pend} esperando habilitación</p>
+  $main.innerHTML = `<h1>Comercios</h1><p class="nota">${data.length} en total · ${pend} esperando habilitación</p>
     <div class="caja">${data.length ? data.map((c) => `
       <div class="fila" data-id="${c.id}">${logoAg(c)}
         <div class="info"><b>${esc(c.nombre)}</b> <span class="etq ${c.estado}">${esc(c.estado)}</span> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}
-          <div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))} · WhatsApp ${esc(c.whatsapp)}</div></div>
+          <div class="nota">${esc(rubroNombre(c.rubro))} · ${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))} · WhatsApp ${esc(c.whatsapp)}</div></div>
         <div class="acciones">
           ${c.estado !== 'activo' ? '<button class="btn azul chico" data-acc="activo" type="button">Habilitar</button>' : '<button class="btn claro chico" data-acc="pausado" type="button">Pausar</button>'}
           <button class="btn claro chico" data-ver="${c.verificado ? '0' : '1'}" type="button">${c.verificado ? 'Quitar verificación' : 'Verificar'}</button>
-        </div></div>`).join('') : '<p class="vacio">Todavía no se registró ninguna agencia.</p>'}</div>`;
+        </div></div>`).join('') : '<p class="vacio">Todavía no se registró ningún comercio.</p>'}</div>`;
   $main.querySelectorAll('[data-acc],[data-ver]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.closest('.fila').dataset.id;
     const cambio = b.dataset.acc ? { estado: b.dataset.acc } : { verificado: b.dataset.ver === '1' };

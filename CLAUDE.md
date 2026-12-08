@@ -1478,3 +1478,8 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   conectado: **la licencia actual no cubre una web para el público** (ver "Cotizador para agencias"), así que no mostrar
   datos, valores ni CODIA de InfoAuto en el marketplace sin un contrato que lo permita.
 - La CSP no deja estilos escritos en el HTML: las fotos de fondo usan `data-bg` y se ponen por código.
+- **Guía de servicios** (`#servicios`, `#servicios/<rubro>`; migración `barrios_servicios`, 08/12/2026): talleres, repuestos,
+  gomerías, auxilio (`grua`), lavaderos, gestorías y productores de seguros. Se dan de alta igual que una agencia («Soy comercio»
+  → eligen el rubro) y quedan `pendiente` hasta que el administrador los habilita. Muestran descripción, zona, horario, matrícula
+  (gestor y productor) y «Atiende las 24 h» (`atiende_24h`); el contacto es su WhatsApp, sin guardar datos de quien consulta.
+  **Solo las agencias publican vehículos** (disparador `solo_agencias_publican`) y el rubro no lo cambia el comercio, solo el administrador.
