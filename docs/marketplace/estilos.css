@@ -560,3 +560,31 @@ input:focus,select:focus,textarea:focus{border-color:var(--bronce);
 .pie::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--bronce2),transparent)}
 .campo>label.foyer{display:flex;font:400 .9rem "Plex",system-ui,sans-serif;letter-spacing:normal;text-transform:none;color:var(--suave);margin:0 0 10px}
 #fVeh>h2{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.08em;color:var(--bronce3);text-transform:uppercase;font-size:1.15rem}
+
+/* ── Administrador: el palco del director ── */
+.camarin.director .camarin-logo{display:grid;place-items:center;color:var(--bronce3)}
+.camarin.director .camarin-logo .ico{width:32px;height:32px}
+.cifras{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cifra{display:inline-flex;align-items:baseline;gap:5px;padding:4px 12px;border-radius:999px;font-size:.78rem;color:var(--suave);
+  border:1px solid var(--linea2);background:rgba(8,7,9,.5)}
+.cifra b{font-family:"Cinzel",serif;font-size:1rem;color:var(--bronce3);font-weight:400}
+.cifra.alerta{border-color:rgba(252,211,77,.5);color:#FDE68A;box-shadow:0 0 14px rgba(252,211,77,.15)}
+.cifra.alerta b{color:#FCD34D}
+/* Comercios como fichas del elenco */
+.elenco{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.fila.ficha-elenco{position:relative;overflow:hidden;flex-direction:column;align-items:stretch;gap:6px;padding:18px;border-radius:20px;border:1px solid var(--linea);
+  background:linear-gradient(180deg,var(--palco),var(--butaca));box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.fila.ficha-elenco.pendiente{border-color:rgba(252,211,77,.4)}
+.fila.ficha-elenco.pausado{opacity:.7}
+.fe-cab{display:flex;align-items:center;gap:12px}
+.fe-cab b{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.04em;color:var(--bronce3);font-size:1.05rem}
+.ficha-elenco .acciones{justify-content:flex-start;margin-top:8px;width:auto}
+.cinta{position:absolute;top:16px;right:-40px;transform:rotate(35deg);padding:3px 44px;font:400 .6rem "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;
+  color:#1B1208;background:linear-gradient(180deg,#FDE68A,#D9A93A);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+/* Financiación como un contrato con membrete naranja de la Mutual */
+.caja.contrato{border-color:rgba(240,138,75,.35);background:linear-gradient(180deg,rgba(240,138,75,.07),rgba(20,17,22,.95) 30%)}
+.contrato-cab{text-align:center;margin:0 0 12px;padding-bottom:12px;border-bottom:1px dashed rgba(240,138,75,.35)}
+.contrato-cab h2{margin:2px 0 0;font:400 1.15rem "Cinzel",serif;letter-spacing:.08em;color:var(--tinta);text-transform:uppercase}
+.cinta{top:14px;right:-34px;padding:3px 40px}
+.carta .btn.claro{color:#5b1a1f;border-color:#b08848;background:rgba(255,255,255,.4)}
+.carta .btn.claro:hover{background:#5b1a1f;color:#FFE6C2}

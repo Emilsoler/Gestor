@@ -1503,7 +1503,8 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   consentimiento, plegado en «Leer lo que acepto»; se guarda entero igual); ingreso como «boletería» con lamparitas; panel como
   «camarín» con solapas en forma de pase y el logo en un retrato redondo (sin el botón del navegador); sin fotos, la silueta bajo
   el reflector; en el editor, el tipo con medallones y un «foyer» para arrastrar las fotos; las consultas como invitaciones
-  de papel crema con lacre (las nuevas); el pie con flecos de telón. Todo en `estilos.css`, sección «Pulido 08/12».
+  de papel crema con lacre (las nuevas); el pie con flecos de telón; el administrador como «palco del director» (cifras arriba,
+  comercios como fichas con cinta «Nuevo» los pendientes, financiación como contrato con membrete de la Mutual). Todo en `estilos.css`, sección «Pulido 08/12».
 - **Términos y privacidad** (08/12/2026, pedido de la persona): `docs/marketplace/legal.js` (`#legal/terminos`, `#legal/privacidad`; enlaces al pie).
   Responsable: POTE S.A.; CUIT, domicilio y correo salen «a completar» hasta que la persona los pase (`RESPONSABLE`). La base está en San Pablo
   (Brasil): la política lo avisa y el texto que acepta quien consulta también. El alta pide aceptar términos, privacidad y uso de logo

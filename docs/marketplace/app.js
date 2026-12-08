@@ -1,8 +1,8 @@
 // Salones de venta: vidriera pública, panel de cada agencia y panel del administrador.
 // Habla solo con su base ("marketplace-autos"); las reglas de quién ve qué están en la base.
 
-import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208g';
-import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208g';
+import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208h';
+import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208h';
 
 const { url, key } = window.MARKET_CONFIG;
 const sb = window.supabase.createClient(url, key);
@@ -885,6 +885,10 @@ async function pintarConsultas(cuerpo) {
 }
 
 // ───────── administrador ─────────
+// El palco del director: arriba de todo el administrador, con las cifras que importan a la vista.
+const palcoDirector = (cifras) => `<header class="camarin director"><div class="camarin-espejo"><span class="logo-ag camarin-logo txt">${ico('llave')}</span></div>
+  <div class="camarin-txt"><p class="esc-sub">Palco del director</p><h1 class="bronce">Administrar</h1>
+  <div class="cifras">${cifras.map(([n, t, alerta]) => `<span class="cifra ${alerta && n ? 'alerta' : ''}"><b>${n}</b>${t}</span>`).join('')}</div></div></header>`;
 async function verAdmin(pestana) {
   if (!soyAdmin) { $main.innerHTML = '<p class="vacio">Esta parte es solo para el administrador.</p>'; return; }
   const tabs = `<nav class="pestanas entradas">${[['comercios', 'Comercios', 'agencia'], ['consultas', 'Consultas', 'wa'], ['financiacion', 'Financiación', 'llave']].map(([t, n, i]) => `<a class="pase ${t === pestana ? 'activo' : ''}" href="#admin/${t}">${ico(i)}<span>${n}</span></a>`).join('')}</nav>`;
@@ -893,15 +897,21 @@ async function verAdmin(pestana) {
   const { data, error } = await sb.from('comercios').select('*').order('created_at', { ascending: false });
   if (error) throw error;
   const pend = data.filter((c) => c.estado === 'pendiente').length;
-  $main.innerHTML = `<h1>Administrar</h1>${tabs}<p class="nota">${data.length} comercios en total · ${pend} esperando habilitación</p>
-    <div class="caja">${data.length ? data.map((c) => `
-      <div class="fila" data-id="${c.id}">${logoAg(c)}
-        <div class="info"><b>${esc(c.nombre)}</b> <span class="etq ${c.estado}">${esc(c.estado)}</span> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}
-          <div class="nota">${esc(rubroNombre(c.rubro))} · ${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))} · WhatsApp ${esc(c.whatsapp)}</div></div>
+  const orden = { pendiente: 0, activo: 1, pausado: 2 };
+  const lista = data.slice().sort((a, b) => (orden[a.estado] ?? 3) - (orden[b.estado] ?? 3));
+  $main.innerHTML = `${palcoDirector([[data.length, 'comercios'], [data.filter((c) => c.estado === 'activo').length, 'habilitados'], [pend, 'esperan habilitación', true]])}${tabs}
+    <div class="elenco">${lista.length ? lista.map((c) => `
+      <article class="fila ficha-elenco ${c.estado}" data-id="${c.id}">
+        ${c.estado === 'pendiente' ? '<span class="cinta">Nuevo</span>' : ''}
+        <div class="fe-cab">${logoAg(c, 'logo-ag grande')}<div class="info"><b>${esc(c.nombre)}</b>
+          <div class="serv-rubro">${ico(c.rubro)}${esc(rubroNombre(c.rubro))}</div></div></div>
+        <div class="fe-etq"><span class="etq ${c.estado}">${esc(c.estado)}</span> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}</div>
+        <div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}</div>
+        <div class="nota">WhatsApp ${esc(c.whatsapp)}</div>
         <div class="acciones">
           ${c.estado !== 'activo' ? '<button class="btn azul chico" data-acc="activo" type="button">Habilitar</button>' : '<button class="btn claro chico" data-acc="pausado" type="button">Pausar</button>'}
           <button class="btn claro chico" data-ver="${c.verificado ? '0' : '1'}" type="button">${c.verificado ? 'Quitar verificación' : 'Verificar'}</button>
-        </div></div>`).join('') : '<p class="vacio">Todavía no se registró ningún comercio.</p>'}</div>`;
+        </div></article>`).join('') : '<p class="vacio caja">Todavía no se registró ningún comercio.</p>'}</div>`;
   $main.querySelectorAll('[data-acc],[data-ver]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.closest('.fila').dataset.id;
     const cambio = b.dataset.acc ? { estado: b.dataset.acc } : { verificado: b.dataset.ver === '1' };
@@ -917,27 +927,28 @@ async function verAdminConsultas(tabs) {
     .order('created_at', { ascending: false }).limit(300);
   if (error) throw error;
   const nuevas = data.filter((q) => q.estado === 'nueva').length;
-  $main.innerHTML = `<h1>Administrar</h1>${tabs}<p class="nota">${data.length === 1 ? "1 consulta" : `${data.length} consultas`} · ${nuevas} sin contestar todavía</p>
-    <div class="caja">${data.length ? data.map((q) => {
+  $main.innerHTML = `${palcoDirector([[data.length, data.length === 1 ? 'consulta' : 'consultas'], [data.filter((q) => q.pide_financiacion).length, 'piden financiación'], [nuevas, 'sin contestar', true]])}${tabs}
+    <div class="cartas">${data.length ? data.map((q) => {
       const auto = q.vehiculos ? `${q.vehiculos.marca} ${q.vehiculos.modelo} ${q.vehiculos.anio || ''}`.trim() : 'Vehículo borrado';
-      return `<div class="consulta">
+      return `<div class="consulta carta ${q.estado}">${q.estado === 'nueva' ? '<span class="lacre" aria-hidden="true">N</span>' : ''}
         <div class="cab-c"><div><b>${esc(q.clientes?.nombre)}</b> <span class="etq ${q.estado}">${esc(q.estado)}</span> ${q.pide_financiacion ? '<span class="etq mutual">Pide financiación</span>' : ''}</div><span class="nota">${esc(fecha(q.created_at))}</span></div>
         <div class="nota">A: <b>${esc(q.comercios?.nombre)}</b> · Por: ${q.vehiculos ? `<a href="#auto/${q.vehiculos.id}">${esc(auto)}</a>` : esc(auto)}</div>
         <div class="nota">WhatsApp ${esc(q.clientes?.whatsapp)}${q.clientes?.dni ? ` · DNI ${esc(q.clientes.dni)}` : ''}</div>
         ${q.mensaje ? `<p class="cita pre">“${esc(q.mensaje)}”</p>` : ''}
         <div class="fila-btn mt8"><a class="btn claro chico" href="${esc(wa(q.comercios?.whatsapp, `Hola ${q.comercios?.nombre || ''}, te escribo de Salones de venta por la consulta de ${q.clientes?.nombre?.split(' ')[0] || 'un cliente'} sobre el ${auto}.`))}" target="_blank" rel="noopener">Escribirle a la agencia</a></div>
       </div>`;
-    }).join('') : '<p class="vacio">Todavía no llegó ninguna consulta.</p>'}</div>`;
+    }).join('') : '<p class="vacio caja">Todavía no llegó ninguna consulta.</p>'}</div>`;
 }
 
 // Las condiciones de la Mutual que usa la vidriera (cuota y CFT). Los gastos se cambian por la base.
 async function verAdminFinanciacion(tabs) {
   financista = null;
   const f = await traerFinancista();
-  if (!f) { $main.innerHTML = `<h1>Administrar</h1>${tabs}<p class="vacio">No hay condiciones cargadas.</p>`; return; }
+  if (!f) { $main.innerHTML = `${palcoDirector([])}${tabs}<p class="vacio">No hay condiciones cargadas.</p>`; return; }
   const tasasTxt = (f.tasas || []).map((t) => `${t.desde}=${t.tasa}`).join('; ');
-  $main.innerHTML = `<h1>Administrar</h1>${tabs}
-    <form id="fFin" class="caja ancho560i" novalidate>
+  $main.innerHTML = `${palcoDirector([[`${f.pct_financiable} %`, 'del precio'], [f.plazo_max, 'cuotas máx.'], [f.activo ? 'Sí' : 'No', 'se muestra']])}${tabs}
+    <form id="fFin" class="caja contrato ancho560i" novalidate>
+      <div class="contrato-cab"><span class="fin-quien">Asociación Mutual Bell</span><h2>Condiciones de financiación</h2></div>
       <p class="nota m0">Las condiciones con las que la vidriera calcula la cuota y el CFT de cada vehículo. Hoy son las mismas del cotizador para agencias.</p>
       <div class="grilla2 mt12">
         <div class="campo"><label for="fPct">% del precio que financia</label><input type="number" id="fPct" value="${esc(f.pct_financiable)}" step="1" min="1" max="100"></div>
