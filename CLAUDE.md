@@ -1457,3 +1457,24 @@ Cuando la Mutual pasa una solicitud a revisión, la aprueba o la rechaza, al **v
 - **Publicar**: migración 0063, el puente de `agencias` con el commit nuevo y subir la app (en ese orden).
 - Pruebas: `agencias-avisos.test.mjs` (función, con el stack) y `agencias-avisos-app.test.mjs` (navegador, con PushManager simulado).
 
+
+## Marketplace "Salones de venta" (`docs/marketplace/`)
+
+Vidriera pública de vehículos de las agencias de la zona. Publicada en https://emilsoler.github.io/Gestor/marketplace/.
+**Usa otra base**: el proyecto de Supabase `marketplace-autos` (ref `esefdlwwfqqbzwbxbsya`), no el del gestor; la dirección y
+la clave pública están en `docs/marketplace/config.js`. No comparte datos, usuarios ni funciones con el gestor ni con el
+cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de Supabase, proyecto aparte).
+
+- **Vidriera** (`#inicio`) y **ficha** (`#auto/<id>`): públicas, sin login. "Me interesa" llama a `public.enviar_consulta`
+  (security definer): guarda cliente, consentimiento (el texto exacto aceptado) y consulta. Sin cuota ni CFT todavía
+  (la financiación de la Mutual se pide con una casilla; mostrar cuota en publicidad exige CFT, art. 36 LDC).
+- **Panel de la agencia** (`#panel`): email y contraseña (el email se da por confirmado con un disparador en `auth.users`,
+  porque la agencia queda `pendiente` hasta que la habilita el administrador). Alta de la agencia, vehículos con hasta
+  8 fotos (se achican a 1600 px y van al bucket `fotos/<comercio>/<vehiculo>/`), estado, y consultas con botón de WhatsApp.
+- **Administrador** (`#admin`): quien esté en `public.admins` habilita, pausa y verifica agencias.
+- Reglas en la base: el público ve solo vehículos disponibles/reservados de agencias activas; cada agencia ve y toca solo
+  lo suyo; los datos del cliente los ve solo la agencia a la que le consultó ("sobre cerrado"). Las funciones internas
+  están en el esquema `privado`. Motos y maquinaria se cargan siempre a mano (sin InfoAuto); InfoAuto todavía no está
+  conectado: **la licencia actual no cubre una web para el público** (ver "Cotizador para agencias"), así que no mostrar
+  datos, valores ni CODIA de InfoAuto en el marketplace sin un contrato que lo permita.
+- La CSP no deja estilos escritos en el HTML: las fotos de fondo usan `data-bg` y se ponen por código.

@@ -34,8 +34,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const pedido = e.request, url = new URL(pedido.url);
   if (pedido.method !== 'GET' || url.origin !== self.location.origin) return;
-  // Las otras apps (cobranzas/ y prenda/) tienen su propio service worker: lo suyo no se toca acá.
-  if (url.pathname.includes('/cobranzas/') || url.pathname.includes('/prenda/')) return;
+  // Las otras apps (cobranzas/, prenda/ y marketplace/) tienen su propio service worker: lo suyo no se toca acá.
+  if (url.pathname.includes('/cobranzas/') || url.pathname.includes('/prenda/') || url.pathname.includes('/marketplace/')) return;
   const fijo = /\/(fonts|icons|img)\//.test(url.pathname);
   e.respondWith(fijo ? copiaPrimero(pedido) : redPrimero(e, pedido));
 });

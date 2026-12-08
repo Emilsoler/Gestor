@@ -1,0 +1,606 @@
+// Salones de venta: vidriera pública, panel de cada agencia y panel del administrador.
+// Habla solo con su base ("marketplace-autos"); las reglas de quién ve qué están en la base.
+
+const { url, key } = window.MARKET_CONFIG;
+const sb = window.supabase.createClient(url, key);
+const $main = document.getElementById('main');
+const $nav = document.getElementById('nav');
+
+const TIPOS = [['', 'Todos'], ['auto', 'Autos'], ['moto', 'Motos'], ['utilitario', 'Utilitarios'], ['maquinaria', 'Maquinaria agrícola']];
+const ESTADOS_VEH = ['disponible', 'reservado', 'vendido', 'pausado'];
+const MAX_FOTOS = 8;
+const TEXTO_CONSENT = 'Acepto que mis datos (nombre, WhatsApp y DNI) se envíen a la agencia que publica este vehículo para que me contacte por esta consulta' ;
+const TEXTO_CONSENT_FIN = ' y, como pedí financiación, también a la Asociación Mutual Bell para que me contacte por un crédito prendario.';
+const TERMINOS_AGENCIA = 'Declaro que los vehículos que publique son de mi agencia o los vendo por cuenta de sus dueños, que los datos y fotos son reales, y que la plataforma solo los exhibe: la venta la hago yo. Autorizo a mostrar el logo y los datos comerciales de la agencia.';
+
+let sesion = null;          // usuario logueado (o null)
+let miComercio = null;      // la agencia del usuario
+let soyAdmin = false;
+let cacheVidriera = null;
+
+// ───────── utilidades ─────────
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (n) => new Intl.NumberFormat('es-AR').format(n);
+const precio = (v) => (!v.mostrar_precio || v.precio == null) ? 'Consultar precio' : (v.moneda === 'USD' ? 'US$ ' : '$ ') + num(Math.round(v.precio));
+const fecha = (f) => new Date(f).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+// Celulares de Argentina para WhatsApp: 549 + característica + número (sin 0 ni 15 adelante).
+const wa = (tel, texto) => {
+  let n = soloNumeros(tel).replace(/^0+/, '');
+  if (!n.startsWith('54')) n = '549' + n;
+  return 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : '');
+};
+const soloNumeros = (s) => String(s || '').replace(/\D/g, '');
+const tipoNombre = (t) => (TIPOS.find((x) => x[0] === t) || [, t])[1].replace(/s$/, '').replace('Maquinaria agrícola', 'Maquinaria');
+const portada = (fotos) => {
+  const f = (fotos || []).slice().sort((a, b) => (b.portada - a.portada) || (a.orden - b.orden));
+  return f[0]?.url || '';
+};
+const uso = (v) => v.tipo === 'maquinaria' ? (v.horas_uso != null ? num(v.horas_uso) + ' h de uso' : '') : (v.km != null ? num(v.km) + ' km' : '');
+
+function aviso(texto, mal = false) {
+  const a = document.getElementById('aviso');
+  a.textContent = texto; a.className = 'aviso' + (mal ? ' mal' : ''); a.hidden = false;
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.hidden = true; }, 3500);
+}
+function errorTexto(e) {
+  const m = e?.message || String(e);
+  if (/Invalid login credentials/i.test(m)) return 'Email o contraseña incorrectos.';
+  if (/already registered/i.test(m)) return 'Ese email ya tiene cuenta: entrá con tu contraseña.';
+  if (/Password should be/i.test(m)) return 'La contraseña tiene que tener al menos 6 caracteres.';
+  if (/row-level security/i.test(m)) return 'No tenés permiso para hacer eso.';
+  return m;
+}
+function logoAg(c, clase = 'logo-ag') {
+  if (c?.logo_url) return `<img class="${clase}" src="${esc(c.logo_url)}" alt="${esc(c.nombre)}">`;
+  const ini = (c?.nombre || '?').split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+  return `<span class="${clase} txt">${esc(ini)}</span>`;
+}
+
+// Achica la foto antes de subirla (más rápido en el celular y menos espacio).
+async function achicar(file, lado = 1600) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, lado / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo leer la foto'))), 'image/jpeg', 0.82));
+}
+async function subir(bucket, carpeta, file) {
+  const blob = await achicar(file, bucket === 'logos' ? 600 : 1600);
+  const ruta = `${carpeta}/${crypto.randomUUID()}.jpg`;
+  const { error } = await sb.storage.from(bucket).upload(ruta, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return sb.storage.from(bucket).getPublicUrl(ruta).data.publicUrl;
+}
+function rutaDe(bucket, publicUrl) {
+  const marca = `/object/public/${bucket}/`;
+  const i = publicUrl.indexOf(marca);
+  return i < 0 ? null : decodeURIComponent(publicUrl.slice(i + marca.length));
+}
+
+// ───────── sesión ─────────
+async function cargarSesion() {
+  const { data } = await sb.auth.getSession();
+  sesion = data.session?.user || null;
+  miComercio = null; soyAdmin = false;
+  if (sesion) {
+    const [c, a] = await Promise.all([
+      sb.from('usuarios_comercio').select('rol, comercios(*)').eq('user_id', sesion.id).limit(1),
+      sb.from('admins').select('user_id').eq('user_id', sesion.id),
+    ]);
+    miComercio = c.data?.[0]?.comercios || null;
+    soyAdmin = (a.data || []).length > 0;
+  }
+}
+
+function pintarNav(ruta) {
+  const enlaces = [['inicio', 'Vidriera'], ['panel', sesion ? 'Mi agencia' : 'Soy agencia']];
+  if (soyAdmin) enlaces.push(['admin', 'Administrar']);
+  $nav.innerHTML = enlaces.map(([h, t]) => `<a href="#${h}" class="${ruta === h ? 'activo' : ''}">${t}</a>`).join('')
+    + (sesion ? '<a href="#salir">Salir</a>' : '');
+}
+
+// ───────── rutas ─────────
+async function ruta() {
+  const h = decodeURIComponent(location.hash.slice(1)) || 'inicio';
+  if (h === 'salir') { await sb.auth.signOut(); await cargarSesion(); location.hash = 'inicio'; return; }
+  const [base, id] = h.split('/');
+  pintarNav(base === 'auto' ? 'inicio' : base);
+  window.scrollTo(0, 0);
+  try {
+    if (base === 'auto' && id) return await verFicha(id);
+    if (base === 'panel') return await verPanel(id || 'vehiculos');
+    if (base === 'admin') return await verAdmin();
+    return await verVidriera();
+  } catch (e) {
+    console.error(e);
+    $main.innerHTML = `<p class="vacio">No se pudo abrir esta parte. ${esc(errorTexto(e))}</p>`;
+  }
+}
+
+// ───────── vidriera ─────────
+const filtro = { tipo: '', texto: '', ciudad: '', tope: '' };
+
+async function traerVidriera() {
+  const { data, error } = await sb.from('vehiculos')
+    .select('id,tipo,marca,modelo,version,anio,km,horas_uso,combustible,caja,precio,moneda,mostrar_precio,estado,created_at,comercios(id,nombre,ciudad,logo_url,estado),fotos(url,orden,portada)')
+    .in('estado', ['disponible', 'reservado'])
+    .order('created_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  return (data || []).filter((v) => v.comercios?.estado === 'activo');
+}
+
+async function verVidriera() {
+  if (!cacheVidriera) { $main.innerHTML = '<p class="cargando">Abriendo los salones…</p>'; cacheVidriera = await traerVidriera(); }
+  const ciudades = [...new Set(cacheVidriera.map((v) => v.comercios.ciudad))].sort();
+  $main.innerHTML = `
+    <section class="portada">
+      <h1>Salones de venta</h1>
+      <p>Los vehículos de las agencias de la zona, en un solo lugar.</p>
+      <div class="filtros">
+        <input class="buscar" type="search" id="fTexto" placeholder="Buscar marca, modelo o versión" value="${esc(filtro.texto)}">
+        <select id="fCiudad"><option value="">Todas las ciudades</option>${ciudades.map((c) => `<option ${c === filtro.ciudad ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+        <input type="number" id="fTope" inputmode="numeric" placeholder="Precio hasta $" value="${esc(filtro.tope)}">
+        <div class="chips" id="fTipo">${TIPOS.map(([t, n]) => `<button type="button" class="chip ${t === filtro.tipo ? 'activo' : ''}" data-t="${t}">${n}</button>`).join('')}</div>
+      </div>
+    </section>
+    <p class="contador" id="contador"></p>
+    <div class="tarjetas" id="tarjetas"></div>`;
+  const repintar = () => pintarTarjetas();
+  document.getElementById('fTexto').addEventListener('input', (e) => { filtro.texto = e.target.value; repintar(); });
+  document.getElementById('fCiudad').addEventListener('change', (e) => { filtro.ciudad = e.target.value; repintar(); });
+  document.getElementById('fTope').addEventListener('input', (e) => { filtro.tope = e.target.value; repintar(); });
+  document.getElementById('fTipo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    filtro.tipo = b.dataset.t;
+    document.querySelectorAll('#fTipo .chip').forEach((x) => x.classList.toggle('activo', x === b));
+    repintar();
+  });
+  repintar();
+}
+
+function pintarTarjetas() {
+  const t = filtro.texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/\s+/).filter(Boolean);
+  const tope = Number(filtro.tope) || 0;
+  const lista = cacheVidriera.filter((v) => {
+    if (filtro.tipo && v.tipo !== filtro.tipo) return false;
+    if (filtro.ciudad && v.comercios.ciudad !== filtro.ciudad) return false;
+    if (tope && v.mostrar_precio && v.moneda === 'ARS' && v.precio > tope) return false;
+    const h = `${v.marca} ${v.modelo} ${v.version || ''} ${v.anio || ''}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return t.every((p) => h.includes(p));
+  });
+  document.getElementById('contador').textContent = lista.length === 1 ? '1 vehículo' : `${lista.length} vehículos`;
+  document.getElementById('tarjetas').innerHTML = lista.length ? lista.map((v) => {
+    const f = portada(v.fotos);
+    return `<a class="tarj" href="#auto/${v.id}">
+      <div class="foto" ${f ? `data-bg="${esc(f)}"` : ''}>${f ? '' : '<div class="sinfoto">Sin fotos</div>'}
+        ${v.estado === 'reservado' ? '<span class="etq reservado">Reservado</span>' : ''}</div>
+      <div class="cuerpo">
+        <div class="tit">${esc(v.marca)} ${esc(v.modelo)}</div>
+        <div class="ver">${esc(v.version || tipoNombre(v.tipo))}</div>
+        <div class="ver">${[v.anio, uso(v)].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="precio">${esc(precio(v))}</div>
+        <div class="ag">${logoAg(v.comercios)}<span>${esc(v.comercios.nombre)} · ${esc(v.comercios.ciudad)}</span></div>
+      </div></a>`;
+  }).join('') : '<p class="vacio" >No hay vehículos con esos filtros todavía.</p>';
+}
+
+// ───────── ficha ─────────
+async function verFicha(id) {
+  $main.innerHTML = '<p class="cargando">Abriendo…</p>';
+  const { data: v, error } = await sb.from('vehiculos')
+    .select('*,comercios(id,nombre,ciudad,direccion,whatsapp,horario,logo_url,verificado,estado),fotos(url,orden,portada)')
+    .eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!v || !['disponible', 'reservado'].includes(v.estado) || v.comercios?.estado !== 'activo') {
+    $main.innerHTML = '<p class="vacio">Este vehículo ya no está publicado. <a href="#inicio">Ver la vidriera</a></p>'; return;
+  }
+  const fotos = (v.fotos || []).slice().sort((a, b) => (b.portada - a.portada) || (a.orden - b.orden));
+  const c = v.comercios;
+  const nombre = `${v.marca} ${v.modelo}`;
+  const datos = [
+    ['Tipo', tipoNombre(v.tipo)], ['Año', v.anio], [v.tipo === 'maquinaria' ? 'Horas de uso' : 'Kilómetros', v.tipo === 'maquinaria' ? (v.horas_uso != null ? num(v.horas_uso) : '') : (v.km != null ? num(v.km) : '')],
+    ['Combustible', v.combustible], ['Caja', v.caja], ['Color', v.color],
+  ].filter((d) => d[1] !== null && d[1] !== undefined && d[1] !== '');
+  $main.innerHTML = `
+    <a class="volver" href="#inicio">← Volver a la vidriera</a>
+    <div class="ficha">
+      <div>
+        <div class="galeria" id="gal">${fotos.length ? fotos.map((f, i) => `<img src="${esc(f.url)}" alt="${esc(nombre)} foto ${i + 1}" ${i ? 'loading="lazy"' : ''}>`).join('') : '<div class="sinfoto sinfoto-g">Sin fotos</div>'}</div>
+        ${fotos.length > 1 ? `<div class="gal-ctrl"><button class="btn claro chico" id="gAnt" type="button">‹ Anterior</button><span class="nota" id="gNum">1 / ${fotos.length}</span><button class="btn claro chico" id="gSig" type="button">Siguiente ›</button></div>` : ''}
+        <div class="datos">${datos.map(([k, val]) => `<div class="dato"><small>${esc(k)}</small>${esc(val)}</div>`).join('')}</div>
+        ${v.comentario ? `<div class="caja mt12"><h3>Comentarios de la agencia</h3><p class="m0 pre">${esc(v.comentario)}</p></div>` : ''}
+      </div>
+      <div>
+        <div class="caja">
+          ${v.estado === 'reservado' ? '<span class="etq reservado">Reservado</span>' : ''}
+          <h1 class="mt6">${esc(nombre)}</h1>
+          <div class="nota">${esc(v.version || '')}</div>
+          <div class="precio-grande">${esc(precio(v))}</div>
+          <div class="agencia">${logoAg(c)}<div><b>${esc(c.nombre)}</b> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}<div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))}</div>${c.horario ? `<div class="nota">${esc(c.horario)}</div>` : ''}</div></div>
+          <div class="financ"><b>¿Necesitás financiación?</b> Marcalo en la consulta y la Asociación Mutual Bell te contacta por un crédito prendario (para asociados, sujeto a aprobación).</div>
+          <form id="fConsulta" novalidate>
+            <h3>Me interesa</h3>
+            <div class="campo"><label for="cNombre">Nombre y apellido</label><input type="text" id="cNombre" autocomplete="name" required maxlength="80"></div>
+            <div class="grilla2">
+              <div class="campo"><label for="cWa">WhatsApp</label><input type="tel" id="cWa" autocomplete="tel" inputmode="tel" placeholder="3534 123456" required></div>
+              <div class="campo"><label for="cDni">DNI (opcional)</label><input type="text" id="cDni" inputmode="numeric" maxlength="10"></div>
+            </div>
+            <div class="campo"><label for="cMsg">Mensaje (opcional)</label><textarea id="cMsg" maxlength="500" placeholder="¿Toman usado? ¿Cuándo lo puedo ver?"></textarea></div>
+            <label class="check"><input type="checkbox" id="cFin"> Quiero que me contacten por financiación de la Mutual Bell</label>
+            <label class="check"><input type="checkbox" id="cOk"> <span id="cOkTexto">${esc(TEXTO_CONSENT)}.</span></label>
+            <p class="error" id="cErr" hidden></p>
+            <button class="btn oro ancho" type="submit">Enviar consulta a la agencia</button>
+          </form>
+          <p class="nota mt12">También podés escribirle directo: <a href="${esc(wa(c.whatsapp, `Hola, vi el ${nombre} ${v.anio || ''} en Salones de venta y quiero más información.`))}" target="_blank" rel="noopener">WhatsApp de la agencia</a> (${esc(c.whatsapp)}).</p>
+        </div>
+      </div>
+    </div>`;
+
+  const gal = document.getElementById('gal');
+  if (fotos.length > 1) {
+    const ir = (d) => gal.scrollTo({ left: gal.clientWidth * (Math.round(gal.scrollLeft / gal.clientWidth) + d), behavior: 'smooth' });
+    document.getElementById('gAnt').onclick = () => ir(-1);
+    document.getElementById('gSig').onclick = () => ir(1);
+    gal.addEventListener('scroll', () => { document.getElementById('gNum').textContent = `${Math.round(gal.scrollLeft / gal.clientWidth) + 1} / ${fotos.length}`; }, { passive: true });
+    gal.tabIndex = 0;
+    gal.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') ir(-1); if (e.key === 'ArrowRight') ir(1); });
+  }
+  const fin = document.getElementById('cFin');
+  const textoConsent = () => TEXTO_CONSENT + (fin.checked ? TEXTO_CONSENT_FIN : '.');
+  fin.addEventListener('change', () => { document.getElementById('cOkTexto').textContent = textoConsent(); });
+
+  document.getElementById('fConsulta').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('cErr'); err.hidden = true;
+    const nombreC = document.getElementById('cNombre').value.trim();
+    const tel = soloNumeros(document.getElementById('cWa').value);
+    const dni = soloNumeros(document.getElementById('cDni').value);
+    const falta = !nombreC ? 'Escribí tu nombre.' : (tel.length < 8 ? 'Revisá el número de WhatsApp.' : (dni && !/^\d{7,8}$/.test(dni) ? 'Revisá el DNI.' : (!document.getElementById('cOk').checked ? 'Para enviar la consulta tenés que aceptar que la agencia te contacte.' : '')));
+    if (falta) { err.textContent = falta; err.hidden = false; return; }
+    const btn = e.submitter || e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Enviando…';
+    const { error: er } = await sb.rpc('enviar_consulta', {
+      p_vehiculo: v.id, p_nombre: nombreC, p_whatsapp: tel, p_dni: dni || null,
+      p_mensaje: document.getElementById('cMsg').value, p_financiacion: fin.checked, p_consentimiento: textoConsent(),
+    });
+    if (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; btn.textContent = 'Enviar consulta a la agencia'; return; }
+    e.target.outerHTML = `<div class="ok-caja"><b>¡Listo! La consulta le llegó a ${esc(c.nombre)}.</b><br>Te van a escribir al WhatsApp que dejaste${fin.checked ? '. La Mutual Bell también te contacta por la financiación' : ''}.</div>`;
+  });
+}
+
+// ───────── panel de la agencia ─────────
+async function verPanel(pestana) {
+  if (!sesion) return pintarIngreso();
+  if (!miComercio) return pintarAltaAgencia();
+  const c = miComercio;
+  const tabs = [['vehiculos', 'Mis vehículos'], ['consultas', 'Consultas'], ['datos', 'Datos de la agencia']];
+  $main.innerHTML = `
+    <div class="agencia">${logoAg(c)}<div><h1 class="m0">${esc(c.nombre)}</h1><div class="nota">${esc(c.ciudad)} · <span class="etq ${c.estado}">${esc(c.estado)}</span></div></div></div>
+    ${c.estado === 'pendiente' ? '<div class="estado-ag pendiente">Tu agencia está en revisión. Ya podés cargar tus vehículos: se van a ver en la vidriera apenas la habilitemos.</div>' : ''}
+    ${c.estado === 'pausado' ? '<div class="estado-ag pausado">Tu agencia está pausada: tus vehículos no se ven en la vidriera.</div>' : ''}
+    <div class="pestanas">${tabs.map(([t, n]) => `<a class="chip ${t === pestana || (pestana.startsWith('editar') && t === 'vehiculos') ? 'activo' : ''}" href="#panel/${t}" >${n}</a>`).join('')}</div>
+    <div id="panelCuerpo"><p class="cargando">Cargando…</p></div>`;
+  const cuerpo = document.getElementById('panelCuerpo');
+  if (pestana === 'consultas') return pintarConsultas(cuerpo);
+  if (pestana === 'datos') return pintarDatosAgencia(cuerpo);
+  if (pestana === 'nuevo') return pintarEditorVehiculo(cuerpo, null);
+  if (pestana.startsWith('editar:')) return pintarEditorVehiculo(cuerpo, pestana.slice(7));
+  return pintarMisVehiculos(cuerpo);
+}
+
+function pintarIngreso() {
+  let modo = 'entrar';
+  const pintar = () => {
+    $main.innerHTML = `
+      <div class="caja ancho420">
+        <h1>${modo === 'entrar' ? 'Entrar a mi agencia' : 'Crear la cuenta de mi agencia'}</h1>
+        <p class="nota">${modo === 'entrar' ? 'Para publicar y ver las consultas de tus clientes.' : 'Creá tu usuario; después cargás los datos de la agencia.'}</p>
+        <form id="fIngreso" novalidate>
+          <div class="campo"><label for="iEmail">Email</label><input type="email" id="iEmail" autocomplete="email" required></div>
+          <div class="campo"><label for="iClave">Contraseña</label><input type="password" id="iClave" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>
+          <p class="error" id="iErr" hidden></p>
+          <button class="btn azul ancho" type="submit">${modo === 'entrar' ? 'Entrar' : 'Crear cuenta'}</button>
+        </form>
+        <p class="nota centro mt12"><a href="#" id="iCambio">${modo === 'entrar' ? '¿Primera vez? Crear la cuenta de mi agencia' : 'Ya tengo cuenta: entrar'}</a></p>
+      </div>`;
+    document.getElementById('iCambio').onclick = (e) => { e.preventDefault(); modo = modo === 'entrar' ? 'crear' : 'entrar'; pintar(); };
+    document.getElementById('fIngreso').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('iEmail').value.trim(), clave = document.getElementById('iClave').value;
+      const err = document.getElementById('iErr'); err.hidden = true;
+      if (!email || clave.length < 6) { err.textContent = 'Completá el email y una contraseña de al menos 6 caracteres.'; err.hidden = false; return; }
+      const btn = e.target.querySelector('button'); btn.disabled = true;
+      let r = modo === 'crear' ? await sb.auth.signUp({ email, password: clave }) : await sb.auth.signInWithPassword({ email, password: clave });
+      if (!r.error && modo === 'crear' && !r.data.session) r = await sb.auth.signInWithPassword({ email, password: clave });
+      if (r.error) { err.textContent = errorTexto(r.error); err.hidden = false; btn.disabled = false; return; }
+      await cargarSesion(); ruta();
+    });
+  };
+  pintar();
+}
+
+function camposAgencia(c = {}) {
+  return `
+    <div class="campo"><label for="aNombre">Nombre de la agencia</label><input type="text" id="aNombre" value="${esc(c.nombre)}" maxlength="80" required></div>
+    <div class="grilla2">
+      <div class="campo"><label for="aCiudad">Ciudad</label><input type="text" id="aCiudad" value="${esc(c.ciudad || 'Bell Ville')}" required></div>
+      <div class="campo"><label for="aWa">WhatsApp de ventas</label><input type="tel" id="aWa" value="${esc(c.whatsapp)}" inputmode="tel" required></div>
+    </div>
+    <div class="campo"><label for="aDir">Dirección</label><input type="text" id="aDir" value="${esc(c.direccion)}"></div>
+    <div class="campo"><label for="aHor">Horario</label><input type="text" id="aHor" value="${esc(c.horario)}" placeholder="Lun a vie 8 a 12 y 16 a 20 · Sáb 9 a 13"></div>
+    <div class="campo"><label for="aLogo">Logo (imagen)</label><input type="file" id="aLogo" accept="image/*"></div>`;
+}
+function leerAgencia() {
+  return {
+    nombre: document.getElementById('aNombre').value.trim(), ciudad: document.getElementById('aCiudad').value.trim(),
+    whatsapp: soloNumeros(document.getElementById('aWa').value), direccion: document.getElementById('aDir').value.trim() || null,
+    horario: document.getElementById('aHor').value.trim() || null,
+  };
+}
+
+function pintarAltaAgencia() {
+  $main.innerHTML = `
+    <div class="caja ancho560">
+      <h1>Datos de tu agencia</h1>
+      <p class="nota">Es lo que va a ver la gente en la vidriera.</p>
+      <form id="fAlta" novalidate>
+        ${camposAgencia()}
+        <label class="check"><input type="checkbox" id="aTerm"> <span>${esc(TERMINOS_AGENCIA)}</span></label>
+        <p class="error" id="aErr" hidden></p>
+        <button class="btn azul ancho" type="submit">Dar de alta la agencia</button>
+      </form>
+    </div>`;
+  document.getElementById('fAlta').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = leerAgencia(), err = document.getElementById('aErr'); err.hidden = true;
+    const falta = !d.nombre ? 'Falta el nombre.' : !d.ciudad ? 'Falta la ciudad.' : d.whatsapp.length < 8 ? 'Revisá el WhatsApp.' : !document.getElementById('aTerm').checked ? 'Tenés que aceptar las condiciones.' : '';
+    if (falta) { err.textContent = falta; err.hidden = false; return; }
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Guardando…';
+    try {
+      const { data: c, error } = await sb.from('comercios').insert({ ...d, rubro: 'agencia' }).select().single();
+      if (error) throw error;
+      await sb.from('aceptaciones').insert([{ comercio_id: c.id, documento: 'terminos', version: '2026-12-08' }, { comercio_id: c.id, documento: 'uso_de_logo', version: '2026-12-08' }]);
+      const archivo = document.getElementById('aLogo').files[0];
+      if (archivo) {
+        const logo = await subir('logos', c.id, archivo);
+        await sb.from('comercios').update({ logo_url: logo }).eq('id', c.id);
+      }
+      await cargarSesion();
+      location.hash = 'panel/nuevo';
+      aviso('Agencia creada. Ya podés cargar tu primer vehículo.');
+    } catch (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; btn.textContent = 'Dar de alta la agencia'; }
+  });
+}
+
+async function pintarDatosAgencia(cuerpo) {
+  cuerpo.innerHTML = `<form id="fDatos" class="caja ancho560i" novalidate>${camposAgencia(miComercio)}<p class="error" id="aErr" hidden></p><button class="btn azul" type="submit">Guardar cambios</button></form>`;
+  document.getElementById('fDatos').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = leerAgencia(), err = document.getElementById('aErr'); err.hidden = true;
+    if (!d.nombre || !d.ciudad || d.whatsapp.length < 8) { err.textContent = 'Completá nombre, ciudad y WhatsApp.'; err.hidden = false; return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    try {
+      const archivo = document.getElementById('aLogo').files[0];
+      if (archivo) {
+        const viejo = miComercio.logo_url && rutaDe('logos', miComercio.logo_url);
+        d.logo_url = await subir('logos', miComercio.id, archivo);
+        if (viejo) await sb.storage.from('logos').remove([viejo]);
+      }
+      const { error } = await sb.from('comercios').update(d).eq('id', miComercio.id);
+      if (error) throw error;
+      await cargarSesion(); cacheVidriera = null; aviso('Datos guardados.'); ruta();
+    } catch (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; }
+  });
+}
+
+async function pintarMisVehiculos(cuerpo) {
+  const { data, error } = await sb.from('vehiculos').select('id,tipo,marca,modelo,version,anio,km,horas_uso,precio,moneda,mostrar_precio,estado,fotos(url,orden,portada)')
+    .eq('comercio_id', miComercio.id).order('created_at', { ascending: false });
+  if (error) throw error;
+  cuerpo.innerHTML = `
+    <div class="barra"><span class="nota">${data.length} publicados</span><a class="btn oro" href="#panel/nuevo">+ Publicar vehículo</a></div>
+    <div class="caja">${data.length ? data.map((v) => {
+      const f = portada(v.fotos);
+      return `<div class="fila" data-id="${v.id}">
+        <div class="mini" ${f ? `data-bg="${esc(f)}"` : ''}></div>
+        <div class="info"><b>${esc(v.marca)} ${esc(v.modelo)}</b> <span class="nota">${esc(v.anio || '')}</span><div class="nota">${esc(v.version || '')}</div><div>${esc(precio(v))} · <span class="nota">${(v.fotos || []).length} fotos</span></div></div>
+        <div class="acciones">
+          <select data-estado aria-label="Estado">${ESTADOS_VEH.map((s) => `<option value="${s}" ${s === v.estado ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>
+          <a class="btn claro chico" href="#panel/editar:${v.id}">Editar</a>
+          <button class="btn peligro chico" data-borrar type="button">Borrar</button>
+        </div></div>`;
+    }).join('') : '<p class="vacio">Todavía no publicaste vehículos.</p>'}</div>`;
+  cuerpo.querySelectorAll('[data-estado]').forEach((s) => s.addEventListener('change', async () => {
+    const id = s.closest('.fila').dataset.id;
+    const { error: er } = await sb.from('vehiculos').update({ estado: s.value }).eq('id', id);
+    if (er) aviso(errorTexto(er), true); else { cacheVidriera = null; aviso('Estado actualizado.'); }
+  }));
+  cuerpo.querySelectorAll('[data-borrar]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Tocá de nuevo'; setTimeout(() => { b.dataset.seguro = ''; b.textContent = 'Borrar'; }, 4000); return; }
+      const id = b.closest('.fila').dataset.id;
+      const v = data.find((x) => x.id === id);
+      const rutas = (v.fotos || []).map((f) => rutaDe('fotos', f.url)).filter(Boolean);
+      const { error: er } = await sb.from('vehiculos').delete().eq('id', id);
+      if (er) return aviso(errorTexto(er), true);
+      if (rutas.length) await sb.storage.from('fotos').remove(rutas);
+      cacheVidriera = null; aviso('Vehículo borrado.'); pintarMisVehiculos(cuerpo);
+    });
+  });
+}
+
+async function pintarEditorVehiculo(cuerpo, id) {
+  let v = { tipo: 'auto', moneda: 'ARS', mostrar_precio: true, estado: 'disponible', fotos: [] };
+  if (id) {
+    const { data, error } = await sb.from('vehiculos').select('*,fotos(id,url,orden,portada)').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) { cuerpo.innerHTML = '<p class="vacio">No se encontró el vehículo.</p>'; return; }
+    v = data;
+  }
+  let fotos = (v.fotos || []).slice().sort((a, b) => (b.portada - a.portada) || (a.orden - b.orden)).map((f) => ({ ...f, viejo: true }));
+  const quitadas = [];
+  const opciones = (lista, actual) => ['', ...lista].map((o) => `<option value="${esc(o)}" ${o === (actual || '') ? 'selected' : ''}>${o || '—'}</option>`).join('');
+  cuerpo.innerHTML = `
+    <form id="fVeh" class="caja ancho760" novalidate>
+      <h2>${id ? 'Editar vehículo' : 'Publicar vehículo'}</h2>
+      <div class="campo"><label>Tipo</label><div class="chips" id="vTipo">${TIPOS.slice(1).map(([t, n]) => `<button type="button" class="chip ${t === v.tipo ? 'activo' : ''}" data-t="${t}">${n}</button>`).join('')}</div></div>
+      <div class="grilla3">
+        <div class="campo"><label for="vMarca">Marca</label><input type="text" id="vMarca" value="${esc(v.marca)}" required></div>
+        <div class="campo"><label for="vModelo">Modelo</label><input type="text" id="vModelo" value="${esc(v.modelo)}" required></div>
+        <div class="campo"><label for="vAnio">Año</label><input type="number" id="vAnio" value="${esc(v.anio)}" inputmode="numeric" min="1950" max="2100"></div>
+      </div>
+      <div class="campo"><label for="vVersion">Versión</label><input type="text" id="vVersion" value="${esc(v.version)}" placeholder="Ej.: 1.8 XEI CVT"></div>
+      <div class="grilla3">
+        <div class="campo" id="cKm"><label for="vKm">Kilómetros</label><input type="number" id="vKm" value="${esc(v.km)}" inputmode="numeric" min="0"></div>
+        <div class="campo" id="cHoras"><label for="vHoras">Horas de uso</label><input type="number" id="vHoras" value="${esc(v.horas_uso)}" inputmode="numeric" min="0"></div>
+        <div class="campo"><label for="vComb">Combustible</label><select id="vComb">${opciones(['Nafta', 'Diésel', 'GNC', 'Híbrido', 'Eléctrico'], v.combustible)}</select></div>
+        <div class="campo"><label for="vCaja">Caja</label><select id="vCaja">${opciones(['Manual', 'Automática'], v.caja)}</select></div>
+        <div class="campo"><label for="vColor">Color</label><input type="text" id="vColor" value="${esc(v.color)}"></div>
+      </div>
+      <div class="grilla3">
+        <div class="campo"><label for="vPrecio">Precio</label><input type="number" id="vPrecio" value="${esc(v.precio)}" inputmode="numeric" min="0"></div>
+        <div class="campo"><label for="vMoneda">Moneda</label><select id="vMoneda"><option value="ARS" ${v.moneda === 'ARS' ? 'selected' : ''}>Pesos</option><option value="USD" ${v.moneda === 'USD' ? 'selected' : ''}>Dólares</option></select></div>
+        <div class="campo"><label for="vEstado">Estado</label><select id="vEstado">${ESTADOS_VEH.map((s) => `<option value="${s}" ${s === v.estado ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="vMostrar" ${v.mostrar_precio ? 'checked' : ''}> Mostrar el precio en la vidriera (si no, dice "Consultar precio")</label>
+      <div class="campo"><label for="vCom">Comentarios</label><textarea id="vCom" maxlength="1500" placeholder="Único dueño, service al día, toma usado…">${esc(v.comentario)}</textarea></div>
+      <div class="campo"><label>Fotos (hasta ${MAX_FOTOS}; la marcada en dorado es la portada)</label>
+        <div class="fotos-ed" id="vFotos"></div>
+        <label class="btn claro chico subir-btn" for="vArch">+ Agregar fotos</label><input class="oculto-arch" type="file" id="vArch" accept="image/*" multiple>
+      </div>
+      <p class="error" id="vErr" hidden></p>
+      <div class="fila-btn"><button class="btn azul" type="submit">${id ? 'Guardar cambios' : 'Publicar'}</button><a class="btn claro" href="#panel/vehiculos">Cancelar</a></div>
+    </form>`;
+
+  let tipo = v.tipo;
+  const ajustarTipo = () => {
+    document.getElementById('cKm').classList.toggle('oculto', tipo === 'maquinaria');
+    document.getElementById('cHoras').classList.toggle('oculto', tipo !== 'maquinaria');
+  };
+  ajustarTipo();
+  document.getElementById('vTipo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    tipo = b.dataset.t; document.querySelectorAll('#vTipo .chip').forEach((x) => x.classList.toggle('activo', x === b)); ajustarTipo();
+  });
+
+  const pintarFotos = () => {
+    document.getElementById('vFotos').innerHTML = fotos.map((f, i) => `
+      <div class="foto-ed ${i === 0 ? 'portada' : ''}" data-bg="${esc(f.url)}" data-i="${i}">
+        <button type="button" class="quitar" data-q="${i}" aria-label="Quitar foto">✕</button>
+        ${i ? `<button type="button" class="hacer" data-p="${i}">Portada</button>` : ''}
+      </div>`).join('');
+  };
+  pintarFotos();
+  document.getElementById('vFotos').addEventListener('click', (e) => {
+    const q = e.target.closest('[data-q]'), p = e.target.closest('[data-p]');
+    if (q) { const [f] = fotos.splice(+q.dataset.q, 1); if (f.viejo) quitadas.push(f); else URL.revokeObjectURL(f.url); pintarFotos(); }
+    if (p) { const [f] = fotos.splice(+p.dataset.p, 1); fotos.unshift(f); pintarFotos(); }
+  });
+  document.getElementById('vArch').addEventListener('change', (e) => {
+    const nuevos = [...e.target.files].filter((f) => f.type.startsWith('image/'));
+    const lugar = MAX_FOTOS - fotos.length;
+    if (nuevos.length > lugar) aviso(`Se agregan ${Math.max(lugar, 0)}: el máximo es ${MAX_FOTOS} fotos.`, true);
+    nuevos.slice(0, Math.max(lugar, 0)).forEach((file) => fotos.push({ file, url: URL.createObjectURL(file) }));
+    e.target.value = ''; pintarFotos();
+  });
+
+  document.getElementById('fVeh').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('vErr'); err.hidden = true;
+    const val = (i) => document.getElementById(i).value.trim();
+    const n = (i) => (val(i) === '' ? null : Number(val(i)));
+    const datos = {
+      tipo, origen: 'libre', marca: val('vMarca'), modelo: val('vModelo'), version: val('vVersion') || null, anio: n('vAnio'),
+      km: tipo === 'maquinaria' ? null : n('vKm'), horas_uso: tipo === 'maquinaria' ? n('vHoras') : null,
+      combustible: val('vComb') || null, caja: val('vCaja') || null, color: val('vColor') || null,
+      precio: n('vPrecio'), moneda: val('vMoneda'), mostrar_precio: document.getElementById('vMostrar').checked,
+      estado: val('vEstado'), comentario: val('vCom') || null,
+    };
+    const falta = !datos.marca ? 'Falta la marca.' : !datos.modelo ? 'Falta el modelo.'
+      : (datos.anio && (datos.anio < 1950 || datos.anio > 2100)) ? 'Revisá el año.'
+      : (datos.mostrar_precio && !datos.precio) ? 'Poné el precio o destildá "Mostrar el precio".'
+      : !fotos.length ? 'Agregá al menos una foto.' : '';
+    if (falta) { err.textContent = falta; err.hidden = false; return; }
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Guardando fotos…';
+    try {
+      let vid = id;
+      if (id) {
+        const { error } = await sb.from('vehiculos').update(datos).eq('id', id); if (error) throw error;
+      } else {
+        const { data, error } = await sb.from('vehiculos').insert({ ...datos, comercio_id: miComercio.id }).select('id').single(); if (error) throw error;
+        vid = data.id;
+      }
+      // fotos: subir las nuevas, borrar las quitadas y guardar el orden
+      for (const f of fotos) if (!f.viejo) f.url = await subir('fotos', `${miComercio.id}/${vid}`, f.file);
+      if (quitadas.length) {
+        await sb.from('fotos').delete().in('id', quitadas.map((f) => f.id));
+        await sb.storage.from('fotos').remove(quitadas.map((f) => rutaDe('fotos', f.url)).filter(Boolean));
+      }
+      for (const [i, f] of fotos.entries()) {
+        const fila = { orden: i, portada: i === 0 };
+        const r = f.viejo ? await sb.from('fotos').update(fila).eq('id', f.id) : await sb.from('fotos').insert({ ...fila, vehiculo_id: vid, url: f.url });
+        if (r.error) throw r.error;
+      }
+      cacheVidriera = null;
+      aviso(id ? 'Cambios guardados.' : (miComercio.estado === 'activo' ? 'Publicado en la vidriera.' : 'Guardado. Se verá cuando habilitemos tu agencia.'));
+      location.hash = 'panel/vehiculos';
+    } catch (er) { err.textContent = errorTexto(er); err.hidden = false; btn.disabled = false; btn.textContent = id ? 'Guardar cambios' : 'Publicar'; }
+  });
+}
+
+async function pintarConsultas(cuerpo) {
+  const { data, error } = await sb.from('consultas')
+    .select('id,mensaje,pide_financiacion,estado,created_at,vehiculos(id,marca,modelo,anio),clientes(nombre,whatsapp,dni)')
+    .eq('comercio_id', miComercio.id).order('created_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  cuerpo.innerHTML = `<div class="caja">${data.length ? data.map((q) => {
+    const auto = q.vehiculos ? `${q.vehiculos.marca} ${q.vehiculos.modelo} ${q.vehiculos.anio || ''}`.trim() : 'Vehículo borrado';
+    const saludo = `Hola ${q.clientes?.nombre?.split(' ')[0] || ''}, te escribo de ${miComercio.nombre} por tu consulta del ${auto}.`;
+    return `<div class="consulta" data-id="${q.id}">
+      <div class="cab-c"><div><b>${esc(q.clientes?.nombre)}</b> <span class="etq ${q.estado}">${esc(q.estado)}</span> ${q.pide_financiacion ? '<span class="etq mutual">Pide financiación</span>' : ''}</div><span class="nota">${esc(fecha(q.created_at))}</span></div>
+      <div class="nota">Por: ${q.vehiculos ? `<a href="#auto/${q.vehiculos.id}">${esc(auto)}</a>` : esc(auto)}${q.clientes?.dni ? ` · DNI ${esc(q.clientes.dni)}` : ''}</div>
+      ${q.mensaje ? `<p class="cita pre">“${esc(q.mensaje)}”</p>` : ''}
+      <div class="fila-btn mt8">
+        <a class="btn wa chico" href="${esc(wa(q.clientes?.whatsapp, saludo))}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+        <span class="nota">${esc(q.clientes?.whatsapp)}</span>
+        <select data-est aria-label="Estado de la consulta" class="sel-chico">${['nueva', 'contactada', 'cerrada'].map((s) => `<option value="${s}" ${s === q.estado ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select>
+      </div></div>`;
+  }).join('') : '<p class="vacio">Todavía no recibiste consultas. Cuando alguien toque "Me interesa" en uno de tus vehículos, aparece acá.</p>'}</div>`;
+  cuerpo.querySelectorAll('[data-est]').forEach((s) => s.addEventListener('change', async () => {
+    const { error: er } = await sb.from('consultas').update({ estado: s.value }).eq('id', s.closest('.consulta').dataset.id);
+    if (er) aviso(errorTexto(er), true); else { aviso('Consulta actualizada.'); pintarConsultas(cuerpo); }
+  }));
+}
+
+// ───────── administrador ─────────
+async function verAdmin() {
+  if (!soyAdmin) { $main.innerHTML = '<p class="vacio">Esta parte es solo para el administrador.</p>'; return; }
+  const { data, error } = await sb.from('comercios').select('*').order('created_at', { ascending: false });
+  if (error) throw error;
+  const pend = data.filter((c) => c.estado === 'pendiente').length;
+  $main.innerHTML = `<h1>Agencias</h1><p class="nota">${data.length} en total · ${pend} esperando habilitación</p>
+    <div class="caja">${data.length ? data.map((c) => `
+      <div class="fila" data-id="${c.id}">${logoAg(c)}
+        <div class="info"><b>${esc(c.nombre)}</b> <span class="etq ${c.estado}">${esc(c.estado)}</span> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}
+          <div class="nota">${esc([c.direccion, c.ciudad].filter(Boolean).join(', '))} · WhatsApp ${esc(c.whatsapp)}</div></div>
+        <div class="acciones">
+          ${c.estado !== 'activo' ? '<button class="btn azul chico" data-acc="activo" type="button">Habilitar</button>' : '<button class="btn claro chico" data-acc="pausado" type="button">Pausar</button>'}
+          <button class="btn claro chico" data-ver="${c.verificado ? '0' : '1'}" type="button">${c.verificado ? 'Quitar verificación' : 'Verificar'}</button>
+        </div></div>`).join('') : '<p class="vacio">Todavía no se registró ninguna agencia.</p>'}</div>`;
+  $main.querySelectorAll('[data-acc],[data-ver]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.closest('.fila').dataset.id;
+    const cambio = b.dataset.acc ? { estado: b.dataset.acc } : { verificado: b.dataset.ver === '1' };
+    const { error: er } = await sb.from('comercios').update(cambio).eq('id', id);
+    if (er) aviso(errorTexto(er), true); else { cacheVidriera = null; aviso('Listo.'); verAdmin(); }
+  }));
+}
+
+// Las fotos de fondo se ponen por código (la política de seguridad no deja estilos escritos en el HTML).
+const ponerFondos = (raiz) => raiz.querySelectorAll?.('[data-bg]').forEach((el) => { el.style.backgroundImage = `url("${el.dataset.bg.replace(/"/g, '%22')}")`; el.removeAttribute('data-bg'); });
+new MutationObserver((cambios) => cambios.forEach((c) => c.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.dataset?.bg) ponerFondos(n.parentNode); else ponerFondos(n); } }))).observe(document.body, { childList: true, subtree: true });
+
+// ───────── arranque ─────────
+window.addEventListener('hashchange', ruta);
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { sesion = null; miComercio = null; soyAdmin = false; } });
+await cargarSesion();
+ruta();
