@@ -1471,9 +1471,11 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
 - **Panel de la agencia** (`#panel`): email y contraseña (el email se da por confirmado con un disparador en `auth.users`,
   porque la agencia queda `pendiente` hasta que la habilita el administrador). Alta de la agencia, vehículos con hasta
   8 fotos (se achican a 1600 px y van al bucket `fotos/<comercio>/<vehiculo>/`), estado, y consultas con botón de WhatsApp.
-- **Administrador** (`#admin`): quien esté en `public.admins` habilita, pausa y verifica agencias.
+- **Administrador** (`#admin`, la «cuenta máster»: emisoler23@gmail.com desde el 08/12/2026): quien esté en `public.admins` habilita, pausa y verifica comercios y, desde el
+  08/12/2026 (pedido de la persona), **ve todas las consultas con los datos del cliente** (`#admin/consultas`, solo lectura). El texto que acepta el
+  cliente lo dice; las consultas anteriores guardan el texto viejo en `consentimientos`.
 - Reglas en la base: el público ve solo vehículos disponibles/reservados de agencias activas; cada agencia ve y toca solo
-  lo suyo; los datos del cliente los ve solo la agencia a la que le consultó ("sobre cerrado"). Las funciones internas
+  lo suyo; los datos del cliente los ven solo la agencia a la que le consultó y el administrador ("sobre cerrado" para las demás agencias). Las funciones internas
   están en el esquema `privado`. Motos y maquinaria se cargan siempre a mano (sin InfoAuto); InfoAuto todavía no está
   conectado: **la licencia actual no cubre una web para el público** (ver "Cotizador para agencias"), así que no mostrar
   datos, valores ni CODIA de InfoAuto en el marketplace sin un contrato que lo permita.

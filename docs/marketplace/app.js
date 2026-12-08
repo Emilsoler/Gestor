@@ -9,7 +9,8 @@ const $nav = document.getElementById('nav');
 const TIPOS = [['', 'Todos'], ['auto', 'Autos'], ['moto', 'Motos'], ['utilitario', 'Utilitarios'], ['maquinaria', 'Maquinaria agrícola']];
 const ESTADOS_VEH = ['disponible', 'reservado', 'vendido', 'pausado'];
 const MAX_FOTOS = 8;
-const TEXTO_CONSENT = 'Acepto que mis datos (nombre, WhatsApp y DNI) se envíen a la agencia que publica este vehículo para que me contacte por esta consulta' ;
+// Cambió el 08/12/2026: el administrador de la plataforma también ve las consultas (para controlar que se atiendan).
+const TEXTO_CONSENT = 'Acepto que mis datos (nombre, WhatsApp y DNI) se envíen a la agencia que publica este vehículo para que me contacte por esta consulta, y que el administrador de Salones de venta pueda verlos para controlar que la consulta se atienda';
 const TEXTO_CONSENT_FIN = ' y, como pedí financiación, también a la Asociación Mutual Bell para que me contacte por un crédito prendario.';
 // Rubros de los "barrios". Solo las agencias publican vehículos (la base lo exige); el resto figura en la guía de servicios.
 const RUBROS = [
@@ -127,7 +128,7 @@ async function ruta() {
     if (base === 'auto' && id) return await verFicha(id);
     if (base === 'panel') return await verPanel(id || '');
     if (base === 'servicios') return await verServicios(id || '');
-    if (base === 'admin') return await verAdmin();
+    if (base === 'admin') return await verAdmin(id || 'comercios');
     return await verVidriera();
   } catch (e) {
     console.error(e);
@@ -644,12 +645,14 @@ async function pintarConsultas(cuerpo) {
 }
 
 // ───────── administrador ─────────
-async function verAdmin() {
+async function verAdmin(pestana) {
   if (!soyAdmin) { $main.innerHTML = '<p class="vacio">Esta parte es solo para el administrador.</p>'; return; }
+  const tabs = `<div class="pestanas">${[['comercios', 'Comercios'], ['consultas', 'Consultas']].map(([t, n]) => `<a class="chip ${t === pestana ? 'activo' : ''}" href="#admin/${t}">${n}</a>`).join('')}</div>`;
+  if (pestana === 'consultas') return verAdminConsultas(tabs);
   const { data, error } = await sb.from('comercios').select('*').order('created_at', { ascending: false });
   if (error) throw error;
   const pend = data.filter((c) => c.estado === 'pendiente').length;
-  $main.innerHTML = `<h1>Comercios</h1><p class="nota">${data.length} en total · ${pend} esperando habilitación</p>
+  $main.innerHTML = `<h1>Administrar</h1>${tabs}<p class="nota">${data.length} comercios en total · ${pend} esperando habilitación</p>
     <div class="caja">${data.length ? data.map((c) => `
       <div class="fila" data-id="${c.id}">${logoAg(c)}
         <div class="info"><b>${esc(c.nombre)}</b> <span class="etq ${c.estado}">${esc(c.estado)}</span> ${c.verificado ? '<span class="etq verif">Verificada</span>' : ''}
@@ -662,8 +665,28 @@ async function verAdmin() {
     const id = b.closest('.fila').dataset.id;
     const cambio = b.dataset.acc ? { estado: b.dataset.acc } : { verificado: b.dataset.ver === '1' };
     const { error: er } = await sb.from('comercios').update(cambio).eq('id', id);
-    if (er) aviso(errorTexto(er), true); else { cacheVidriera = null; aviso('Listo.'); verAdmin(); }
+    if (er) aviso(errorTexto(er), true); else { cacheVidriera = null; aviso('Listo.'); verAdmin('comercios'); }
   }));
+}
+
+// Todas las consultas de todas las agencias, solo para mirar: el estado lo cambia cada agencia.
+async function verAdminConsultas(tabs) {
+  const { data, error } = await sb.from('consultas')
+    .select('id,mensaje,pide_financiacion,estado,created_at,vehiculos(id,marca,modelo,anio),comercios(nombre,whatsapp),clientes(nombre,whatsapp,dni)')
+    .order('created_at', { ascending: false }).limit(300);
+  if (error) throw error;
+  const nuevas = data.filter((q) => q.estado === 'nueva').length;
+  $main.innerHTML = `<h1>Administrar</h1>${tabs}<p class="nota">${data.length === 1 ? "1 consulta" : `${data.length} consultas`} · ${nuevas} sin contestar todavía</p>
+    <div class="caja">${data.length ? data.map((q) => {
+      const auto = q.vehiculos ? `${q.vehiculos.marca} ${q.vehiculos.modelo} ${q.vehiculos.anio || ''}`.trim() : 'Vehículo borrado';
+      return `<div class="consulta">
+        <div class="cab-c"><div><b>${esc(q.clientes?.nombre)}</b> <span class="etq ${q.estado}">${esc(q.estado)}</span> ${q.pide_financiacion ? '<span class="etq mutual">Pide financiación</span>' : ''}</div><span class="nota">${esc(fecha(q.created_at))}</span></div>
+        <div class="nota">A: <b>${esc(q.comercios?.nombre)}</b> · Por: ${q.vehiculos ? `<a href="#auto/${q.vehiculos.id}">${esc(auto)}</a>` : esc(auto)}</div>
+        <div class="nota">WhatsApp ${esc(q.clientes?.whatsapp)}${q.clientes?.dni ? ` · DNI ${esc(q.clientes.dni)}` : ''}</div>
+        ${q.mensaje ? `<p class="cita pre">“${esc(q.mensaje)}”</p>` : ''}
+        <div class="fila-btn mt8"><a class="btn claro chico" href="${esc(wa(q.comercios?.whatsapp, `Hola ${q.comercios?.nombre || ''}, te escribo de Salones de venta por la consulta de ${q.clientes?.nombre?.split(' ')[0] || 'un cliente'} sobre el ${auto}.`))}" target="_blank" rel="noopener">Escribirle a la agencia</a></div>
+      </div>`;
+    }).join('') : '<p class="vacio">Todavía no llegó ninguna consulta.</p>'}</div>`;
 }
 
 // Las fotos de fondo se ponen por código (la política de seguridad no deja estilos escritos en el HTML).
