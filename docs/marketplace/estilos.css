@@ -352,3 +352,16 @@ main>h1{font-family:"Cinzel",serif;font-weight:400;letter-spacing:.08em;color:va
 .puerta:hover{border-color:rgba(217,174,102,.55);transform:translateY(-3px);box-shadow:0 -8px 30px rgba(217,174,102,.12)}
 .puerta small{color:var(--suave);font-size:.76rem}
 .logo-ag.grande{width:64px;height:64px;font-size:1rem}
+
+/* ───────── Términos y privacidad ───────── */
+.legal h1{font-family:"Cinzel",serif}
+.legal h2{font-family:"Cinzel",serif;font-size:1rem;letter-spacing:.06em;color:var(--bronce);margin:22px 0 6px}
+.legal p,.legal li{line-height:1.6;color:var(--tinta);font-size:.92rem}
+.legal ul{padding-left:20px}
+.legal a,.pie-legal a,.check a,.nota a{color:var(--bronce)}
+.falta-dato{background:rgba(240,138,75,.18);color:var(--mutual);border-radius:4px;padding:0 4px}
+.leyenda-ley{font-size:.8rem!important;color:var(--suave)!important;border-left:2px solid var(--linea2);padding-left:10px}
+.legal-otro{margin-top:24px;font-size:.85rem}
+.pie-legal{margin-top:6px}
+.ancho760{max-width:760px;margin-left:auto;margin-right:auto}
+.nota.mini{font-size:.75rem;margin:4px 0 0}

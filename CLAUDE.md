@@ -1498,3 +1498,8 @@ cotizador para agencias (decisión de la persona del 08/12/2026: misma cuenta de
   → eligen el rubro) y quedan `pendiente` hasta que el administrador los habilita. Muestran descripción, zona, horario, matrícula
   (gestor y productor) y «Atiende las 24 h» (`atiende_24h`); el contacto es su WhatsApp, sin guardar datos de quien consulta.
   **Solo las agencias publican vehículos** (disparador `solo_agencias_publican`) y el rubro no lo cambia el comercio, solo el administrador.
+- **Términos y privacidad** (08/12/2026, pedido de la persona): `docs/marketplace/legal.js` (`#legal/terminos`, `#legal/privacidad`; enlaces al pie).
+  Responsable: POTE S.A.; CUIT, domicilio y correo salen «a completar» hasta que la persona los pase (`RESPONSABLE`). La base está en San Pablo
+  (Brasil): la política lo avisa y el texto que acepta quien consulta también. El alta pide aceptar términos, privacidad y uso de logo
+  (`aceptaciones`, con `VERSION_LEGAL`); si se cambia un texto, subir `VERSION_LEGAL` y el panel pide aceptar de nuevo. Las consultas se
+  borran a los 24 meses (`privado.borrar_vencidos`, corre en cada `enviar_consulta`: no hay pg_cron). Falta la inscripción ante la AAIP (la hace la persona).

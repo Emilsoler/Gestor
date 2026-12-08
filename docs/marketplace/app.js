@@ -1,7 +1,8 @@
 // Salones de venta: vidriera pública, panel de cada agencia y panel del administrador.
 // Habla solo con su base ("marketplace-autos"); las reglas de quién ve qué están en la base.
 
-import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208d';
+import { VERSION_LEGAL, terminosHtml, privacidadHtml } from './legal.js?v=20261208e';
+import { simularCredito, tasasDelCredito, tasaPara, anioMinimo } from './credito.js?v=20261208e';
 
 const { url, key } = window.MARKET_CONFIG;
 const sb = window.supabase.createClient(url, key);
@@ -13,7 +14,9 @@ const ESTADOS_VEH = ['disponible', 'reservado', 'vendido', 'pausado'];
 const MAX_FOTOS = 8;
 // Cambió el 08/12/2026: el administrador de la plataforma también ve las consultas (para controlar que se atiendan).
 const TEXTO_CONSENT = 'Acepto que mis datos (nombre, WhatsApp y DNI) se envíen a la agencia que publica este vehículo para que me contacte por esta consulta, y que el administrador de Salones de venta pueda verlos para controlar que la consulta se atienda';
-const TEXTO_CONSENT_FIN = ' y, como pedí financiación, también a la Asociación Mutual Bell para que me contacte por un crédito prendario.';
+const TEXTO_CONSENT_FIN = ' y, como pedí financiación, también a la Asociación Mutual Bell para que me contacte por un crédito prendario';
+// Lo que se agrega al final del texto aceptado: deja constancia de la versión de la política leída.
+const TEXTO_POLITICA = () => `. Leí la política de privacidad (versión ${VERSION_LEGAL}), que dice que mis datos se guardan en servidores en Brasil.`;
 // Rubros de los "barrios". Solo las agencias publican vehículos (la base lo exige); el resto figura en la guía de servicios.
 const RUBROS = [
   ['agencia', 'Agencia de autos', 'Agencias'],
@@ -183,6 +186,7 @@ async function ruta() {
     if (base === 'servicios') return await verServicios(id || '');
     if (base === 'salon' && id) return await verSalon(id);
     if (base === 'admin') return await verAdmin(id || 'comercios');
+    if (base === 'legal') return verLegal(id || 'terminos');
     return await verVidriera();
   } catch (e) {
     console.error(e);
@@ -399,7 +403,8 @@ async function verFicha(id) {
             </div>
             <div class="campo"><label for="cMsg">Mensaje (opcional)</label><textarea id="cMsg" maxlength="500" placeholder="¿Toman usado? ¿Cuándo lo puedo ver?"></textarea></div>
             <label class="check"><input type="checkbox" id="cFin"> Quiero que me contacten por financiación de la Mutual Bell</label>
-            <label class="check"><input type="checkbox" id="cOk"> <span id="cOkTexto">${esc(TEXTO_CONSENT)}.</span></label>
+            <label class="check"><input type="checkbox" id="cOk"> <span id="cOkTexto">${esc(TEXTO_CONSENT + TEXTO_POLITICA())}</span></label>
+            <p class="nota mini">Ver <a href="#legal/privacidad" target="_blank" rel="noopener">política de privacidad</a> y <a href="#legal/terminos" target="_blank" rel="noopener">términos</a>.</p>
             <p class="error" id="cErr" hidden></p>
             <button class="btn oro ancho" type="submit">Enviar consulta a la agencia</button>
           </form>
@@ -420,7 +425,7 @@ async function verFicha(id) {
   await traerFinancista();
   pintarSimulador(v);
   const fin = document.getElementById('cFin');
-  const textoConsent = () => TEXTO_CONSENT + (fin.checked ? TEXTO_CONSENT_FIN : '.');
+  const textoConsent = () => TEXTO_CONSENT + (fin.checked ? TEXTO_CONSENT_FIN : '') + TEXTO_POLITICA();
   fin.addEventListener('change', () => { document.getElementById('cOkTexto').textContent = textoConsent(); });
 
   document.getElementById('fConsulta').addEventListener('submit', async (e) => {
@@ -475,6 +480,7 @@ async function verPanel(pestana) {
   if (!sesion) return pintarIngreso();
   if (!miComercio) return pintarAltaAgencia();
   const c = miComercio;
+  if (!(await legalesAlDia(c.id))) return pintarReaceptar(c);
   const esAgencia = c.rubro === 'agencia';
   if (!pestana || (!esAgencia && pestana !== 'datos')) pestana = esAgencia ? 'vehiculos' : 'datos';
   const tabs = esAgencia ? [['vehiculos', 'Mis vehículos'], ['consultas', 'Consultas'], ['datos', 'Datos de la agencia']] : [['datos', 'Datos del comercio']];
@@ -490,6 +496,38 @@ async function verPanel(pestana) {
   if (pestana === 'nuevo') return pintarEditorVehiculo(cuerpo, null);
   if (pestana.startsWith('editar:')) return pintarEditorVehiculo(cuerpo, pestana.slice(7));
   return pintarMisVehiculos(cuerpo);
+}
+
+// ───────── términos y privacidad ─────────
+const DOCS_LEGALES = ['terminos', 'privacidad', 'uso_de_logo'];
+async function aceptarLegales(comercioId) {
+  const { error } = await sb.from('aceptaciones').insert(DOCS_LEGALES.map((documento) => ({ comercio_id: comercioId, documento, version: VERSION_LEGAL })));
+  if (error) throw error;
+}
+async function legalesAlDia(comercioId) {
+  const { data, error } = await sb.from('aceptaciones').select('documento').eq('comercio_id', comercioId).eq('version', VERSION_LEGAL);
+  if (error) return true;   // si no se puede leer, no se traba el panel
+  const hechos = new Set((data || []).map((a) => a.documento));
+  return DOCS_LEGALES.every((d) => hechos.has(d));
+}
+function pintarReaceptar(c) {
+  $main.innerHTML = `
+    <div class="caja ancho560">
+      <h1>Actualizamos los términos</h1>
+      <p>Para seguir usando el panel de ${esc(c.nombre)}, leé y aceptá los <a href="#legal/terminos" target="_blank" rel="noopener">términos y condiciones</a> y la <a href="#legal/privacidad" target="_blank" rel="noopener">política de privacidad</a> (versión ${esc(VERSION_LEGAL)}).</p>
+      <label class="check"><input type="checkbox" id="rOk"> <span>Leí y acepto los términos y condiciones y la política de privacidad. Autorizo a mostrar el logo y los datos comerciales.</span></label>
+      <p class="error" id="rErr" hidden></p>
+      <button class="btn azul ancho" id="rBtn" type="button">Aceptar y seguir</button>
+    </div>`;
+  document.getElementById('rBtn').addEventListener('click', async () => {
+    const err = document.getElementById('rErr'); err.hidden = true;
+    if (!document.getElementById('rOk').checked) { err.textContent = 'Tenés que tildar la casilla.'; err.hidden = false; return; }
+    try { await aceptarLegales(c.id); ruta(); } catch (e) { err.textContent = errorTexto(e); err.hidden = false; }
+  });
+}
+function verLegal(cual) {
+  $main.innerHTML = `<article class="legal caja ancho760">${cual === 'privacidad' ? privacidadHtml() : terminosHtml()}
+    <p class="legal-otro"><a href="#legal/${cual === 'privacidad' ? 'terminos' : 'privacidad'}">${cual === 'privacidad' ? 'Ver términos y condiciones' : 'Ver política de privacidad'}</a> · <a href="#inicio">Volver a los salones</a></p></article>`;
 }
 
 function pintarIngreso() {
@@ -572,7 +610,7 @@ function pintarAltaAgencia(rubro = '') {
       <p class="nota">${esc(rubroNombre(rubro))}. Es lo que va a ver la gente en ${ag ? 'la vidriera' : 'la guía de servicios'}.</p>
       <form id="fAlta" novalidate>
         ${camposAgencia({}, rubro)}
-        <label class="check"><input type="checkbox" id="aTerm"> <span>${esc(ag ? TERMINOS_AGENCIA : TERMINOS_COMERCIO)}</span></label>
+        <label class="check"><input type="checkbox" id="aTerm"> <span>${esc(ag ? TERMINOS_AGENCIA : TERMINOS_COMERCIO)} Acepto los <a href="#legal/terminos" target="_blank" rel="noopener">términos y condiciones</a> y la <a href="#legal/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
         <p class="error" id="aErr" hidden></p>
         <button class="btn azul ancho" type="submit">Dar de alta ${ag ? 'la agencia' : 'el comercio'}</button>
       </form>
@@ -587,7 +625,7 @@ function pintarAltaAgencia(rubro = '') {
     try {
       const { data: c, error } = await sb.from('comercios').insert({ ...d, rubro }).select().single();
       if (error) throw error;
-      await sb.from('aceptaciones').insert([{ comercio_id: c.id, documento: 'terminos', version: '2026-12-08' }, { comercio_id: c.id, documento: 'uso_de_logo', version: '2026-12-08' }]);
+      await aceptarLegales(c.id);
       const archivo = document.getElementById('aLogo').files[0];
       if (archivo) {
         const logo = await subir('logos', c.id, archivo);
