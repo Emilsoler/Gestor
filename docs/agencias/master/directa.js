@@ -7,11 +7,12 @@
 // (public.mostrador_aprobar, sin cambios): si el BCRA no responde, se pueden sacar los PDF sin guardar, y se avisa.
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
-import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261206a';
-import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261206a';
-import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261206a';
-import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261206a';
-import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261206a';
+import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261209a';
+import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261209a';
+import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261209a';
+import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261209a';
+import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261209a';
+import { armarRecibo } from './recibo.js?v=20261209a';
 
 export const MAX_POR_GRUPO = 4; // archivos del título y del DNI
 const MAX_JUNTOS = 14 * 1024 * 1024; // lo que acepta la lectura (leer.js)
@@ -272,14 +273,14 @@ function htmlListo(D) {
     ${D.error ? `<p class="aviso-chico" role="alert">${esc(D.error)}</p>` : ''}
     <div class="actions">${xs.map((x, i) => `<button class="btn" data-a="dr-bajar" data-i="${i}">⬇ ${esc(x.etiqueta)}</button>`).join('')}</div>
     ${xs.length ? '<div class="actions"><button class="btn primary" data-a="dr-bajar-todo">Descargar todos</button></div>' : D.guardado ? '<div class="actions"><button class="btn primary" data-a="dr-armar">Generar los PDF otra vez</button></div>' : ''}
-    <p class="hint m0">El Formulario 03 y los contratos van sobre los formularios oficiales en blanco, al 100 %. El asentimiento va en papel común.</p>
+    <p class="hint m0">El Formulario 03 y los contratos van sobre los formularios oficiales en blanco, al 100 %. La solicitud con el recibo y el asentimiento van en papel común (A4).</p>
     <div class="actions"><button class="btn" data-a="dr-limpiar">Cargar otro</button></div></section>`;
 }
 
 export const htmlDirecta = (D, ajustes, circulo) => (D.paso === 'previa' ? htmlPrevia(D, circulo) : D.paso === 'listo' ? htmlListo(D) : htmlCargar(D, ajustes || {}));
 
 // ───────────────────────── Acciones ─────────────────────────
-/** Los PDF del crédito: el Formulario 03, los dos contratos y, si el deudor es casado/a, el asentimiento. */
+/** Los PDF del crédito: el Formulario 03, los dos contratos, la solicitud con el recibo y, si el deudor es casado/a, el asentimiento. */
 export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy()) {
   const p = datosImpresion(sol, tna, dia);
   const nombre = String(p.deudor.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
@@ -287,6 +288,8 @@ export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy()) 
   const xs = [
     pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['f03'] })).bytes, 'Formulario 03'),
     pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'] })).bytes, 'Contratos de prenda'),
+    // Con los contratos, la solicitud de ayuda económica y el recibo (09/12/2026); acá no se carga la cuenta: queda en blanco.
+    pdf(await armarRecibo(p), 'Solicitud y recibo'),
   ];
   if (p.deudor.estadoCivil === 'casado') xs.push(pdf(await armarAsentimiento(p), 'Asentimiento conyugal'));
   return xs;

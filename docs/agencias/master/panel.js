@@ -2,14 +2,15 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261206a';
-import { icono, rotuloMenu } from '../iconos.js?v=20261206a';
+import { esLogo, iniciales } from '../perfil.js?v=20261209a';
+import { icono, rotuloMenu } from '../iconos.js?v=20261209a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261206a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261206a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261206a';
-import { htmlEstadisticas } from './estadisticas.js?v=20261206a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261209a';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261209a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261209a';
+import { faltanRecibo } from './recibo.js?v=20261209a';
+import { htmlEstadisticas } from './estadisticas.js?v=20261209a';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -235,6 +236,9 @@ const GEN_CONTRATOS = [
   ['Cónyuge (copia no negociable): sin cónyuge sale con «-»; si el deudor es casado/a, completalo', [['conyuge.nombre', 'Apellido y nombre', 't'], ['conyuge.estadoCivil', 'Estado civil', 't'], ['conyuge.profesion', 'Profesión', 't'], ['conyuge.nacionalidad', 'Nacionalidad', 't'], ['conyuge.edad', 'Edad', 't'], ['conyuge.domicilio', 'Domicilio', 't'], ['conyuge.dni', 'DNI', 't']], true],
   ['Vehículo (del título del automotor)', [['vehiculo.dominio', 'Dominio', 't'], ['vehiculo.marca', 'Marca', 't'], ['vehiculo.tipo', 'Tipo', 't'], ['vehiculo.modelo', 'Modelo', 't'], ['vehiculo.anio', 'Año', 't'], ['vehiculo.marcaMotor', 'Marca del motor', 't'], ['vehiculo.motor', 'N° de motor', 't'], ['vehiculo.marcaChasis', 'Marca del chasis', 't'], ['vehiculo.chasis', 'N° de chasis', 't']]],
   ['Seguro (ya cargado con «-»: tocá para cambiarlo)', [['seguro.suma', 'Suma asegurada', 't'], ['seguro.contra', 'Contra', 't'], ['seguro.compania', 'Compañía', 't'], ['seguro.calle', 'Calle', 't'], ['seguro.numero', 'Número', 't'], ['seguro.poliza', 'Póliza N°', 't'], ['seguro.venceDia', 'Vence (día y mes)', 't'], ['seguro.venceMes', 'Año', 't'], ['seguro.poder', 'Queda en poder de', 't']], true],
+  // Solicitud de ayuda económica y recibo (09/12/2026): salen con los CONTRATOS, en otro PDF. Asociado, fecha y cuotas son los de arriba.
+  ['Solicitud de ayuda económica y recibo (salen con los CONTRATOS, en otro PDF: dos hojas A4 comunes)', [['monto', 'Ayuda económica: capital ($)', 'n'],
+    ['deposito.cbu', 'CBU o CVU', 't'], ['deposito.alias', 'Alias', 't'], ['deposito.banco', 'Banco', 't'], ['deposito.cta', 'N° de cuenta (CTA)', 't'], ['deposito.titular', 'Titular de la cuenta', 't']]],
 ];
 const OPC_GEN = { clase: [['', '—'], ['fija', 'Fija'], ['flotante', 'Flotante']], pagares: [['', '—'], ['con', 'Con pagarés'], ['sin', 'Sin pagarés (el contrato)']] };
 
@@ -244,7 +248,7 @@ function htmlGenerarBloque(x, est) {
   return `<div class="ag-gen"><b class="ag-rotulo">Documentación para el Registro del Automotor</b>
     <div class="actions"><button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="prenda">Generar PRENDA</button>
       <button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="contratos">Generar CONTRATOS</button></div>
-    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable. Se imprime solo lo escrito, sobre los formularios oficiales en blanco.</p>
+    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable: se imprime solo lo escrito, sobre los formularios oficiales en blanco. Con los CONTRATOS sale también, en otro PDF, la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).</p>
     ${g ? htmlGenerar(g) : ''}</div>`;
 }
 
@@ -270,7 +274,7 @@ export function htmlGenerar(g) {
       <div class="grid2"><label class="f">Correr a la derecha (mm)<input data-k="ag.gen.dx" value="${esc(g.dx ?? '')}" inputmode="decimal" autocomplete="off"></label>
       <label class="f">Correr hacia abajo (mm)<input data-k="ag.gen.dy" value="${esc(g.dy ?? '')}" inputmode="decimal" autocomplete="off"></label></div>
       <p class="hint m0">Sirve para corregir lo que tu impresora corre el papel. Se recuerda en este dispositivo.</p></fieldset>
-    <div class="actions"><button class="btn primary" data-a="ag-gen-pdf" data-id="${esc(g.id)}">${casado ? 'Descargar PRENDA y asentimiento' : 'Descargar PDF para imprimir'}</button>
+    <div class="actions"><button class="btn primary" data-a="ag-gen-pdf" data-id="${esc(g.id)}">${casado ? 'Descargar PRENDA y asentimiento' : g.tipo === 'prenda' ? 'Descargar PDF para imprimir' : 'Descargar CONTRATOS y recibo'}</button>
     </div></div>`;
 }
 
@@ -291,10 +295,13 @@ export function htmlLectura(g) {
 export function htmlFaltanGen(g) {
   const f = faltanFormularios({ ...conDomicilioDelDeudor(g.p), vencimientos: g.p.vencimientos || textoVencimientos(g.p) }, { soloF03: g.tipo === 'prenda' });
   const a = g.tipo === 'prenda' && g.p.deudor?.estadoCivil === 'casado' ? faltanAsentimiento(g.p) : [];
+  const r = g.tipo === 'prenda' ? [] : faltanRecibo(g.p);
   const aviso = (t, xs) => (xs.length ? `<p class="aviso-chico" role="status"><b>${t}:</b> ${esc(xs.join(', '))}.</p>` : '');
   const total = montoDelContrato(g.p);
   const monto = total ? `<p class="m0" role="status">Monto que sale impreso (cuotas × valor de la cuota): <b>$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>` : '';
-  return monto + (f.length || a.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) : '<p class="hint m0">No falta ningún dato.</p>');
+  // El banco sale del CBU (lista de bancos del BCRA) cuando la agencia no lo escribió: se avisa para revisarlo.
+  const banco = g.tipo !== 'prenda' && g.bancoPuesto && g.p.deposito?.banco ? '<p class="hint m0">El banco del recibo salió de las tres primeras cifras del CBU (lista de bancos del BCRA). Revisalo.</p>' : '';
+  return monto + banco + (f.length || a.length || r.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) + aviso('En la solicitud y el recibo va a salir en blanco', r) : '<p class="hint m0">No falta ningún dato.</p>');
 }
 
 /**

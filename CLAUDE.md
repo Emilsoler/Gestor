@@ -1254,6 +1254,28 @@ de la solicitud, editables, y la lista de lo que va a salir en blanco.
   trámite del Registro. Las fotos viajan a la API de Claude, igual que el chat. Prueba: `node --test dev/tests/agencias-leer-puro.test.mjs`
   (sin stack). Publicar: `deploy_edge_function` con nombre `leer-documentos`, `verify_jwt: true` y sus dos archivos (`index.ts`, `leer.js`), y subir la app. Necesita el secreto `ANTHROPIC_API_KEY` (el mismo del chat). `agencias` no cambia: vuelve a **siete** archivos.
 
+### Solicitud de ayuda económica y recibo (09/12/2026, pedido de la persona)
+
+Con «Generar CONTRATOS» (y en Prenda directa) sale además otro PDF, «AAMMDD - Solicitud y recibo - NOMBRE.pdf»: **dos hojas A4 en papel
+común**, copia del modelo de la Mutual que mandó la persona (Word, hoja carta). Hoja 1, «SOLICITUD DE AYUDA ECONOMICA MUTUAL»; hoja 2,
+«RECIBO. SOLICITUD DEPÓSITO DE FONDOS EN CUENTA PROPIA O DE TERCERO», con el membrete y el escudo «AMB» (`master/escudo-amb.js`, sacado
+del modelo: es institucional). Cada texto va en el mismo lugar que en el modelo (`master/recibo.js`). **El texto es el del modelo**, con
+tres erratas corregidas a pedido de la persona (09/12/2026): «instrumentado formalmente», «los mismos» y «menciono». No cambiar nada más
+sin que lo pida. El modelo trae datos de una socia real: no va al repositorio.
+
+- **Datos**: asociado = el deudor (nombre, DNI con puntos, domicilio con piso y depto., localidad); fecha = la del contrato («9/12/2026»);
+  cuotas = las del crédito; **ayuda económica = el capital de la solicitud** (`p.monto`, lo que se entrega; el contrato lleva cuotas ×
+  cuota). El destino de los fondos queda con puntos, para completar a mano. **El número que el modelo tiene arriba del título queda siempre en
+  blanco** (pedido de la persona del 09/12/2026): no se pide ni se imprime.
+- **Cuenta del depósito** (`p.deposito`, `depositoDeSolicitud`): CBU o CVU y alias (van los dos en el renglón CBU: el modelo no tiene renglón
+  para el alias) y titular (propia: el cliente; de un tercero: `cuenta_titular`; con su CUIT o CUIL), si la agencia los cargó. El N° de
+  cuenta (CTA) no se pide en la solicitud. **El banco** se completa solo con las tres primeras cifras del CBU, buscadas en la lista de bancos
+  del BCRA (`entidadesCheques`, la de «Cheques denunciados»; `completarBanco` en `master/app.js`), si el casillero está vacío; un CVU no tiene
+  banco. Lo que falte sale en blanco.
+- En la pantalla de revisión de los CONTRATOS, el grupo «Solicitud de ayuda económica y recibo» deja cambiar capital, CBU, alias, banco,
+  N° de cuenta y titular, y el aviso dice qué va a salir en blanco. En Prenda directa no se carga la cuenta: esa parte sale en blanco.
+- Prueba sin stack: `node --test dev/tests/recibo-puro.test.mjs` (con `GUARDAR_PDF=<carpeta>` deja el PDF).
+
 ### Chat «M» con la Mutual (migración 0038, pedido de la persona del 22/11/2026)
 
 **Cartel sobre la «M»** (29/11/2026, pedido y aprobado por la persona): un óvalo chico dibujado a mano, justo arriba del botón, que dice solo «Pregúntame» (Georgia), con la cruz de cerrar en blanco sobre círculo rojo. No volver a agrandarlo.

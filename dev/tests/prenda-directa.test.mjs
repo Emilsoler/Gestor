@@ -98,11 +98,11 @@ for (const [nombre, viewport] of [['pc', { width: 1280, height: 900 }], ['celula
     await p.click('[data-a="dr-ok"]');
     await p.waitForSelector('#dirListo');
     assert.equal(sql(`select estado || ' ' || monto::bigint || ' ' || cuotas || ' ' || tasa::float || ' ' || jsonb_array_length(archivos) || ' ' || (datos->'vehiculo_titulo'->>'motor') || ' ' || resuelto_por from public.solicitudes_credito`), 'aprobada 5000000 24 6.5 2 MOT123456 Master Directa');
-    assert.equal(await p.locator('[data-a="dr-bajar"]').count(), 3, 'Formulario 03, contratos y asentimiento');
+    assert.equal(await p.locator('[data-a="dr-bajar"]').count(), 4, 'Formulario 03, contratos, solicitud con recibo y asentimiento');
     await p.screenshot({ path: `/tmp/directa-listo-${nombre}.png`, fullPage: true });
     if (viewport.width > 720) {
       await p.click('[data-a="dr-bajar-todo"]'); await p.waitForTimeout(1500);
-      assert.equal(bajadas.length, 3, bajadas.join(' | '));
+      assert.equal(bajadas.length, 4, bajadas.join(' | '));
     }
     // Desde Solicitudes la prenda sale con el vehículo, sin nada guardado en el dispositivo.
     await p.click('[data-tab="solicitudes"]'); await p.waitForSelector('.ag-sol');
@@ -118,7 +118,7 @@ for (const [nombre, viewport] of [['pc', { width: 1280, height: 900 }], ['celula
     assert.equal(await p.locator('[data-a="dr-ok"]').count(), 0);
     await p.check('[data-k="ag.dir.revisado"]'); await p.waitForSelector('[data-a="dr-sin-guardar"]:not([disabled])');
     await p.click('[data-a="dr-sin-guardar"]'); await p.waitForSelector('#dirListo');
-    assert.equal(await p.locator('[data-a="dr-bajar"]').count(), 2);
+    assert.equal(await p.locator('[data-a="dr-bajar"]').count(), 3, 'soltero: Formulario 03, contratos y solicitud con recibo');
     assert.equal(sql('select count(*) from public.solicitudes_credito'), '1');
     assert.deepEqual(errores, []);
     await c.close();

@@ -6,18 +6,19 @@ import {
   D, modoPanel, iniciar, reconectar, entrar, salir, cambiarClave, alCambiar, mensaje,
   leerAgencias, leerConectadas, contarSolicitudes, leerTablero, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   logosAgencias, guardarLogoAgencia, quitarLogoAgencia,
-  consultarInfoAuto, consultarInfoAutoTodo,
+  consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261206a';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261206a';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261206a';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261206a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261206a';
-import { imprimir } from '../hoja.js?v=20261206a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261206a';
-import { armarAsentimiento } from './asentimiento.js?v=20261206a';
-import { calcularTablero } from './tablero.js?v=20261206a';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261209a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261209a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261209a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261209a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261209a';
+import { imprimir } from '../hoja.js?v=20261209a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261209a';
+import { armarAsentimiento } from './asentimiento.js?v=20261209a';
+import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261209a';
+import { calcularTablero } from './tablero.js?v=20261209a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -88,7 +89,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261206a');
+    nuevo ||= import('../app.js?v=20261209a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -409,7 +410,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261206a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261209a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -442,9 +443,29 @@ function abrirGenerar(id, tipo) {
     Object.assign(C.p.vehiculo, leerVehiculo(id) || {});
     cargados.set(id, C);
   }
-  S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
+  S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, bancoPuesto: C.bancoPuesto, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
   render();
   document.querySelector('.ag-gen-panel')?.scrollIntoView({ block: 'nearest' });
+  if (tipo === 'contratos') completarBanco(id);
+}
+/**
+ * El banco del recibo, por el CBU: sus tres primeras cifras son el número del banco en el BCRA, y la lista de bancos es la
+ * misma de «Cheques denunciados». Solo si el casillero está vacío; si la lista no llega, queda en blanco.
+ */
+async function completarBanco(id) {
+  const C = cargados.get(id), dep = C?.p.deposito;
+  if (!dep || String(dep.banco || '').trim() || !codigoBancoCbu(dep.cbu)) return;
+  let lista;
+  try { lista = await entidadesCheques(); } catch { return; }
+  const nombre = bancoDelCbu(dep.cbu, lista);
+  if (!nombre || String(dep.banco || '').trim()) return; // mientras tanto se escribió a mano: manda eso
+  dep.banco = nombre; C.bancoPuesto = true;
+  const g = S.ag.gen;
+  if (!g || g.id !== id) return;
+  g.bancoPuesto = true;
+  const el = document.querySelector('[data-k="ag.gen.p.deposito.banco"]');
+  if (el && !el.value) el.value = nombre;
+  const f = $('#genFaltan'); if (f) f.innerHTML = htmlFaltanGen(g);
 }
 /** «Leer documentos»: la función lee el título y el DNI de la solicitud; lo leído completa los campos vacíos y queda para revisar. */
 async function leerDocumentosGen() {
@@ -483,12 +504,15 @@ async function generarFormularios() {
     const { bytes } = await armarFormularios(datosListos(g), { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), cuales });
     const nombre = String(g.p.deudor?.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const etiqueta = g.tipo === 'prenda' ? 'Formulario 03' : cuales.length === 2 ? 'Contratos de prenda' : cuales[0] === 'a' ? 'Contrato de prenda' : 'Contrato de prenda copia no negociable';
-    const archivo = `${hoy().slice(2).replace(/-/g, '')} - ${etiqueta} - ${nombre}.pdf`;
+    const dia = hoy().slice(2).replace(/-/g, ''), archivo = `${dia} - ${etiqueta} - ${nombre}.pdf`;
+    const otro = (bytes2, titulo) => ({ blob: new Blob([bytes2], { type: 'application/pdf' }), archivo: `${dia} - ${titulo} - ${nombre}.pdf` });
     // Deudor casado/a: con la PRENDA sale también el asentimiento conyugal, en un PDF aparte porque va en papel común.
-    const otros = g.tipo === 'prenda' && g.p.deudor?.estadoCivil === 'casado'
-      ? [{ blob: new Blob([await armarAsentimiento(datosListos(g))], { type: 'application/pdf' }), archivo: `${hoy().slice(2).replace(/-/g, '')} - Asentimiento conyugal - ${nombre}.pdf` }] : [];
+    // Con los CONTRATOS, la solicitud de ayuda económica y el recibo (09/12/2026), también en papel común.
+    const otros = g.tipo === 'prenda' ? (g.p.deudor?.estadoCivil === 'casado' ? [otro(await armarAsentimiento(datosListos(g)), 'Asentimiento conyugal')] : [])
+      : [otro(await armarRecibo(datosListos(g)), 'Solicitud y recibo')];
     if (!(await entregar(new Blob([bytes], { type: 'application/pdf' }), archivo, otros))) return;
-    toast(otros.length ? `Listos dos PDF: el Formulario 03 (va sobre el formulario oficial en blanco) y el asentimiento conyugal (papel común).` : `PDF listo: ${archivo}. Imprimilo sobre los formularios oficiales en blanco.`);
+    toast(g.tipo !== 'prenda' ? `Listos dos PDF: ${cuales.length === 2 ? 'los contratos (van' : 'el contrato (va'} sobre los formularios oficiales en blanco) y la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).`
+      : otros.length ? `Listos dos PDF: el Formulario 03 (va sobre el formulario oficial en blanco) y el asentimiento conyugal (papel común).` : `PDF listo: ${archivo}. Imprimilo sobre los formularios oficiales en blanco.`);
   } catch (e) { console.error(e); toast('No se pudo armar el PDF'); }
 }
 
@@ -806,6 +830,8 @@ document.addEventListener('input', (e) => {
   // Los dos buscadores de las listas filtran mientras se escribe (el foco y el cursor se conservan al redibujar).
   if (k === 'ag.veh.fm' || k === 'ag.veh.fv') render();
   if (k?.startsWith('ag.gen.p.vehiculo.') && S.ag.gen) guardarVehiculo(S.ag.gen);
+  // Un banco escrito a mano ya no es «el del CBU».
+  if (k === 'ag.gen.p.deposito.banco' && S.ag.gen) { S.ag.gen.bancoPuesto = false; const C = cargados.get(S.ag.gen.id); if (C) C.bancoPuesto = false; }
   if (k?.startsWith('ag.gen.')) { const f = $('#genFaltan'); if (f && S.ag.gen) f.innerHTML = htmlFaltanGen(S.ag.gen); }
 });
 document.addEventListener('change', (e) => {

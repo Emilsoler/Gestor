@@ -11,8 +11,9 @@
 // escritura pública del Registro).
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js; MIT), cargada recién al pedir el PDF. Nada sale de la app.
-import { deptoDe } from '../cp.js?v=20261206a';
+import { deptoDe } from '../cp.js?v=20261209a';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
+import { depositoDeSolicitud } from './recibo.js?v=20261209a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -75,6 +76,8 @@ export const nuevosDatos = () => ({
   punitorioAnual: '', punitorioMensual: '', basePct: '', jurisdiccion: 'Bell Ville', domicilioLegal: { calle: '', numero: '', ciudad: '' },
   autorizado: { nombre: '', tipoDoc: '', numero: '' },
   registroSeccional: '',
+  // Para la solicitud de ayuda económica y el recibo (salen con los CONTRATOS): la cuenta del depósito.
+  deposito: { cta: '', cbu: '', alias: '', banco: '', titular: '' },
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -431,6 +434,8 @@ export function datosDeSolicitud(x, hoy = '') {
   // «Prenda directa» (29/11/2026): los datos del título quedan guardados con el crédito, para reimprimir desde cualquier cuenta.
   const t = d.vehiculo_titulo;
   if (t && typeof t === 'object') for (const k of Object.keys(p.vehiculo)) if (typeof t[k] === 'string' && t[k].trim()) p.vehiculo[k] = t[k];
+  // La cuenta para el depósito (recibo, 09/12/2026): CBU o alias y titular, si la agencia los cargó.
+  p.deposito = depositoDeSolicitud(x);
   Object.assign(p, DEFECTOS_CONTRATO, { primerVto: sumarDias(hoy, DIAS_PRIMERA_CUOTA) });
   return p;
 }
