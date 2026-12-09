@@ -1292,6 +1292,30 @@ Del crédito salen **solo el deudor y el vehículo** (pedido de la persona): deu
   salen en blanco y la revisión de los CONTRATOS lo avisa. CUIT y domicilio de la Mutual sí van en el código (son institucionales).
 - Prueba sin stack: `node --test dev/tests/anexos-puro.test.mjs` (con `GUARDAR_PDF=<carpeta>` deja el PDF).
 
+### Hoja interna de la Mutual (09/12/2026, pedido de la persona)
+
+Última hoja del **mismo PDF de los CONTRATOS** (después de la hoja a continuación y el anexo), A4 en papel común: copia del papel que
+usa la Mutual adentro (un Excel, hoja carta), cada cosa en su lugar y con sus colores (`master/interna.js`, `agregarHojaInterna`).
+Arriba: nombre, concesionario (la agencia; las ventas de la Mutual, «Mutual Bell»), fecha, tasa mensual, capital, cuotas, cuota, total
+del crédito y los gastos de prenda en siete renglones (sellado con su %, arancel con su %, contrato/F03, TFB/cancelación, envío,
+gestoría, redondeo), su total y capital + gastos. Abajo: la ficha del asociado (CUIT —en la casilla no entran DNI y CUIT juntos—,
+nacimiento, nacionalidad, estado civil, cónyuge y su DNI, fecha y lugar del matrimonio, actividad, domicilio, localidad, CP, celular),
+el crédito resumido, **Sobre** y **Caja Coty**, el recuadro del sello, y «DEPOSITAR» el capital con CTA, CBU, banco y alias.
+**El N° de socio queda siempre en blanco** (mismo pedido que en el recibo).
+
+- **Sobre = sellado + arancel + gestoría**, redondeado para arriba al peso (como el modelo); **Caja Coty = el resto de los gastos**
+  (regla de la persona, 09/12/2026). `cuentasInternas`.
+- **Los gastos son los del crédito aprobado** (`liquidacionDe`): las ventas de la Mutual («Nuevo crédito» y Prenda directa) los guardan
+  desde el 09/12/2026 en `datos.gastos` de la solicitud (`liquidacion` de `ajustarCredito`, `desgloseGastos`); las de agencias y las
+  anteriores se recalculan con `simularCredito` y los parámetros de hoy, como los calculó quien las armó (agencia: sin gestoría; Mutual:
+  contratos, envío y gestoría de arranque), y si así no dan la cuota aprobada, la revisión lo avisa. La app no cobra TFB/cancelación:
+  ese renglón sale con «-» salvo que se escriba. Todo se puede corregir en la revisión de los CONTRATOS (grupo «Hoja interna»), que
+  muestra además el total, el sobre y la caja.
+- **El modelo de la persona no coincide con la app en los gastos**: en su Excel, para un crédito de $ 3.000.000 en 12 cuotas de
+  $ 396.360 (la cuota de la app, con los gastos de una agencia), los gastos suman $ 114.600 (con TFB $ 4.500, envío $ 20.000 y redondeo
+  a $ 100), pero la app financió $ 91.000 (sin TFB ni envío, redondeo a $ 1.000). La hoja muestra lo de la app. El sobre da igual.
+- Prueba sin stack: `node --test dev/tests/interna-puro.test.mjs` (con `GUARDAR_PDF=<carpeta>` deja el PDF).
+
 ### Chat «M» con la Mutual (migración 0038, pedido de la persona del 22/11/2026)
 
 **Cartel sobre la «M»** (29/11/2026, pedido y aprobado por la persona): un óvalo chico dibujado a mano, justo arriba del botón, que dice solo «Pregúntame» (Georgia), con la cruz de cerrar en blanco sobre círculo rojo. No volver a agrandarlo.

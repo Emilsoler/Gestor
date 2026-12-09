@@ -2,12 +2,12 @@
 // buscado por su nombre (Año → Versión → Precio; la persona pidió sacar las columnas Marca y Modelo).
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
-import { iconoWa } from '../iconos.js?v=20261209b';
-import { htmlHoja, imprimir } from '../hoja.js?v=20261209b';
+import { iconoWa } from '../iconos.js?v=20261209c';
+import { htmlHoja, imprimir } from '../hoja.js?v=20261209c';
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261209b';
-import { montoParaCompartir } from './compartir.js?v=20261209b';
+import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261209c';
+import { montoParaCompartir } from './compartir.js?v=20261209c';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,

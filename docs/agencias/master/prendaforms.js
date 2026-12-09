@@ -11,9 +11,9 @@
 // escritura pública del Registro).
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js; MIT), cargada recién al pedir el PDF. Nada sale de la app.
-import { deptoDe } from '../cp.js?v=20261209b';
+import { deptoDe } from '../cp.js?v=20261209c';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
-import { depositoDeSolicitud } from './recibo.js?v=20261209b';
+import { depositoDeSolicitud } from './recibo.js?v=20261209c';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -78,6 +78,8 @@ export const nuevosDatos = () => ({
   registroSeccional: '',
   // Para la solicitud de ayuda económica y el recibo (salen con los CONTRATOS): la cuenta del depósito.
   deposito: { cta: '', cbu: '', alias: '', banco: '', titular: '' },
+  // Para la hoja interna de la Mutual (al final de los CONTRATOS): quién vendió, la tasa, CUIT, celular y los gastos de prenda (interna.js).
+  concesionario: '', tasaMensual: '', cuit: '', celular: '', liquidacion: {},
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -436,6 +438,8 @@ export function datosDeSolicitud(x, hoy = '') {
   if (t && typeof t === 'object') for (const k of Object.keys(p.vehiculo)) if (typeof t[k] === 'string' && t[k].trim()) p.vehiculo[k] = t[k];
   // La cuenta para el depósito (recibo, 09/12/2026): CBU o alias y titular, si la agencia los cargó.
   p.deposito = depositoDeSolicitud(x);
+  Object.assign(p, { concesionario: String(x.agencia || '').replace(/\s*·\s*mostrador$/, ''), tasaMensual: x.tasa ?? '', cuit: String(x.cuit || ''),
+    celular: String(x.cliente || d.celular || '') });
   Object.assign(p, DEFECTOS_CONTRATO, { primerVto: sumarDias(hoy, DIAS_PRIMERA_CUOTA) });
   return p;
 }

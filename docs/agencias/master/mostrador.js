@@ -1,8 +1,8 @@
 // Lo propio de la Mutual: la cotización rápida del panel y las condiciones que solo ella puede cambiar en «Nuevo crédito»
 // (monto y tasa fuera de lo habitual: se avisa, no se impide). «Nuevo crédito» es la misma pantalla de las agencias
 // (../app.js en modo mostrador, dentro del panel; pedido de la persona del 27/11/2026).
-import { iconoWa } from '../iconos.js?v=20261209b';
-import { htmlHoja } from '../hoja.js?v=20261209b';
+import { iconoWa } from '../iconos.js?v=20261209c';
+import { htmlHoja } from '../hoja.js?v=20261209c';
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
 
@@ -62,7 +62,9 @@ export function ajustarCredito(r, a, { monto: m, tasa: t, gastos } = {}) {
   const opciones = tope
     ? (r.opciones || []).map((o) => { const x = conTope(o.monto, o.cuotas); return x && { cuotas: o.cuotas, monto: x.capital, cuota: x.sim.cuota }; }).filter(Boolean)
     : plazosDe(a).map((n) => ({ cuotas: n, cuota: calcular(monto, n)?.cuota })).filter((o) => o.cuota);
-  const res = { ...r, monto, cuota: sim.cuota, total: sim.totalCredito, gastos_otorgamiento: sim.gastos, sellado: sim.sellado, arancel: sim.arancel, opciones, pidio: escrito ? 0 : r.pidio };
+  // `liquidacion`: los gastos de prenda tal como salieron, para guardarlos con el crédito (hoja interna, 09/12/2026).
+  const liquidacion = { sellado: sim.sellado, arancel: sim.arancel, contratos: sim.contratos, envio: sim.envio, gestoria: sim.gestoria, redondeo: sim.redondeo };
+  const res = { ...r, monto, cuota: sim.cuota, total: sim.totalCredito, gastos_otorgamiento: sim.gastos, sellado: sim.sellado, arancel: sim.arancel, liquidacion, opciones, pidio: escrito ? 0 : r.pidio };
   if (!tope) delete res.cuota_max;
   return { res, tasa, pct, avisos };
 }

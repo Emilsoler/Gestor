@@ -2,16 +2,17 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261209b';
-import { icono, rotuloMenu } from '../iconos.js?v=20261209b';
+import { esLogo, iniciales } from '../perfil.js?v=20261209c';
+import { icono, rotuloMenu } from '../iconos.js?v=20261209c';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261209b';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261209b';
-import { faltanAsentimiento } from './asentimiento.js?v=20261209b';
-import { faltanRecibo } from './recibo.js?v=20261209b';
-import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261209b';
-import { htmlEstadisticas } from './estadisticas.js?v=20261209b';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261209c';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261209c';
+import { faltanAsentimiento } from './asentimiento.js?v=20261209c';
+import { faltanRecibo } from './recibo.js?v=20261209c';
+import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261209c';
+import { cuentasInternas } from './interna.js?v=20261209c';
+import { htmlEstadisticas } from './estadisticas.js?v=20261209c';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -251,6 +252,10 @@ const GEN_CONTRATOS = [
   // Solicitud de ayuda económica y recibo (09/12/2026): salen con los CONTRATOS, en otro PDF. Asociado, fecha y cuotas son los de arriba.
   ['Solicitud de ayuda económica y recibo (salen con los CONTRATOS, en otro PDF: dos hojas A4 comunes)', [['monto', 'Ayuda económica: capital ($)', 'n'],
     ['deposito.cbu', 'CBU o CVU', 't'], ['deposito.alias', 'Alias', 't'], ['deposito.banco', 'Banco', 't'], ['deposito.cta', 'N° de cuenta (CTA)', 't'], ['deposito.titular', 'Titular de la cuenta', 't']]],
+  // Hoja interna de la Mutual (09/12/2026): última hoja del PDF de los CONTRATOS. Los gastos salen del crédito; se pueden corregir.
+  ['Hoja interna de la Mutual (última hoja del PDF de los CONTRATOS): gastos de prenda', [['concesionario', 'Concesionario', 't'], ['liquidacion.sellado', 'Sellado ($)', 'n'],
+    ['liquidacion.arancel', 'Arancel ($)', 'n'], ['liquidacion.contratos', 'Contrato / F03 ($)', 'n'], ['liquidacion.tfb', 'TFB / Cancelación ($)', 'n'],
+    ['liquidacion.envio', 'Envío ($)', 'n'], ['liquidacion.gestoria', 'Gestoría ($)', 'n'], ['liquidacion.redondeo', 'Redondeo ($)', 'n']]],
 ];
 const OPC_GEN = { clase: [['', '—'], ['fija', 'Fija'], ['flotante', 'Flotante']], pagares: [['', '—'], ['con', 'Con pagarés'], ['sin', 'Sin pagarés (el contrato)']] };
 
@@ -260,7 +265,7 @@ function htmlGenerarBloque(x, est) {
   return `<div class="ag-gen"><b class="ag-rotulo">Documentación para el Registro del Automotor</b>
     <div class="actions"><button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="prenda">Generar PRENDA</button>
       <button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="contratos">Generar CONTRATOS</button></div>
-    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable: se imprime solo lo escrito, sobre los formularios oficiales en blanco. Al final del mismo PDF van la hoja a continuación y el anexo para salvar correcciones (dos hojas A4 comunes), y en otro PDF la solicitud de ayuda económica con el recibo.</p>
+    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable: se imprime solo lo escrito, sobre los formularios oficiales en blanco. Al final del mismo PDF van la hoja a continuación, el anexo para salvar correcciones y la hoja interna de la Mutual (tres hojas A4 comunes), y en otro PDF la solicitud de ayuda económica con el recibo.</p>
     ${g ? htmlGenerar(g) : ''}</div>`;
 }
 
@@ -312,9 +317,13 @@ export function htmlFaltanGen(g) {
   const aviso = (t, xs) => (xs.length ? `<p class="aviso-chico" role="status"><b>${t}:</b> ${esc(xs.join(', '))}.</p>` : '');
   const total = montoDelContrato(g.p);
   const monto = total ? `<p class="m0" role="status">Monto que sale impreso (cuotas × valor de la cuota): <b>$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>` : '';
+  // Hoja interna: total de gastos, sobre (sellado, arancel y gestoría) y caja (el resto); si recalculados no dan la cuota, se avisa.
+  const li = g.p.liquidacion || {}, ci = cuentasInternas(li), $ = (n) => `$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const interna = g.tipo === 'prenda' ? '' : `<p class="m0" role="status">Hoja interna: gastos de prenda <b>${$(ci.total)}</b> · sobre <b>${$(ci.sobre)}</b> · caja Coty <b>${$(ci.caja)}</b></p>`
+    + (li.coincide === false ? '<p class="aviso-chico" role="status"><b>Revisá los gastos de la hoja interna:</b> salen de los parámetros de hoy y así no dan la cuota aprobada (pudieron cambiar desde que se otorgó el crédito).</p>' : '');
   // El banco sale del CBU (lista de bancos del BCRA) cuando la agencia no lo escribió: se avisa para revisarlo.
   const banco = g.tipo !== 'prenda' && g.bancoPuesto && g.p.deposito?.banco ? '<p class="hint m0">El banco del recibo salió de las tres primeras cifras del CBU (lista de bancos del BCRA). Revisalo.</p>' : '';
-  return monto + banco + (f.length || a.length || r.length || fh.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) + aviso('En la solicitud y el recibo va a salir en blanco', r)
+  return monto + interna + banco + (f.length || a.length || r.length || fh.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) + aviso('En la solicitud y el recibo va a salir en blanco', r)
     + aviso('En las firmas de las dos hojas comunes del contrato va a salir en blanco (se cargan en Parámetros)', fh) : '<p class="hint m0">No falta ningún dato.</p>');
 }
 

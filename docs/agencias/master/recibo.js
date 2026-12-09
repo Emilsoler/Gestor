@@ -88,7 +88,7 @@ const A4 = [595.28, 841.89];
 
 /** Las dos hojas A4. Devuelve los bytes del PDF. */
 export async function armarRecibo(p) {
-  const [{ PDFDocument, StandardFonts, rgb }, { ESCUDO_AMB }] = await Promise.all([cargarLib(), import('./escudo-amb.js?v=20261209b')]);
+  const [{ PDFDocument, StandardFonts, rgb }, { ESCUDO_AMB }] = await Promise.all([cargarLib(), import('./escudo-amb.js?v=20261209c')]);
   const doc = await PDFDocument.create();
   const x = datosRecibo(p);
   doc.setTitle(`Solicitud de ayuda económica y recibo - ${x.socio}`);

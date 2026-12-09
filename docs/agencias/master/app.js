@@ -9,17 +9,18 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261209b';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261209b';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261209b';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261209b';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261209b';
-import { imprimir } from '../hoja.js?v=20261209b';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261209b';
-import { armarAsentimiento } from './asentimiento.js?v=20261209b';
-import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261209b';
-import { agregarHojas } from './anexos.js?v=20261209b';
-import { calcularTablero } from './tablero.js?v=20261209b';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261209c';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261209c';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261209c';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261209c';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261209c';
+import { imprimir } from '../hoja.js?v=20261209c';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261209c';
+import { armarAsentimiento } from './asentimiento.js?v=20261209c';
+import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261209c';
+import { agregarHojas } from './anexos.js?v=20261209c';
+import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261209c';
+import { calcularTablero } from './tablero.js?v=20261209c';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -90,7 +91,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261209b');
+    nuevo ||= import('../app.js?v=20261209c');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -411,7 +412,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261209b');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261209c');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -442,6 +443,8 @@ function abrirGenerar(id, tipo) {
   if (!C) {
     C = { p: datosDeSolicitud(sol, hoy()), lectura: undefined };
     Object.assign(C.p.vehiculo, leerVehiculo(id) || {});
+    // Los gastos de prenda de la hoja interna: los guardados con el crédito o recalculados con los parámetros (interna.js).
+    C.p.liquidacion = liquidacionDe(sol, S.ag.datos?.ajustes);
     cargados.set(id, C);
   }
   S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, bancoPuesto: C.bancoPuesto, firmantes: S.ag.datos?.ajustes?.firmantes, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
@@ -504,7 +507,7 @@ async function generarFormularios() {
   try {
     let { bytes } = await armarFormularios(datosListos(g), { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), cuales });
     // Los CONTRATOS llevan al final, en el mismo PDF, la hoja a continuación y el anexo para salvar correcciones (09/12/2026).
-    if (g.tipo !== 'prenda') bytes = await agregarHojas(bytes, datosListos(g), S.ag.datos?.ajustes?.firmantes);
+    if (g.tipo !== 'prenda') bytes = await agregarHojaInterna(await agregarHojas(bytes, datosListos(g), S.ag.datos?.ajustes?.firmantes), datosListos(g));
     const nombre = String(g.p.deudor?.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const etiqueta = g.tipo === 'prenda' ? 'Formulario 03' : cuales.length === 2 ? 'Contratos de prenda' : cuales[0] === 'a' ? 'Contrato de prenda' : 'Contrato de prenda copia no negociable';
     const dia = hoy().slice(2).replace(/-/g, ''), archivo = `${dia} - ${etiqueta} - ${nombre}.pdf`;
@@ -514,7 +517,7 @@ async function generarFormularios() {
     const otros = g.tipo === 'prenda' ? (g.p.deudor?.estadoCivil === 'casado' ? [otro(await armarAsentimiento(datosListos(g)), 'Asentimiento conyugal')] : [])
       : [otro(await armarRecibo(datosListos(g)), 'Solicitud y recibo')];
     if (!(await entregar(new Blob([bytes], { type: 'application/pdf' }), archivo, otros))) return;
-    toast(g.tipo !== 'prenda' ? `Listos dos PDF: ${cuales.length === 2 ? 'los contratos (van' : 'el contrato (va'} sobre los formularios oficiales en blanco, y las dos últimas hojas en papel común) y la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).`
+    toast(g.tipo !== 'prenda' ? `Listos dos PDF: ${cuales.length === 2 ? 'los contratos (van' : 'el contrato (va'} sobre los formularios oficiales en blanco, y las tres últimas hojas en papel común) y la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).`
       : otros.length ? `Listos dos PDF: el Formulario 03 (va sobre el formulario oficial en blanco) y el asentimiento conyugal (papel común).` : `PDF listo: ${archivo}. Imprimilo sobre los formularios oficiales en blanco.`);
   } catch (e) { console.error(e); toast('No se pudo armar el PDF'); }
 }
