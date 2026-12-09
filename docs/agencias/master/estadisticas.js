@@ -1,7 +1,7 @@
 // Solapa «Estadísticas» del panel máster: tres pestañas («Resumen», «Por agencia» y «Ranking»), con columnas y torta con volumen
 // dibujadas en SVG (sin librerías ni estilos en línea: la política de seguridad no los deja). Se tocan para ver el detalle.
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
-import { htmlTablero } from './tablero.js?v=20261209a';
+import { htmlTablero } from './tablero.js?v=20261209b';
 
 const SERIES = [['cotizaciones', 'Cotizaciones', 'a'], ['solicitudes', 'Solicitudes', 'b'], ['aprobadas', 'Aprobadas', 'c']];
 const PERIODOS = [[30, '30 días'], [90, '90 días'], [null, 'Siempre']];

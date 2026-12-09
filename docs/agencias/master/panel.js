@@ -2,15 +2,16 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261209a';
-import { icono, rotuloMenu } from '../iconos.js?v=20261209a';
+import { esLogo, iniciales } from '../perfil.js?v=20261209b';
+import { icono, rotuloMenu } from '../iconos.js?v=20261209b';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261209a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261209a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261209a';
-import { faltanRecibo } from './recibo.js?v=20261209a';
-import { htmlEstadisticas } from './estadisticas.js?v=20261209a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261209b';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261209b';
+import { faltanAsentimiento } from './asentimiento.js?v=20261209b';
+import { faltanRecibo } from './recibo.js?v=20261209b';
+import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261209b';
+import { htmlEstadisticas } from './estadisticas.js?v=20261209b';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -82,6 +83,12 @@ export function parametrosEnTexto(j = {}) {
     leyenda: j.leyenda || '', contacto: j.contacto || '', chat_habilitado: !!j.chat_habilitado, ayuda: j.ayuda || '',
   };
   for (const [k] of GASTOS) p['g_' + k] = enCampo(g[k]);
+  // Firmas de las hojas del contrato (migración 0065): solo si la base ya tiene la columna; si no, no se mandan al guardar.
+  if (j && 'firmantes' in j) {
+    const f = firmantesDe(j.firmantes);
+    Object.assign(p, { conFirmantes: true, f_nombre: f.presidente.nombre, f_cargo: f.presidente.cargo, f_dni: f.presidente.dni,
+      f_c1_nombre: f.certifican[0].nombre, f_c1_dni: f.certifican[0].dni, f_c2_nombre: f.certifican[1].nombre, f_c2_dni: f.certifican[1].dni });
+  }
   return p;
 }
 
@@ -112,6 +119,11 @@ export function leerParametros(p) {
     leyenda: String(p.leyenda || '').trim(), contacto: String(p.contacto || '').trim(), gastos: g,
     chat_habilitado: !!p.chat_habilitado, ayuda: String(p.ayuda || '').trim(),
   };
+  if (p.conFirmantes) {
+    const t = (k) => String(p[k] ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    fila.firmantes = { presidente: { nombre: t('f_nombre'), cargo: t('f_cargo'), dni: t('f_dni') },
+      certifican: [{ nombre: t('f_c1_nombre'), dni: t('f_c1_dni') }, { nombre: t('f_c2_nombre'), dni: t('f_c2_dni') }] };
+  }
   if (!fila.plazos.length) return { error: 'Escribí al menos un plazo (por ejemplo: 12, 18, 24 o 1-24).' };
   const malos = Object.entries({ ...fila, ...g }).filter(([, x]) => typeof x === 'number' && Number.isNaN(x));
   if (malos.length || fila.pct_financiable == null || fila.tasa_mensual == null) return { error: 'Hay un número mal escrito: revisá los campos (usá coma para los decimales).' };
@@ -248,7 +260,7 @@ function htmlGenerarBloque(x, est) {
   return `<div class="ag-gen"><b class="ag-rotulo">Documentación para el Registro del Automotor</b>
     <div class="actions"><button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="prenda">Generar PRENDA</button>
       <button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="contratos">Generar CONTRATOS</button></div>
-    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable: se imprime solo lo escrito, sobre los formularios oficiales en blanco. Con los CONTRATOS sale también, en otro PDF, la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).</p>
+    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable: se imprime solo lo escrito, sobre los formularios oficiales en blanco. Al final del mismo PDF van la hoja a continuación y el anexo para salvar correcciones (dos hojas A4 comunes), y en otro PDF la solicitud de ayuda económica con el recibo.</p>
     ${g ? htmlGenerar(g) : ''}</div>`;
 }
 
@@ -296,12 +308,14 @@ export function htmlFaltanGen(g) {
   const f = faltanFormularios({ ...conDomicilioDelDeudor(g.p), vencimientos: g.p.vencimientos || textoVencimientos(g.p) }, { soloF03: g.tipo === 'prenda' });
   const a = g.tipo === 'prenda' && g.p.deudor?.estadoCivil === 'casado' ? faltanAsentimiento(g.p) : [];
   const r = g.tipo === 'prenda' ? [] : faltanRecibo(g.p);
+  const fh = g.tipo === 'prenda' ? [] : faltanFirmantes(g.firmantes);
   const aviso = (t, xs) => (xs.length ? `<p class="aviso-chico" role="status"><b>${t}:</b> ${esc(xs.join(', '))}.</p>` : '');
   const total = montoDelContrato(g.p);
   const monto = total ? `<p class="m0" role="status">Monto que sale impreso (cuotas × valor de la cuota): <b>$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>` : '';
   // El banco sale del CBU (lista de bancos del BCRA) cuando la agencia no lo escribió: se avisa para revisarlo.
   const banco = g.tipo !== 'prenda' && g.bancoPuesto && g.p.deposito?.banco ? '<p class="hint m0">El banco del recibo salió de las tres primeras cifras del CBU (lista de bancos del BCRA). Revisalo.</p>' : '';
-  return monto + banco + (f.length || a.length || r.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) + aviso('En la solicitud y el recibo va a salir en blanco', r) : '<p class="hint m0">No falta ningún dato.</p>');
+  return monto + banco + (f.length || a.length || r.length || fh.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) + aviso('En la solicitud y el recibo va a salir en blanco', r)
+    + aviso('En las firmas de las dos hojas comunes del contrato va a salir en blanco (se cargan en Parámetros)', fh) : '<p class="hint m0">No falta ningún dato.</p>');
 }
 
 /**
@@ -368,7 +382,7 @@ export function htmlAgencias(A, est) {
   } else if (est.tab === 'chats') {
     cuerpo = htmlChats(est.chat || {}, A.ajustes, A, est.logos, est.conx);
   } else if (est.tab === 'parametros') {
-    const p = est.p, campo = (k, t, extra = '') => `<label class="f">${esc(t)}<input data-k="ag.p.${k}" value="${esc(p[k] ?? '')}" inputmode="decimal" autocomplete="off"${extra}></label>`;
+    const p = est.p, campo = (k, t, extra = '') => `<label class="f">${esc(t)}<input data-k="ag.p.${k}" value="${esc(p[k] ?? '')}"${/inputmode=/.test(extra) ? '' : ' inputmode="decimal"'} autocomplete="off"${extra}></label>`; // con dos inputmode valdría el primero
     cuerpo = `<section class="card">
       <div class="card-cab"><h3>Parámetros del crédito</h3></div>
       <label class="ag-check"><input type="checkbox" data-k="ag.p.habilitado" ${p.habilitado ? 'checked' : ''}> Cotizador habilitado para las agencias</label>
@@ -390,6 +404,17 @@ export function htmlAgencias(A, est) {
       <div class="grid2">${GASTOS.map(([k, t]) => campo('g_' + k, t)).join('')}</div>
       <label class="f">Leyenda al pie de cada cotización<textarea data-k="ag.p.leyenda" maxlength="1000" rows="3">${esc(p.leyenda || '')}</textarea></label>
       <label class="f">Contacto de la Mutual (opcional; sale en la cotización)<input data-k="ag.p.contacto" value="${esc(p.contacto || '')}" maxlength="300" autocomplete="off"></label>
+      <div class="card-cab"><h3>Firmas de las hojas del contrato</h3></div>
+      ${p.conFirmantes ? `<p class="hint m0">Salen impresas en la «Hoja a continuación» y en el «Anexo para salvar correcciones», al final del PDF de los CONTRATOS.</p>
+      <div class="grid2">
+        ${campo('f_nombre', 'Firma por la Mutual: apellido y nombre', ' inputmode="text" maxlength="80"')}
+        ${campo('f_cargo', 'Su cargo', ' inputmode="text" maxlength="80" placeholder="Presidente"')}
+        ${campo('f_dni', 'Su DNI', ' inputmode="numeric" maxlength="80"')}
+        ${campo('f_c1_nombre', 'Certifica (izquierda): apellido y nombre', ' inputmode="text" maxlength="80"')}
+        ${campo('f_c1_dni', 'Su DNI', ' inputmode="numeric" maxlength="80"')}
+        ${campo('f_c2_nombre', 'Certifica (derecha): apellido y nombre', ' inputmode="text" maxlength="80"')}
+        ${campo('f_c2_dni', 'Su DNI', ' inputmode="numeric" maxlength="80"')}
+      </div>` : '<p class="hint m0">Para cargar acá quién firma por la Mutual y quiénes certifican falta activar un cambio en la base (migración 0065).</p>'}
       <div class="card-cab"><h3>Hoja de respuestas del chat</h3></div>
       <label class="f">Lo que sabe el asistente que les contesta a las agencias primero<textarea data-k="ag.p.ayuda" maxlength="12000" rows="16">${esc(p.ayuda || '')}</textarea></label>
       <p class="hint m0">El asistente contesta solo con esto y con los datos que la agencia ya ve (plazos, relación cuota/ingreso, tope diario y contacto). Si algo no está acá, ofrece hablar con vos. No le pongas valores de vehículos, el % del valor que se financia ni tasas por año: la agencia podría deducir la valuación.</p>

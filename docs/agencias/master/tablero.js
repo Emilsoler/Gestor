@@ -2,7 +2,7 @@
 // ranking con logos y mapa de calor de las horas en que se cotiza. Las cuentas están separadas del HTML (`calcularTablero`) para
 // poder probarlas sin navegador. Todo se dibuja en SVG con atributos (la política de seguridad no deja estilos en línea).
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
-import { esLogo, iniciales } from '../perfil.js?v=20261209a';
+import { esLogo, iniciales } from '../perfil.js?v=20261209b';
 
 const DIA = 864e5, HORA = 36e5;
 const GMT_AR = -3 * HORA; // Argentina no tiene horario de verano: la hora local es siempre UTC-3

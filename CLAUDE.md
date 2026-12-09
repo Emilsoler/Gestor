@@ -1276,6 +1276,22 @@ sin que lo pida. El modelo trae datos de una socia real: no va al repositorio.
   N° de cuenta y titular, y el aviso dice qué va a salir en blanco. En Prenda directa no se carga la cuenta: esa parte sale en blanco.
 - Prueba sin stack: `node --test dev/tests/recibo-puro.test.mjs` (con `GUARDAR_PDF=<carpeta>` deja el PDF).
 
+### Hoja a continuación y anexo para salvar correcciones (09/12/2026, pedido de la persona; migración 0065)
+
+Al final del **mismo PDF de los CONTRATOS** (en «Generar CONTRATOS» y en Prenda directa) van dos hojas A4 de papel común, copia del
+modelo de la Mutual (Word, hoja carta), cada cosa en su lugar (`master/anexos.js`, `agregarHojas`): «HOJA A CONTINUACION CONTRATO DE
+PRENDA CON REGISTRO» (con la cláusula de prohibición de vender, la parte de la multa en negrita) y «ANEXO DE PRENDA CON REGISTRO PARA
+SALVAR CORRECCIONES» (el resto de la hoja queda libre para escribir). **Texto al pie de la letra** (sin corregir nada: no lo pidió).
+Del crédito salen **solo el deudor y el vehículo** (pedido de la persona): deudor = nombre; dominio; automotor = marca y modelo; tipo.
+
+- **Las firmas** (quien firma por la Mutual con cargo y DNI, y las dos personas que certifican, con DNI) **no están en el código**: el
+  repositorio es público y son datos personales. Viven en `ajustes_agencias.firmantes` (migración 0065; forma
+  `{presidente: {nombre, cargo, dni}, certifican: [{nombre, dni}, {nombre, dni}]}`) y se cargan en el panel máster → Parámetros →
+  «Firmas de las hojas del contrato» (la sección aparece solo si la base ya tiene la columna; si no, no se manda al guardar).
+  `agencia_sesion` las saca de los ajustes que recibe la función `agencias`: no pasan nunca por un pedido de una agencia. Sin datos,
+  salen en blanco y la revisión de los CONTRATOS lo avisa. CUIT y domicilio de la Mutual sí van en el código (son institucionales).
+- Prueba sin stack: `node --test dev/tests/anexos-puro.test.mjs` (con `GUARDAR_PDF=<carpeta>` deja el PDF).
+
 ### Chat «M» con la Mutual (migración 0038, pedido de la persona del 22/11/2026)
 
 **Cartel sobre la «M»** (29/11/2026, pedido y aprobado por la persona): un óvalo chico dibujado a mano, justo arriba del botón, que dice solo «Pregúntame» (Georgia), con la cruz de cerrar en blanco sobre círculo rojo. No volver a agrandarlo.

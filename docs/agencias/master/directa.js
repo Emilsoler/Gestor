@@ -7,12 +7,13 @@
 // (public.mostrador_aprobar, sin cambios): si el BCRA no responde, se pueden sacar los PDF sin guardar, y se avisa.
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
-import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261209a';
-import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261209a';
-import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261209a';
-import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261209a';
-import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261209a';
-import { armarRecibo } from './recibo.js?v=20261209a';
+import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261209b';
+import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261209b';
+import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261209b';
+import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261209b';
+import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261209b';
+import { armarRecibo } from './recibo.js?v=20261209b';
+import { agregarHojas } from './anexos.js?v=20261209b';
 
 export const MAX_POR_GRUPO = 4; // archivos del título y del DNI
 const MAX_JUNTOS = 14 * 1024 * 1024; // lo que acepta la lectura (leer.js)
@@ -273,21 +274,22 @@ function htmlListo(D) {
     ${D.error ? `<p class="aviso-chico" role="alert">${esc(D.error)}</p>` : ''}
     <div class="actions">${xs.map((x, i) => `<button class="btn" data-a="dr-bajar" data-i="${i}">⬇ ${esc(x.etiqueta)}</button>`).join('')}</div>
     ${xs.length ? '<div class="actions"><button class="btn primary" data-a="dr-bajar-todo">Descargar todos</button></div>' : D.guardado ? '<div class="actions"><button class="btn primary" data-a="dr-armar">Generar los PDF otra vez</button></div>' : ''}
-    <p class="hint m0">El Formulario 03 y los contratos van sobre los formularios oficiales en blanco, al 100 %. La solicitud con el recibo y el asentimiento van en papel común (A4).</p>
+    <p class="hint m0">El Formulario 03 y los contratos van sobre los formularios oficiales en blanco, al 100 %. Las dos últimas hojas del PDF de los contratos, la solicitud con el recibo y el asentimiento van en papel común (A4).</p>
     <div class="actions"><button class="btn" data-a="dr-limpiar">Cargar otro</button></div></section>`;
 }
 
 export const htmlDirecta = (D, ajustes, circulo) => (D.paso === 'previa' ? htmlPrevia(D, circulo) : D.paso === 'listo' ? htmlListo(D) : htmlCargar(D, ajustes || {}));
 
 // ───────────────────────── Acciones ─────────────────────────
-/** Los PDF del crédito: el Formulario 03, los dos contratos, la solicitud con el recibo y, si el deudor es casado/a, el asentimiento. */
-export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy()) {
+/** Los PDF del crédito: el Formulario 03, los dos contratos (con sus dos hojas comunes al final), la solicitud con el recibo y, si el deudor es casado/a, el asentimiento. */
+export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy(), firmantes = {}) {
   const p = datosImpresion(sol, tna, dia);
   const nombre = String(p.deudor.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
   const pdf = (bytes, etiqueta) => ({ etiqueta, blob: new Blob([bytes], { type: 'application/pdf' }), archivo: `${dia.slice(2).replace(/-/g, '')} - ${etiqueta} - ${nombre}.pdf` });
   const xs = [
     pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['f03'] })).bytes, 'Formulario 03'),
-    pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'] })).bytes, 'Contratos de prenda'),
+    // Con la hoja a continuación y el anexo para salvar correcciones al final, en el mismo PDF (09/12/2026).
+    pdf(await agregarHojas((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'] })).bytes, p, firmantes), 'Contratos de prenda'),
     // Con los contratos, la solicitud de ayuda económica y el recibo (09/12/2026); acá no se carga la cuenta: queda en blanco.
     pdf(await armarRecibo(p), 'Solicitud y recibo'),
   ];
@@ -350,7 +352,7 @@ export function controlDirecta(ctx) {
   }
 
   async function armar(D) {
-    try { D.pdfs = await armarPdfs(D.final, D.k.tna, ctx.ajusteImpresora()); D.error = ''; }
+    try { D.pdfs = await armarPdfs(D.final, D.k.tna, ctx.ajusteImpresora(), hoy(), ctx.ajustes()?.firmantes); D.error = ''; }
     catch (e) { console.error(e); D.pdfs = null; D.error = 'No se pudieron armar los PDF.'; }
   }
 
