@@ -238,12 +238,21 @@ tbody tr:last-child td{border-bottom:0}
 .scrim{position:fixed;inset:0;background:rgba(30,27,20,.4);z-index:10}
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(580px,100%);background:var(--side);z-index:11;overflow-y:auto;border-left:1px solid var(--line-soft);
   padding:calc(var(--arriba) + 18px) 20px 0;display:flex;flex-direction:column;gap:16px;overscroll-behavior:contain;box-shadow:-24px 0 60px rgba(40,35,20,.14)}
-.panel h2{font:600 20px/1.25 var(--f-body);margin:2px 0 0;text-wrap:balance;overflow-wrap:anywhere}
+.panel h2{font:700 26px/1.2 "Oficio Garamond",Georgia,serif;margin:2px 0 0;text-wrap:balance;overflow-wrap:anywhere}
 .phead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
 .panel.max{width:100%}
 .sec{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r);padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.sec h4{margin:0;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:500}
+/* Garamond (la de los oficios): una letra distinta de la del texto, para encontrar cada sección de un vistazo. */
+.sec h4{margin:0;font:700 24px/1.2 "Oficio Garamond",Georgia,serif;color:var(--accent)}
+/* Botonera de la ficha: lo que no se mira siempre, detrás de un botón */
+.botonera{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.secbtn{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-height:46px;padding:8px 10px;border-radius:var(--r-s);white-space:normal;line-height:1.25;font-weight:600}
+.secbtn[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.secbtn .secmarca{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--accent-soft);color:var(--accent-txt)}
+.secbtn .secmarca.falta{background:rgba(194,56,31,.12);color:var(--bad)}
+.secbtn[aria-expanded="true"] .secmarca{background:var(--accent-fg)}
+.secgrupo:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 label.f{display:grid;gap:5px;font-size:12px;font-weight:500;color:var(--soft);min-width:0}
 label.f input,label.f select,label.f textarea{padding:9px 11px;border:1px solid var(--line-soft);border-radius:var(--r-s);background-color:var(--sunken);color:var(--accent-txt);font-size:14px;font-weight:400;width:100%;min-width:0}

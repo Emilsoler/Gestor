@@ -460,6 +460,10 @@ recién cuando la persona toca "Presentar ahora" y después "Ejecutar ahora" en 
   íconos desde 721 px, entera desde 1140 px); en el celular, esas vistas son una barra fija abajo. Es el mismo HTML:
   `.lateral` y `.wrap` pasan a `display: contents` y el orden lo da `order`. El chat con Claude es un botón flotante
   (`#btnChat`; se oculta con una ficha abierta) y «+ Nueva causa» flota en Causas.
+- **Ficha de la causa** (10/12/2026, pedido de la persona, que se perdía en la lectura): títulos de sección más grandes, en EB Garamond
+  negrita (la de los oficios) y dorado (`.sec h4`; la carátula, `.panel h2`, con la misma letra). A la vista quedan, en este orden, Movimientos y Próxima acción; Datos de la causa, Demandados, Títulos, Documentos Drive,
+  Acuerdo, Escritos, Órdenes de pago y Notas van en la botonera (`botoneraHtml`, `S.sec`: una abierta por vez, las demás ocultas pero en la página) y Acción
+  cautelar es un botón que abre su panel. En «Nueva causa» no hay botonera.
 - **Causas**: banda con la foto de la Justicia, buscador y todas las causas en una lista sin filtros ni resumen, **salvo las archivadas**: esas están en la tarjeta «Archivadas» al pie
   del listado (`S.arch`, `data-arch`), que las abre aparte con una tarjeta «Volver a las causas» (las de acuerdo sí se ven en el listado). Cada tarjeta (`renderCausas`): carátula,
   expediente y juzgado («Juzg. 1° Nom. Sec.2»), última acción con su fecha, la próxima acción si la hay (`.causa-prox`),

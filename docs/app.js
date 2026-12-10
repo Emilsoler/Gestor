@@ -48,6 +48,7 @@ const S = {
   q: '', estado: '', nom: '', tag: TAG_INICIAL, quick: '', arch: false, view: 'inicio', sort: { k: 'dias', dir: -1 },
   dem: DEM_VACIA(),
   open: null, isNew: false, confirmDel: false, choque: null, // ficha abierta
+  sec: '', // la sección de la ficha que está abierta desde la botonera ('' ninguna)
   fh: 'todo', // qué movimientos se ven en la ficha: todos o un tipo (TIPOS_MOV)
   planilla: false, liqSucia: false, // la planilla de liquidación está a la vista / tiene cambios sin guardar
   cau: null, // la acción cautelar que se está armando desde la ficha (ver "Acción cautelar")
@@ -617,7 +618,7 @@ function openCausa(id, pre = null, pase = null) {
   S.open = id ? copia(D.causas.find((c) => c.expte === id) || blank()) : (pre || blank());
   S.base = copia(S.open); // la causa como se abrió: para saber qué se cambió en la ficha
   S.isNew = !id; S.confirmDel = false; S.choque = null; S.tpl = false; S.clave = false; S.tpSel = ''; S.fh = 'todo';
-  S.planilla = false; S.liqSucia = false; S.cau = null; S.pase = !id && pase ? pase : null; S.dem = DEM_VACIA();
+  S.planilla = false; S.liqSucia = false; S.cau = null; S.sec = ''; S.pase = !id && pase ? pase : null; S.dem = DEM_VACIA();
   cerrarFormsFicha();
   renderDrawer(true);
 }
@@ -806,7 +807,7 @@ function abrirPlanilla() {
   S.planilla = true; renderDrawer(true); $('.panel').scrollTop = 0;
 }
 function volverAFicha() {
-  S.planilla = false; renderDrawer();
+  S.planilla = false; S.sec = 'liq'; renderDrawer();
   $('#secLiq')?.scrollIntoView({ block: 'center' });
 }
 
@@ -1161,6 +1162,7 @@ async function confirmarCautelar(boton) {
       await crearEscrito(fila);
       S.cau = null;
       renderDrawer();
+      S.sec = 'escritos'; pintarBotonera();
       $('#agendaFicha')?.scrollIntoView({ block: 'center' });
       toast(`Listo: “${fila.titulo}” quedó en Escritos para el SAC con el oficio adjunto. Para presentarlo, tocá “Presentar ahora”`);
     } catch (e) { toast(mensaje(e)); }
@@ -1169,7 +1171,7 @@ async function confirmarCautelar(boton) {
 
 async function cauAct(b) {
   const a = b.dataset.cau;
-  if (a === 'volver') { S.cau = null; renderDrawer(); $('#secCautelar')?.scrollIntoView({ block: 'center' }); return; }
+  if (a === 'volver') { S.cau = null; renderDrawer(); $('#botonera')?.scrollIntoView({ block: 'center' }); return; }
   if (a === 'otra') { S.cau = { tipo: '' }; renderDrawer(); $('.panel').scrollTop = 0; return; }
   if (a === 'elegir') { elegirCautelar(b.dataset.tipo); return; }
   leerCautelar();
@@ -1246,13 +1248,7 @@ function renderDrawer(entra = false) {
   S.cau = null;
   const hist =(c.historial || []).map((h, i) => ({ ...h, i })).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.i - a.i);
   const meta = !S.isNew && c.actualizado ? ` · último cambio ${cuando(new Date(c.actualizado))}${c.actualizado_por ? ' (' + esc(c.actualizado_por) + ')' : ''}` : '';
-  d.innerHTML = `<div class="scrim" data-act="close"></div><aside class="panel${entra ? ' entra' : ''}${S.maxi ? ' max' : ''}" role="dialog" aria-modal="true" aria-label="Ficha de la causa">
-  <div class="phead"><div><div class="hint">${S.isNew ? 'Nueva causa' : 'Expte. ' + esc(expteTxt(c.expte)) + meta}${!S.isNew && c.deudor ? ` · <a href="cobranzas/#deudor=${esc(c.deudor)}" target="_blank" rel="noopener">Ver en Cobranzas</a>` : ''}</div><h2>${esc(S.isNew && !c.demandado ? 'Nueva causa' : caratula(c))}</h2></div><div class="btns"><button class="btn small" data-act="maxi" aria-pressed="${!!S.maxi}">${S.maxi ? 'Restaurar' : 'Maximizar'}</button><button class="btn small" data-act="close">Cerrar</button></div></div>
-  <div id="nota">${notaHtml()}</div>
-
-  ${S.isNew ? demandaHtml() : ''}
-
-  <div class="sec"><h4>Datos de la causa</h4><div class="grid2">
+  const datos = `<div class="sec"><h4>Datos de la causa</h4><div class="grid2">
    <label class="f">Actor<input id="c_actor" value="${esc(c.actor)}"></label>
    <label class="f">Demandado<input id="c_demandado" value="${esc(c.demandado)}" placeholder="Puede ir vacío"></label>
    <label class="f">Tipo<input id="c_tipo" list="tipos" value="${esc(c.tipo)}"></label>
@@ -1265,41 +1261,83 @@ function renderDrawer(entra = false) {
    <label class="f">Situación${selector('c_situacion', SITUACIONES, c.situacion)}</label>
   </div>
   <datalist id="tipos"><option>EJECUTIVO<option>PRENDARIO<option>TERCERIA<option>ABREVIADO</datalist>
-  <datalist id="oficinas"><option>OEP<option>OEP VM<option>CRUZ DEL EJE</datalist></div>
-
-  <div class="sec"><h4>Próxima acción</h4><div class="grid2">
+  <datalist id="oficinas"><option>OEP<option>OEP VM<option>CRUZ DEL EJE</datalist></div>`;
+  const proxima = `<div class="sec"><h4>Próxima acción</h4><div class="grid2">
    <label class="f ancho">Qué hay que hacer<input id="c_proxima" value="${esc(c.proxima)}" placeholder="Ej.: Pedir embargo de la garantía"></label>
    <label class="f">Vence / recordar el<input type="date" id="c_vence" value="${esc(c.vence)}"></label></div>
-   ${S.isNew ? '' : `<div><button class="btn small donebtn" data-act="done">✓ Marcar como realizada</button> <span class="hint">Pasa a los movimientos con su fecha de vencimiento (o la de hoy, si no tiene o todavía no venció) y se guarda.</span></div>`}</div>
-
-  ${S.isNew ? '' : docsHtml(c)}
-
-  ${S.isNew ? '' : `<div class="sec" id="secCautelar"><h4>Acción cautelar</h4><div class="liqpie"><span class="hint">Embargo de haberes o secuestro del vehículo: la app arma el oficio y el escrito con los datos de la causa, para presentarlos en el SAC.</span><button class="btn small primary" data-act="cautelar">Acción cautelar</button></div></div>`}
-
-  <div id="acuerdoFicha">${acuerdoFichaHtml(c)}</div>
-
-  <div class="sec"><h4>Movimientos</h4>
+   ${S.isNew ? '' : `<div><button class="btn small donebtn" data-act="done">✓ Marcar como realizada</button> <span class="hint">Pasa a los movimientos con su fecha de vencimiento (o la de hoy, si no tiene o todavía no venció) y se guarda.</span></div>`}</div>`;
+  const movimientos = `<div class="sec"><h4>Movimientos</h4>
    <div class="addrow"><input type="date" id="h_fecha" value="${iso(today())}" aria-label="Fecha"><input id="h_texto" placeholder="Ej.: Dimos cédula a Franco" aria-label="Acción realizada"><button class="btn small primary" data-act="histadd">Registrar</button></div>
    <p class="hint m0">La acción más reciente pasa a ser la “última acción” de la causa.</p>
    ${historialHtml(hist)}
-  </div>
+  </div>`;
+  d.innerHTML = `<div class="scrim" data-act="close"></div><aside class="panel${entra ? ' entra' : ''}${S.maxi ? ' max' : ''}" role="dialog" aria-modal="true" aria-label="Ficha de la causa">
+  <div class="phead"><div><div class="hint">${S.isNew ? 'Nueva causa' : 'Expte. ' + esc(expteTxt(c.expte)) + meta}${!S.isNew && c.deudor ? ` · <a href="cobranzas/#deudor=${esc(c.deudor)}" target="_blank" rel="noopener">Ver en Cobranzas</a>` : ''}</div><h2>${esc(S.isNew && !c.demandado ? 'Nueva causa' : caratula(c))}</h2></div><div class="btns"><button class="btn small" data-act="maxi" aria-pressed="${!!S.maxi}">${S.maxi ? 'Restaurar' : 'Maximizar'}</button><button class="btn small" data-act="close">Cerrar</button></div></div>
+  <div id="nota">${notaHtml()}</div>
 
+  ${S.isNew ? `${demandaHtml()}
+  ${datos}
+  ${proxima}
+  <div id="acuerdoFicha">${acuerdoFichaHtml(c)}</div>
+  ${movimientos}
   ${demandadosHtml(c)}
-
   ${titulosHtml(c)}
-
   ${liqHtml(c)}
-
-  ${S.isNew ? '' : tplHtml(c)}
-
-  <div id="agendaFicha">${agendaFichaHtml(c)}</div>
-
-  <div class="sec"><h4>Notas</h4><label class="f"><textarea id="c_notas" rows="3" placeholder="Datos del martillero, teléfonos…" aria-label="Notas">${esc(c.notas)}</textarea></label></div>
+  ${notasHtml(c)}` : `${movimientos}
+  ${proxima}
+  <div id="botonera">${botoneraHtml(c)}</div>
+  <div data-sec="datos"${cerrada('datos')}>${datos}</div>
+  <div data-sec="demandados"${cerrada('demandados')}>${demandadosHtml(c)}</div>
+  <div data-sec="titulos"${cerrada('titulos')}>${titulosHtml(c)}</div>
+  <div data-sec="docs"${cerrada('docs')}>${docsHtml(c)}</div>
+  <div id="acuerdoFicha" data-sec="acuerdo"${cerrada('acuerdo')}>${acuerdoFichaHtml(c)}</div>
+  <div class="secgrupo" data-sec="escritos"${cerrada('escritos')}>${tplHtml(c)}<div id="agendaFicha">${agendaFichaHtml(c)}</div></div>
+  <div data-sec="liq"${cerrada('liq')}>${liqHtml(c)}</div>
+  <div data-sec="notas"${cerrada('notas')}>${notasHtml(c)}</div>`}
 
   ${S.isNew ? '' : `<div class="actions"><button class="btn danger" data-act="del">Eliminar causa</button></div>`}
   ${S.confirmDel ? `<div class="confirm"><span>¿Eliminar definitivamente ${esc(titulo(c))}? Si terminó, mejor marcala como “Archivada” en Situación.</span><button class="btn small danger" data-act="delyes">Sí, eliminar</button><button class="btn small" data-act="delno">Cancelar</button></div>` : ''}
   <div class="ppie"><button class="btn primary" data-act="save">${S.isNew ? 'Crear causa' : 'Guardar cambios'}</button><button class="btn" data-act="close">Cancelar</button>${S.isNew ? '' : '<button class="btn" data-act="claude" aria-label="Consultar a Claude sobre esta causa">Claude</button>'}</div>
   </aside>`;
+}
+
+const notasHtml = (c) => `<div class="sec"><h4>Notas</h4><label class="f"><textarea id="c_notas" rows="3" placeholder="Datos del martillero, teléfonos…" aria-label="Notas">${esc(c.notas)}</textarea></label></div>`;
+
+// ───────────────────────── Botonera de la ficha ─────────────────────────
+// Lo que no se mira siempre queda detrás de un botón. Las secciones siguen en la página (solo
+// ocultas) para que lo escrito sin guardar no se pierda al abrir otra.
+
+const cerrada = (k) => (S.sec === k ? '' : ' hidden');
+
+/** Cada botón avisa, sin abrirlo, si adentro hay algo o falta algo. */
+function botoneraHtml(c) {
+  const abiertos = agendaAbierta(c.expte).length;
+  const marca = (texto, clase = '') => `<span class="secmarca ${clase}">${texto}</span>`;
+  const boton = (k, nombre, extra = '') => `<button type="button" class="btn secbtn" data-act="sec" data-k="${k}" aria-expanded="${S.sec === k}">${nombre}${extra}</button>`;
+  const cuantos = (xs) => (xs || []).length ? marca(xs.length) : '';
+  return `<div class="botonera">
+   ${boton('datos', 'Datos de la causa')}
+   ${boton('demandados', 'Demandados', cuantos(c.demandados))}
+   ${boton('titulos', 'Títulos', cuantos(c.titulos))}
+   ${boton('docs', 'Documentos Drive', documentos(c).faltan.length ? marca('Falta', 'falta') : '')}
+   ${boton('acuerdo', 'Acuerdo', acuerdosDe(c.expte).length ? marca('✓') : '')}
+   <button type="button" class="btn secbtn" data-act="cautelar">Acción cautelar</button>
+   ${boton('escritos', 'Escritos', abiertos ? marca(abiertos) : '')}
+   ${boton('liq', 'Órdenes de pago', c.liquidacion ? marca('✓') : '')}
+   ${boton('notas', 'Notas', (c.notas || '').trim() ? marca('✓') : '')}
+  </div>`;
+}
+
+/** Abre una sección desde el código (por ejemplo, para mostrar el dato que falta al guardar). */
+function abrirSec(k) { S.sec = k; pintarBotonera(); }
+
+/** Abre o cierra las secciones según S.sec y actualiza las marcas de los botones, sin redibujar la ficha. */
+function pintarBotonera() {
+  const caja = $('#botonera'); if (!caja || !S.open) return;
+  const foco = caja.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+  caja.innerHTML = botoneraHtml(S.open);
+  if (foco) caja.querySelector(`[data-k="${foco}"]`)?.focus();
+  for (const el of document.querySelectorAll('.panel [data-sec]')) el.hidden = el.dataset.sec !== S.sec;
 }
 
 /** Un desplegable de valores fijos. Un valor que no está en la lista (o vacío, con `vacio`) se muestra igual, para no perderlo al guardar. */
@@ -1425,11 +1463,11 @@ function readForm() {
 
 async function save({ forzar = false, recrear = false } = {}) {
   const c = readForm();
-  if (!c.demandado && !c.actor) { toast('Falta el actor o el demandado'); return; } // sin demandado se nombra por el actor
+  if (!c.demandado && !c.actor) { abrirSec('datos'); toast('Falta el actor o el demandado'); return; } // sin demandado se nombra por el actor
   if (S.isNew && S.dem.modo) { await crearConDemanda(c, $('.ppie [data-act=save]')); return; }
   if (S.isNew && !c.expte) c.expte = (await import('./demanda-nueva.js')).expteProvisorio(D.causas); // sin número todavía: queda «pendiente»
   const nuevo = !S.isNew && !recrear && esPend(c.expte) ? c.expteNuevo || '' : ''; // el N° que recién se le pone a una «pendiente»
-  if ((nuevo && !/^\d+$/.test(nuevo)) || (!/^\d+$/.test(c.expte) && !esPend(c.expte))) { toast('El N° de expediente debe ser numérico'); return; }
+  if ((nuevo && !/^\d+$/.test(nuevo)) || (!/^\d+$/.test(c.expte) && !esPend(c.expte))) { abrirSec('datos'); toast('El N° de expediente debe ser numérico'); return; }
   if (nuevo && D.causas.some((x) => x.expte === nuevo)) { toast('Ya existe una causa con ese expediente'); return; }
   if (S.isNew && D.causas.some((x) => x.expte === c.expte)) {
     if (S.pase) { S.pase.existe = c.expte; rerenderDrawer(); $('.panel').scrollTop = 0; return; } // viene de Cobranzas: ofrecer vincularla
@@ -1706,6 +1744,7 @@ function refrescarAcuerdoFicha() {
   const caja = $('#acuerdoFicha'); if (!caja || !S.open) return;
   guardarFormsAcu();
   conFoco(caja, () => { caja.innerHTML = acuerdoFichaHtml(S.open); });
+  pintarBotonera();
 }
 /** Los acuerdos pueden estar a la vista en dos lugares a la vez: la vista Acuerdos y la ficha abierta. */
 function redibujarAcuerdos() { render(); refrescarAcuerdoFicha(); }
@@ -1987,6 +2026,7 @@ function refrescarAgendaFicha() {
   const caja = $('#agendaFicha'); if (!caja || !S.open) return;
   const escrito = guardarEscrito(caja);
   caja.innerHTML = agendaFichaHtml(S.open);
+  pintarBotonera();
   devolverEscrito(escrito);
 }
 
@@ -2327,6 +2367,12 @@ document.addEventListener('click', async (e) => {
   if (act === 'plexcel') { descargarPlanilla(); return; } // antes de cualquier espera: el menú de compartir del celular lo exige
   if (act === 'planilla') { abrirPlanilla(); return; }
   if (act === 'cautelar') { abrirCautelar(a.dataset.tipo || ''); return; }
+  if (act === 'sec') {
+    S.sec = S.sec === a.dataset.k ? '' : a.dataset.k;
+    pintarBotonera();
+    if (S.sec) $(`.panel [data-sec="${S.sec}"]`)?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   if (act === 'plvolver') { volverAFicha(); return; }
   if (act === 'plsave') { await guardarPlanilla(a); return; }
   if (act === 'choque-pisar') { S.choque = null; await save({ forzar: true }); return; }

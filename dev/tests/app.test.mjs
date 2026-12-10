@@ -44,6 +44,8 @@ const toast = (p, texto) => p.waitForFunction((t) => { const e = document.queryS
 const fila = (p, expte) => p.locator(`#main .causa[data-id="${expte}"]`);
 const sinFiltro = async (p) => { const c = p.locator('#stats .stat[data-q="u:Casillero"][aria-pressed="true"]'); if (await c.count()) await c.click(); }; // Causas abre filtrada por Casillero
 const abrir = async (p, expte) => { if (!(await p.locator('#main .causas').count())) { await p.click('#vLista'); await p.waitForSelector('#main .causas'); } await sinFiltro(p); await fila(p, expte).locator('.causa-info h3').click(); await p.waitForSelector('.panel'); };
+/** Abre una sección de la ficha desde la botonera (si ya está abierta, la deja). */
+const seccion = async (p, k) => { if (!(await p.locator('#botonera').count())) return; const b = p.locator(`#botonera [data-k="${k}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); };
 const cerrado = (p) => p.waitForSelector('#drawer', { state: 'hidden' });
 const enfocado = (p) => p.evaluate(() => document.activeElement?.id);
 async function leer(descarga) { const partes = []; for await (const c of await descarga.createReadStream()) partes.push(c); return Buffer.concat(partes); }
@@ -177,18 +179,24 @@ test('la sesión se mantiene al recargar', async () => {
 
 test('nueva causa: validaciones, alta y autoría', async () => {
   await page.click('#fabNew'); await page.waitForSelector('.panel');
+  await seccion(page, 'datos');
   await page.fill('#c_actor', ''); // sin actor ni demandado no hay con qué nombrarla
   await page.click('.ppie [data-act=save]'); await toast(page, 'Falta el actor o el demandado');
+  await seccion(page, 'datos');
   await page.fill('#c_actor', 'AMB');
+  await seccion(page, 'datos');
   await page.fill('#c_demandado', 'OMEGA OSCAR'); await page.fill('#c_expte', '12-A');
   await page.click('.ppie [data-act=save]'); await toast(page, 'numérico');
+  await seccion(page, 'datos');
   await page.fill('#c_expte', '1001');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Ya existe una causa');
+  await seccion(page, 'datos');
   await page.fill('#c_expte', '2001'); await page.fill('#c_nom', '2');
   await page.fill('#c_proxima', 'Notificar'); await page.fill('#c_vence', dia(10));
   // una causa nueva arranca en la primera etapa, en el casillero, sin cautelar y en trámite
   assert.deepEqual([await page.inputValue('#c_ubicacion'), await page.inputValue('#c_estado'), await page.inputValue('#c_cautelar'), await page.inputValue('#c_situacion')],
     ['Casillero', '0. Iniciamos', 'Sin Cautelar', 'En trámite']);
+  await seccion(page, 'datos');
   await page.selectOption('#c_cautelar', 'Embargo de sueldo');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Causa creada'); await cerrado(page);
   assert.match(await fila(page, '2001').textContent(), /OMEGA OSCAR/);
@@ -198,7 +206,9 @@ test('nueva causa: validaciones, alta y autoría', async () => {
 
 test('causa sin demandado: se guarda, se nombra por el actor y se puede editar', async () => {
   await page.click('#fabNew'); await page.waitForSelector('.panel');
+  await seccion(page, 'datos');
   await page.fill('#c_actor', 'PEREZ PABLO'); await page.fill('#c_tipo', 'DECLARATORIA DE HEREDEROS');
+  await seccion(page, 'datos');
   await page.fill('#c_expte', '3001'); await page.fill('#c_nom', '1'); await page.fill('#c_oficina', 'SECRETARIA 2');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Causa creada'); await cerrado(page);
   assert.equal(sql(`select actor || '|' || demandado || '|' || tipo from public.causas where expte='3001'`), 'PEREZ PABLO||DECLARATORIA DE HEREDEROS');
@@ -221,12 +231,14 @@ test('causa sin demandado: se guarda, se nombra por el actor y se puede editar',
   // la ficha: carátula sin "c/", también en las plantillas y al consultar a Claude; y guarda los cambios
   await abrir(page, '3001');
   assert.equal(await page.textContent('.panel h2'), 'PEREZ PABLO – DECLARATORIA DE HEREDEROS');
+  await seccion(page, 'escritos');
   await page.selectOption('#tp_sel', 'aprobacion');
   assert.equal(await page.inputValue('#tp_cue'), 'En autos PEREZ PABLO – DECLARATORIA DE HEREDEROS, expediente 3001 de la 1° nominación.');
   await page.click('.ppie [data-act=claude]'); // el chat se abre encima, con la causa nombrada
   assert.equal(await page.inputValue('#chatTexto'), 'Sobre la causa 3001 (PEREZ PABLO): ');
   await page.fill('#chatTexto', '');
   await page.keyboard.press('Escape'); await page.waitForSelector('#chat', { state: 'hidden' });
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'sin contraparte');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
   assert.equal(sql(`select demandado || '|' || notas from public.causas where expte='3001'`), '|sin contraparte');
@@ -244,7 +256,9 @@ test('ficha: registrar movimientos actualiza la última acción', async () => {
   await page.fill('#h_fecha', dia(-3)); await page.fill('#h_texto', 'Oficio diligenciado'); await page.keyboard.press('Enter');
   // a igual fecha, el anotado después queda arriba y es la última acción
   assert.match(await page.locator('.tl li:not(.tl-mes)').first().textContent(), /Oficio diligenciado/);
+  await seccion(page, 'datos');
   await page.selectOption('#c_estado', '5. Martillero Designado');
+  await seccion(page, 'datos');
   await page.selectOption('#c_ubicacion', 'Casillero');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
   assert.match(await fila(page, '1002').textContent(), /Oficio diligenciado/);
@@ -280,6 +294,7 @@ test('acción realizada antes de su vencimiento: queda con la fecha de hoy, no c
 test('liquidación: un botón de la ficha abre la planilla; totales, faltante de embargo y guardado', async () => {
   await abrir(page, '1002');
   assert.match(await page.textContent('#secLiq'), /Sin liquidación cargada/);
+  await seccion(page, 'liq');
   await page.click('#secLiq [data-act=planilla]'); await page.waitForSelector('.panel.plan');
   assert.equal(await page.locator('.planilla tbody tr').count(), 6, 'arranca con los rubros de siempre');
   await page.fill('#pl_emb', '1.000'); // con punto de miles, como en el expediente
@@ -310,6 +325,7 @@ test('liquidación: un botón de la ficha abre la planilla; totales, faltante de
 
 test('planilla: celdas como en Excel, cambios sin guardar y descarga del .xlsx', async () => {
   await abrir(page, '1002');
+  await seccion(page, 'liq');
   await page.click('#secLiq [data-act=planilla]'); await page.waitForSelector('.panel.plan');
   assert.equal(await page.inputValue('#pl_o0'), '4321'); assert.equal(await page.inputValue('#pl_m4'), '900');
   // Enter baja a la celda de abajo; al salir, el importe queda con miles y centavos
@@ -340,6 +356,7 @@ test('planilla: celdas como en Excel, cambios sin guardar y descarga del .xlsx',
 
 test('planilla: si Claude cambió la causa no se pisa, y guardarla igual conserva lo de Claude', async () => {
   await abrir(page, '1002');
+  await seccion(page, 'liq');
   await page.click('#secLiq [data-act=planilla]'); await page.waitForSelector('.panel.plan');
   await page.fill('#pl_m5', '50.000');
   sql(`select gestor.movimiento('1002', 'Se libró oficio')`);
@@ -368,22 +385,31 @@ test('ficha: se puede maximizar y restaurar', async () => {
 
 test('demandados y títulos: ficha de contacto, WhatsApp y monto reclamado con interés simple', async () => {
   await abrir(page, '1001');
+  await seccion(page, 'demandados');
   await page.click('[data-act=demadd]');
+  await seccion(page, 'demandados');
   await page.fill('#d_nombre0', 'Ana Alfa'); await page.fill('#d_telefono0', '03534-123456'); await page.fill('#d_domicilio0', 'Bv. Colón 135');
   await page.click('.panel [data-act=demadd]'); // se guardan los campos al agregar otro
   assert.equal(await page.inputValue('#d_nombre0'), 'Ana Alfa');
+  await seccion(page, 'demandados');
   await page.click('[data-act=demdel][data-i="1"]');
   assert.equal(await page.getAttribute('.tarjeta a.btn', 'href'), 'https://wa.me/5493534123456');
+  await seccion(page, 'titulos');
   await page.click('[data-act=titadd][data-t=pagare]');
+  await seccion(page, 'titulos');
   await page.fill('#t_monto0', '100000'); await page.fill('#t_vence0', dia(-60));
+  await seccion(page, 'titulos');
   await page.click('[data-act=titadd][data-t=prenda]');
+  await seccion(page, 'titulos');
   await page.fill('#t_monto1', '200000'); await page.fill('#t_vence1', dia(-30)); await page.fill('#t_vehiculo1', 'Ford Fiesta AA123BB');
   await page.waitForFunction(() => /320\.000/.test(document.querySelector('.panel .totals')?.textContent || ''), null, { timeout: 5000 });
   const t = await page.textContent('.panel .totals');
   assert.match(t, /Capital\$ 300\.000/); assert.match(t, /\$ 20\.000/); assert.match(t, /Total reclamado\$ 320\.000/);
   assert.equal(await page.locator('#t_vehiculo0').count(), 0, 'el pagaré no pide vehículo');
+  await seccion(page, 'titulos');
   await page.selectOption('#t_tipo0', 'prenda');
   assert.equal(await page.locator('#t_vehiculo0').count(), 1, 'al pasar a prenda aparece el vehículo');
+  await seccion(page, 'titulos');
   await page.selectOption('#t_tipo0', 'pagare');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
   assert.equal(sql(`select (select count(*) from jsonb_array_elements(demandados))::text || '|' || (demandados -> 0 ->> 'telefono') || '|' || (titulos -> 1 ->> 'vehiculo') || '|' || (titulos -> 0 ->> 'tipo') || '|' || (titulos -> 0 ->> 'vehiculo') from public.causas where expte='1001'`),
@@ -394,6 +420,7 @@ test('demandados y títulos: ficha de contacto, WhatsApp y monto reclamado con i
 
 test('plantillas: se completan con los datos de la causa; alta, edición y baja', async () => {
   await abrir(page, '1002');
+  await seccion(page, 'escritos');
   await page.selectOption('#tp_sel', 'aprobacion');
   assert.equal(await page.inputValue('#tp_cue'), 'En autos AMB c/ BETA BRUNO – PRENDARIO, expediente 1002 de la 2° nominación.');
   await page.keyboard.press('Escape'); await cerrado(page);
@@ -510,6 +537,7 @@ test('acuerdos: tres rubros con sus cuotas; en la vista, solo el nombre de la ca
 test('acuerdos en la ficha: el de la causa se ve y se marca ahí; sin acuerdo, se carga sin perder lo que se estaba editando', async () => {
   const id = sql(`select id from public.acuerdos where deudor='ZETA ZOE'`);
   await abrir(page, '1002');
+  await seccion(page, 'acuerdo');
   const sec = page.locator('#secAcuerdo');
   assert.deepEqual(await sec.locator('.acrubcab b').allTextContents(), ['Capital, intereses y gastos', 'Honorarios martillero', 'Honorarios abogado']);
   assert.equal(await sec.locator('[data-ac=abrir]').count(), 0, 'en la ficha no hace falta "Abrir la causa"');
@@ -521,8 +549,10 @@ test('acuerdos en la ficha: el de la causa se ve y se marca ahí; sin acuerdo, s
   // 1001 no tiene acuerdo: se carga desde la ficha, con el demandado como deudor
   const notasAntes = sql(`select notas from public.causas where expte='1001'`);
   await abrir(page, '1001');
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'Nota todavía sin guardar');
   assert.match(await page.textContent('#secAcuerdo'), /Sin acuerdo cargado/);
+  await seccion(page, 'acuerdo');
   await page.click('#secAcuerdo [data-ac=cargarf]');
   assert.equal(await page.inputValue('#naf_deudor'), 'ALFA ANA');
   await page.fill('#naf_capital_n', '2'); await page.fill('#naf_capital_monto', '100000'); await page.fill('#naf_capital_fecha', dia(30));
@@ -537,6 +567,7 @@ test('acuerdos en la ficha: el de la causa se ve y se marca ahí; sin acuerdo, s
   await page.fill('#naf_martillero_n', '1'); await page.fill('#naf_martillero_monto', '80.000'); await page.fill('#naf_martillero_fecha', dia(30));
   await page.click('[data-ac=createf]'); await toast(page, 'Acuerdo creado');
   assert.equal(sql(`select deudor || '|' || expte || '|' || jsonb_array_length(cuotas) from public.acuerdos where expte='1001'`), 'ALFA ANA|1001|3');
+  await seccion(page, 'acuerdo');
   await page.waitForSelector('#secAcuerdo .acrub[data-rubro=martillero] .cuota:not(.cab)');
   assert.equal(await page.inputValue('#c_notas'), 'Nota todavía sin guardar', 'cargar el acuerdo no borra lo que se estaba escribiendo en la ficha');
   assert.match(await page.textContent('#secAcuerdo'), /se guarda en el momento/);
@@ -551,6 +582,7 @@ test('acuerdos en la ficha: el de la causa se ve y se marca ahí; sin acuerdo, s
   const otro = sql(`select id from public.acuerdos where expte='1001'`);
   await page.locator(`.acitem[data-acuerdo="${otro}"] .acfila`).click();
   await page.locator(`.acitem[data-acuerdo="${otro}"] [data-ac=abrir]`).click();
+  await seccion(page, 'acuerdo');
   await page.waitForSelector('#secAcuerdo .acrub');
   assert.match(await page.textContent('.panel h2'), /ALFA ANA/);
   await page.keyboard.press('Escape'); await cerrado(page);
@@ -634,6 +666,7 @@ test('lo que actualiza Claude aparece solo, sin recargar', async () => {
 
 test('si Claude cambia una causa que tengo abierta: aviso, y al guardar elijo qué hacer', async () => {
   await abrir(page, '2001');
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'mi nota');
   sql(`select gestor.movimiento('2001', 'Cédula diligenciada', null, '1.1 Demanda')`);
   await page.waitForSelector('#nota .nota', { timeout: 10000 });
@@ -650,6 +683,7 @@ test('si Claude cambia una causa que tengo abierta: aviso, y al guardar elijo qu
   assert.equal(await page.inputValue('#c_estado'), '1.1 Demanda');
   assert.match(await page.textContent('.tl'), /Cédula diligenciada/);
   // segundo choque: guardar lo mío igual
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'nota definitiva');
   sql(`select gestor.proxima('2001', 'Esperar plazo', '${dia(5)}')`);
   await page.waitForSelector('#nota .nota', { timeout: 10000 });
@@ -664,6 +698,7 @@ test('si la causa abierta se elimina desde otro lado, se puede volver a crear', 
   await abrir(page, '2001');
   sql(`delete from public.causas where expte='2001'`);
   await page.waitForFunction(() => /fue eliminada/.test(document.querySelector('#nota')?.textContent || ''), null, { timeout: 10000 });
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'sobrevive');
   await page.click('.ppie [data-act=save]');
   await page.waitForSelector('#nota .nota.choque');
@@ -677,9 +712,10 @@ test('causa pendiente: se guarda el juzgado sin número, y el número queda en l
   await page.reload(); await page.waitForSelector('#main');
   const filas = () => sql(`select string_agg(expte || ':' || demandado || ':' || nom || ':' || notas, ',' order by demandado) from public.causas where demandado like 'PEND %'`);
   const guardar = async () => { await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page); };
-  await abrir(page, 'PEND-1'); await page.fill('#c_nom', '2'); await guardar();
-  await abrir(page, 'PEND-1'); await page.fill('#c_expte', '15000001'); await guardar();
-  await abrir(page, 'PEND-2'); await page.fill('#c_expte', '15000002'); await page.fill('#c_nom', '1'); await page.fill('#c_notas', 'con el botón');
+  await abrir(page, 'PEND-1'); await seccion(page, 'datos'); await page.fill('#c_nom', '2'); await guardar();
+  await abrir(page, 'PEND-1'); await seccion(page, 'datos'); await page.fill('#c_expte', '15000001'); await guardar();
+  await abrir(page, 'PEND-2'); await seccion(page, 'datos'); await page.fill('#c_expte', '15000002'); await page.fill('#c_nom', '1'); await seccion(page, 'notas'); await page.fill('#c_notas', 'con el botón');
+  await seccion(page, 'datos');
   await page.click('[data-act=asignar-expte]'); await toast(page, '15000002'); await cerrado(page);
   assert.equal(filas(), '15000002:PEND DOS:1:con el botón,15000001:PEND UNO:2:');
   sql(`delete from public.causas where demandado like 'PEND %'`);
@@ -702,6 +738,7 @@ test('sin conexión con la base: avisa, no pierde lo escrito y se recupera sola'
   await page.waitForSelector('#franja .franja', { timeout: 10000 });
   assert.match(await page.textContent('#franja'), /Sin conexión/);
   await abrir(page, '1002');
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'escrito sin red');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Sin conexión: no se guardó');
   assert.equal(await page.inputValue('#c_notas'), 'escrito sin red', 'la ficha sigue abierta con lo escrito');
@@ -754,6 +791,7 @@ test('celular: tarjetas, filtros plegados y botón de nueva causa', async () => 
   await p.tap('#main .causa[data-id="1002"] h3');
   await p.waitForSelector('.panel');
   assert.equal(await p.evaluate(() => { const s = document.querySelector('.panel'); return s.scrollWidth <= s.clientWidth; }), true, 'la ficha entra en el ancho');
+  await seccion(p, 'liq');
   await p.tap('#secLiq [data-act=planilla]'); await p.waitForSelector('.panel.plan');
   assert.equal(await p.evaluate(() => { const s = document.querySelector('.panel'); return s.scrollWidth <= s.clientWidth; }), true, 'la planilla entra en el ancho');
   assert.equal(await p.evaluate(() => { const h = document.querySelector('#pl_hoja'); return h.scrollWidth > h.clientWidth; }), true, 'las columnas se deslizan dentro de la hoja');
@@ -944,10 +982,12 @@ test('escritos para el SAC: uno que no se pudo presentar se ve, se vuelve a pedi
   await abrir(page, '1002');
   assert.match(await page.textContent('#agendaFicha'), /La compu del estudio estaba apagada/);
   await espiarPestañas(page);
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=ahora]');
   await toast(page, 'Listo. En Claude tocá “Ejecutar ahora”');
   assert.equal(sql(`select estado || '|' || resultado || '|' || (ahora is not null) from public.agenda where id='${id}'`), 'pendiente||true');
   assert.deepEqual(await pestañas(page), [{ url: TAREA, cerrada: false, aislada: true }]);
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=cancelar]');
   await toast(page, 'Escrito cancelado');
   assert.equal(sql(`select estado from public.agenda where id='${id}'`), 'cancelado');
@@ -976,10 +1016,12 @@ test('escritos para el SAC: «Ahora» deja el borrador listo, con lo que corrigi
   assert.equal(sql(`select estado || '|' || cuerpo || '|' || (fecha = gestor.hoy()) || '|' || (ahora is not null) || '|' || actualizado_por from public.agenda where id = '${id}'`),
     'pendiente|Texto corregido por Emi.|true|true|Emi', 'listo para presentar hoy, confirmado por la persona');
   assert.deepEqual(await pestañas(page), [{ url: TAREA, cerrada: false, aislada: true }], 'se abrió la tarea, sin acceso al gestor');
+  await seccion(page, 'escritos');
   await page.waitForSelector('#agendaFicha .agcard.ahora');
   assert.match(await page.textContent('#agendaFicha'), /Listo para presentar.*Lo pediste a las \d\d:\d\d\. Si todavía no lo hiciste, abrí la tarea y tocá “Ejecutar ahora”/);
   assert.match(await fila(page, '1002').textContent(), /SAC: listo para presentar/);
   // si el navegador no abrió la pestaña, el botón de la tarjeta la abre
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha .agcard.ahora [data-ag=tarea]');
   assert.deepEqual((await pestañas(page)).at(-1), { url: TAREA, cerrada: false, aislada: true });
   // "Ejecutar ahora": la corrida lo toma y lo presenta (acá, a mano); la ficha lo va mostrando sola
@@ -998,25 +1040,31 @@ test('escritos para el SAC: «Agendar» no presenta solo; «Presentar ahora» lo
   const id = borradorDeClaude('1001', 'Solicita oficio', `'${habil()}'`);
   await page.waitForFunction(() => /Escrito sin confirmar/.test(document.querySelector('#main .causa[data-id="1001"]')?.textContent || ''), null, { timeout: 8000 });
   await abrir(page, '1001');
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=agendar]');
   await toast(page, 'Ese día tocá “Presentar ahora”');
+  await seccion(page, 'escritos');
   await page.waitForSelector('#agendaFicha .agcard.pendiente:not(.ahora)');
   assert.match(await page.textContent('#agendaFicha'), /Agendado para el .+\. No se presenta solo: cuando quieras presentarlo, tocá “Presentar ahora”/);
   assert.equal(sql(`select estado || '|' || (ahora is null) from public.agenda where id = '${id}'`), 'pendiente|true');
   assert.deepEqual(await pestañas(page), [], 'agendar no abre la tarea');
   // sin conexión: no queda listo y la pestaña que se abrió se cierra
   await caido(true);
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=ahora]');
   await toast(page, 'Sin conexión');
   assert.deepEqual((await pestañas(page)).map((w) => w.cerrada), [true]);
   await caido(false);
   assert.equal(sql(`select estado || '|' || (ahora is null) from public.agenda where id = '${id}'`), 'pendiente|true');
   // ahora sí
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=ahora]');
   await toast(page, 'Listo. En Claude tocá');
   assert.equal(sql(`select estado || '|' || (ahora is not null) || '|' || (fecha = gestor.hoy()) from public.agenda where id = '${id}'`), 'pendiente|true|true');
   assert.deepEqual((await pestañas(page)).at(-1), { url: TAREA, cerrada: false, aislada: true });
+  await seccion(page, 'escritos');
   await page.waitForSelector('#agendaFicha .agcard.ahora');
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=cancelar]');
   await toast(page, 'Escrito cancelado');
   assert.equal(sql(`select estado from public.agenda where id = '${id}'`), 'cancelado');
@@ -1035,9 +1083,11 @@ test('escritos para el SAC: uno que se cortó mientras se presentaba se puede ma
   execFileSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', '54322', '-U', 'supabase_admin', '-d', 'postgres', '-c',
     `set session_replication_role = replica; update public.agenda set actualizado = now() - interval '40 minutes' where id = '${id}'`]);
   await enFicha(page, /no avisó cómo terminó\. Fijate en el SAC si quedó presentado/);
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=nopresentado]');
   await toast(page, 'Marcado como no presentado');
   assert.match(sql(`select estado || '|' || resultado from public.agenda where id = '${id}'`), /^error\|Se interrumpió mientras se presentaba \(empezó a las \d\d:\d\d\)\. Antes de volver a mandarlo, fijate en el SAC/);
+  await seccion(page, 'escritos');
   await page.waitForSelector('#agendaFicha .agcard.error [data-ag=ahora]');
   await page.keyboard.press('Escape'); await cerrado(page);
   sql(`delete from public.agenda`);
@@ -1096,6 +1146,7 @@ test('acción cautelar: embargo de haberes con su oficio, de la ficha a la agend
   // confirmar: queda agendado para hoy (todavía sin «Ahora»), con el oficio adjunto
   await page.click('[data-cau=confirmar]');
   await toast(page, 'quedó en Escritos para el SAC con el oficio adjunto');
+  await seccion(page, 'escritos');
   await page.waitForSelector('#agendaFicha .agcard.pendiente .adj');
   assert.match((await page.textContent('#agendaFicha')).replace(/\s+/g, ' '), /Solicita embargo de haberes ?Adjunto: Oficio embargo de haberes - Expte 1001\.pdf.*Va con el oficio adjunto/);
   const [id, estado, sinAhora, hoyEs] = sql(`select id || '|' || estado || '|' || (ahora is null) || '|' || (fecha = gestor.hoy()) from public.agenda`).split('|');
@@ -1114,9 +1165,10 @@ test('acción cautelar: embargo de haberes con su oficio, de la ficha a la agend
   assert.equal(await page.inputValue('#cau_empleador'), 'EMPRESA DE PRUEBA SRL');
   assert.equal(await page.inputValue('#cau_cbu'), '0200305251000001234567');
   assert.match(await page.textContent('.cautelar'), /ya tiene “Solicita embargo de haberes” en Escritos para el SAC \(agendado\)/);
-  await page.click('[data-cau=volver]'); await page.waitForSelector('#secCautelar');
+  await page.click('[data-cau=volver]'); await page.waitForSelector('#botonera');
   // "Presentar ahora" sigue el camino de siempre: lo toma la tarea y lo cierra
   await espiarPestañas(page);
+  await seccion(page, 'escritos');
   await page.click('#agendaFicha [data-ag=ahora]');
   await toast(page, 'Listo. En Claude tocá');
   assert.equal(sql(`select id from gestor.agenda_tomar(true)`), id);
@@ -1143,6 +1195,7 @@ test('acción cautelar: secuestro con los datos de la prenda; sin enervar, la cl
   // en "Escritos" no aparece el modelo de oficio; el escrito del secuestro lleva a armarlo completo
   const opciones = await page.locator('#tp_sel option').allTextContents();
   assert.ok(!opciones.includes('Oficio de secuestro automotor') && opciones.includes('Solicita secuestro de vehículo automotor'));
+  await seccion(page, 'escritos');
   await page.selectOption('#tp_sel', 'solicita-secuestro-automotor');
   await page.click('.panel [data-act=cautelar][data-tipo=secuestro]');
   await page.waitForSelector('#cau_vista .of-hoja');
@@ -1244,6 +1297,7 @@ test('chat: si falla, el mensaje no se pierde y se puede reintentar', async () =
 
 test('chat desde la ficha: se abre encima, con la causa nombrada, sin perder lo que se estaba editando', async () => {
   await abrir(page, '1002');
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'nota sin guardar');
   await page.click('.ppie [data-act=claude]');
   await page.waitForSelector('#charla');
@@ -1259,6 +1313,7 @@ test('cheques: la ficha los muestra y los guarda como cheque', async () => {
   await page.waitForTimeout(2500); // el sondeo trae el cambio
   await abrir(page, '1002');
   assert.equal(await page.inputValue('#t_tipo0'), 'cheque');
+  await seccion(page, 'notas');
   await page.fill('#c_notas', 'guardado con un cheque');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados');
   assert.equal(sql(`select titulos -> 0 ->> 'tipo' from public.causas where expte='1002'`), 'cheque');
@@ -1284,9 +1339,13 @@ test('ubicación, estado, etiqueta cautelar y situación: se ven, se guardan, y 
   assert.deepEqual(await page.locator('#c_cautelar option').allTextContents(), ['Sin Cautelar', 'Embargo de sueldo', 'Vehículo secuestrado']);
   assert.deepEqual(await page.locator('#c_situacion option').allTextContents(), ['En trámite', 'Acuerdo', 'Archivada']);
   assert.equal(await page.locator('.panel .chip').count(), 0, 'ya no hay etiquetas sueltas');
+  await seccion(page, 'datos');
   await page.selectOption('#c_ubicacion', 'A despacho');
+  await seccion(page, 'datos');
   await page.selectOption('#c_estado', '1.2 Contestación');
+  await seccion(page, 'datos');
   await page.selectOption('#c_cautelar', 'Embargo de sueldo');
+  await seccion(page, 'datos');
   await page.selectOption('#c_situacion', 'Archivada');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
   assert.equal(sql(`select concat_ws('|', ubicacion, estado, cautelar, situacion, actualizado_por) from public.causas where expte = '1001'`), 'A despacho|1.2 Contestación|Embargo de sueldo|Archivada|Emi');
@@ -1321,6 +1380,7 @@ test('pase a juicio: la causa nueva llega armada desde Cobranzas y, al crearla, 
   assert.equal(await page.inputValue('#t_vehiculo0'), 'Fiat Cronos 2021, dominio AB123CD');
   assert.match(await page.textContent('.panel .tl'), /Inicio del juicio: pasó desde Cobranzas/);
   // Un expediente que ya es otra causa: ofrece vincularla en vez de crear otra.
+  await seccion(page, 'datos');
   await page.fill('#c_expte', '7002');
   await page.click('.ppie [data-act=save]');
   await page.waitForSelector('#nota .nota.choque');
@@ -1330,6 +1390,7 @@ test('pase a juicio: la causa nueva llega armada desde Cobranzas y, al crearla, 
   await page.waitForSelector('#nota .nota:not(.choque)');
   assert.equal(await enfocado(page), 'c_expte');
   // Con su número se crea, y el deudor pasa a juicio en la misma operación.
+  await seccion(page, 'datos');
   await page.fill('#c_expte', '7001');
   await page.click('.ppie [data-act=save]');
   await toast(page, 'Causa creada: el deudor quedó en juicio en Cobranzas');
