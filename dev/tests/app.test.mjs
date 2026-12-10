@@ -132,6 +132,22 @@ test('listado: abre en Casillero (sin las de acuerdo) y, sin filtro, todas menos
   assert.equal((await page.locator('#main .causa[data-id="1002"] [data-lista]').allTextContents()).join('|'), 'Acción cautelar');
 });
 
+test('pasar a despacho / a casillero: un toque en la tarjeta o en la ficha, se guarda solo', async () => {
+  const ubi = () => sql(`select ubicacion from public.causas where expte='1004'`);
+  await sinFiltro(page);
+  await fila(page, '1004').locator('[data-mover]').click(); await toast(page, 'pasó a despacho');
+  assert.equal(ubi(), 'A despacho');
+  assert.equal(await page.locator('.panel').count(), 0, 'no abre la ficha');
+  await abrir(page, '1004');
+  await page.fill('#h_texto', 'sin guardar');
+  await page.click('.panel [data-mover]'); await toast(page, 'pasó a casillero');
+  assert.equal(ubi(), 'Casillero');
+  assert.equal(await page.inputValue('#c_ubicacion'), 'Casillero');
+  assert.equal(await page.inputValue('#h_texto'), 'sin guardar', 'lo escrito en la ficha no se pierde');
+  await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
+  assert.equal(ubi(), 'Casillero');
+});
+
 test('inicio: nombre, frase con busto, acciones rápidas y las fotos; la app abre siempre ahí', async () => {
   const { c, p } = await nuevoContexto({ nombre: 'inicio' });
   await entrar(p, EMAIL, CLAVE, '');

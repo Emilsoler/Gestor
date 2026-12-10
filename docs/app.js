@@ -84,6 +84,8 @@ const partes = (c) => (c.actor && !c.demandado ? c.actor : `${c.actor || 'AMB'} 
 const bajada = (c) => (c.demandado ? `${c.actor || ''} c/ … ${c.tipo || ''}` : c.tipo || '');
 const caratula = (c) => `${partes(c)}${c.tipo ? ' – ' + c.tipo : ''}`;
 const uClass = (u) => (u === 'Casillero' ? 's-casillero' : u === 'A despacho' ? 's-despacho' : '');
+// El botón para pasar el expediente al otro lugar con un toque; dice adónde lo manda.
+const moverHtml = (c) => { const a = c.ubicacion === 'A despacho' ? 'Casillero' : 'A despacho'; return `<button type="button" class="btn small mover ${uClass(a)}" data-mover="${a}" data-id="${esc(c.expte)}">${a === 'Casillero' ? 'Pasar a casillero' : 'Pasar a despacho'}</button>`; };
 // La etapa, por tramos: en discusión (1.1 a 2) ámbar, con sentencia (3 y 4) verde, martillero designado (5) coral.
 const eClass = (e) => { const n = parseFloat(e); return !(n >= 1) ? '' : n < 3 ? 's-notificando' : n < 5 ? 's-sentencia' : 's-subasta'; };
 const CAUTELAR_CLASE = { 'Embargo de sueldo': 't-emb', 'Vehículo secuestrado': 't-sec' };
@@ -315,7 +317,7 @@ function renderCausas(rows) {
       ${docsLinea(c)}
       ${tagsHtml(c, ubiHtml(c) + etapaHtml(c))}
     </div>
-    <div class="causa-acc"><button class="btn small" data-lista="cautelar" data-id="${id}">Acción cautelar</button></div>
+    <div class="causa-acc">${isArch(c) ? '' : moverHtml(c)}<button class="btn small" data-lista="cautelar" data-id="${id}">Acción cautelar</button></div>
   </article>`;
   }).join('') + `</div>`;
 }
@@ -607,6 +609,27 @@ async function quickDone(id) {
     // Al darla por realizada, el expediente pasó a despacho: la ubicación cambia sola.
     const r = await actualizarCausa(id, o.rev, { historial: c.historial, ultima: c.ultima, fecha: c.fecha, proxima: '', vence: '', ubicacion: 'A despacho' });
     toast(r.conflicto ? 'La causa cambió recién. Revisala y probá de nuevo' : 'Acción realizada: quedó en los movimientos y la causa pasó a A despacho');
+  } catch (e) { toast(mensaje(e)); }
+}
+
+/** Cambia solo la ubicación y la guarda en el momento. Lo que se esté escribiendo en la ficha abierta no se toca. */
+async function mover(id, destino) {
+  const abierta = S.open && !S.isNew && S.open.expte === id ? S.open : null;
+  const o = abierta || D.causas.find((c) => c.expte === id); if (!o) return;
+  try {
+    const r = await actualizarCausa(id, o.rev, { ubicacion: destino });
+    if (r.conflicto) {
+      if (abierta && S.open === abierta) { S.choque = { actual: r.actual }; rerenderDrawer(); $('.panel').scrollTop = 0; }
+      toast('La causa cambió recién. Revisala y probá de nuevo'); return;
+    }
+    if (abierta && S.open === abierta) {
+      Object.assign(abierta, { ubicacion: destino, rev: r.fila.rev, actualizado: r.fila.actualizado, actualizado_por: r.fila.actualizado_por });
+      if (S.base) S.base.ubicacion = destino;
+      const sel = $('#c_ubicacion'); if (sel) sel.value = destino; // si no, «Guardar cambios» la volvería atrás
+      const m = $('#mover'); if (m) m.innerHTML = ubiHtml(abierta) + moverHtml(abierta);
+      const n = $('#nota'); if (n) n.innerHTML = notaHtml();
+    }
+    toast(`${titulo(o)} pasó a ${destino === 'Casillero' ? 'casillero' : 'despacho'}`);
   } catch (e) { toast(mensaje(e)); }
 }
 
@@ -1274,6 +1297,7 @@ function renderDrawer(entra = false) {
   d.innerHTML = `<div class="scrim" data-act="close"></div><aside class="panel${entra ? ' entra' : ''}${S.maxi ? ' max' : ''}" role="dialog" aria-modal="true" aria-label="Ficha de la causa">
   <div class="phead"><div><div class="hint">${S.isNew ? 'Nueva causa' : 'Expte. ' + esc(expteTxt(c.expte)) + meta}${!S.isNew && c.deudor ? ` · <a href="cobranzas/#deudor=${esc(c.deudor)}" target="_blank" rel="noopener">Ver en Cobranzas</a>` : ''}</div><h2>${esc(S.isNew && !c.demandado ? 'Nueva causa' : caratula(c))}</h2></div><div class="btns"><button class="btn small" data-act="maxi" aria-pressed="${!!S.maxi}">${S.maxi ? 'Restaurar' : 'Maximizar'}</button><button class="btn small" data-act="close">Cerrar</button></div></div>
   <div id="nota">${notaHtml()}</div>
+  ${S.isNew || isArch(c) ? '' : `<div id="mover" class="mover-fila">${ubiHtml(c)}${moverHtml(c)}</div>`}
 
   ${S.isNew ? `${demandaHtml()}
   ${datos}
@@ -2346,6 +2370,8 @@ document.addEventListener('click', async (e) => {
   }
   const ch = e.target.closest('#chips .chip'); if (ch) { S.tag = ch.dataset.t; render(); return; }
   const dn = e.target.closest('[data-done]'); if (dn) { e.stopPropagation(); await unaVez(dn, (b) => quickDone(b.dataset.done)); return; }
+  const mv = e.target.closest('[data-mover]');
+  if (mv) { e.stopPropagation(); await unaVez(mv, (b) => mover(b.dataset.id, b.dataset.mover)); return; }
   const li = e.target.closest('[data-lista]'); // el botón de acción cautelar de cada causa del listado
   if (li) { e.stopPropagation(); openCausa(li.dataset.id); if (li.dataset.lista === 'cautelar') abrirCautelar(''); return; }
   const row = e.target.closest('#main .causa[data-id], #main .fila[data-id]'); if (row) { openCausa(row.dataset.id); return; }
