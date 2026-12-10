@@ -66,19 +66,21 @@ test('varios cheques: la cuota social va una sola vez y el total de gastos queda
   assert.equal(Math.round((e.total.importe - e.total.descuento) * 100), Math.round(e.total.neto * 100));
 });
 
-test('denuncias: con la cuenta cargada se listan solo las de esa cuenta', () => {
-  const det = [[10, 1000001], [10, 1000002], [10, 1000003]].map(([sucursal, numeroCuenta]) => ({ causal: 'Denunciado por titular', sucursal, numeroCuenta }));
+test('denuncias: solo cuentan las de la sucursal (y la cuenta) cargadas', () => {
+  const det = [[10, 1000001], [10, 1000002], [20, 1000003]].map(([sucursal, numeroCuenta]) => ({ causal: 'Denunciado por titular', sucursal, numeroCuenta }));
   const c = { denunciado: true, entidad: 72, numero: '666', momento: '2026-12-01T12:07:00Z', resultado: { detalles: det } };
   const ver = (cheque) => resumenDenuncia(c, { cheque });
-  const propia = ver({ sucursal: '10', cuenta: '01000002' });
-  assert.match(propia, /cuenta 1000002/);
+  const propia = ver({ sucursal: '010', cuenta: '01000002', cp: '2550' });
+  assert.match(propia, /luz-rojo.*La sucursal y la cuenta coinciden.*2 denuncias de otra sucursal o cuenta.*código postal no se compara/s);
   assert.doesNotMatch(propia, /1000001|1000003/);
-  assert.match(propia, /luz-rojo.*La sucursal y la cuenta coinciden.*2 denuncias de otras cuentas/s);
-  assert.match(ver({ sucursal: '001', cuenta: '1000002' }), /luz-rojo.*la sucursal informada no es la que cargaste/s);
-  const ajena = ver({ sucursal: '10', cuenta: '111' });
-  assert.match(ajena, /luz-amarillo.*Revisar cuenta.*3 denuncias de otras cuentas, ninguna de la 111.*<details>.*1000001/s);
-  const sin = ver({ sucursal: '10', cuenta: '' });
-  for (const n of ['1000001', '1000002', '1000003']) assert.match(sin, new RegExp(n));
+  const sucursal = ver({ sucursal: '20' });
+  assert.match(sucursal, /luz-rojo.*La sucursal coincide.*Cargá el N° de cuenta/s);
+  assert.doesNotMatch(sucursal, /1000001|1000002/);
+  // Cuenta igual pero otra sucursal: no cuenta como denunciado.
+  assert.match(ver({ sucursal: '20', cuenta: '1000002' }), /luz-amarillo.*Revisar datos.*ninguna de sucursal 20 y cuenta 1000002.*<details>/s);
+  assert.match(ver({ sucursal: '000' }), /luz-amarillo.*ninguna de sucursal 0\b/s);
+  assert.match(ver({}), /luz-amarillo.*Falta la sucursal.*<details>.*1000001/s);
+  assert.match(resumenDenuncia({ ...c, resultado: { detalles: [] } }, { cheque: { sucursal: '10' } }), /luz-rojo.*no informó el detalle/s);
 });
 
 test('los días extra de clearing se ven aparte («30 + 2») y no pasan de 5: el plazo sale de la fecha de pago', () => {

@@ -2974,7 +2974,7 @@ document.addEventListener('input', (e) => {
     const cod = k.match(/\.cheques\.(\d+)\.codigo$/); if (cod) codigoDelCheque(+cod[1], el.value);
     const q = k.match(/\.cheques\.(\d+)\.cuit$/); if (q) { pintarBcra(); consultarLibrador(+q[1]); }
     const n = k.match(/\.cheques\.(\d+)\.(numero|banco|codigo)$/); if (n) programarDenuncia(+n[1]);
-    if (/\.(sucursal|cuenta)$/.test(k)) pintarDen();
+    if (/\.(sucursal|cp|cuenta)$/.test(k)) pintarDen();
     actualizarDescuento(); return;
   }
   if (k === 'cred.cuit') { actualizarCuit(); return; }

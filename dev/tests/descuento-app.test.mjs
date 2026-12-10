@@ -246,7 +246,7 @@ test('números del cheque: el código elige el banco, se consulta solo y se comp
   assert.equal(page.context().consultasCheque.at(-1).entidad, 11);
   await page.fill('#dc_cheques_0_cuenta', '999');
   // Otra cuenta: ni rojo ni verde, y la denuncia ajena queda plegada.
-  assert.match(await page.textContent('#dcDen0'), /Revisar cuenta.*ninguna de la 999/s);
+  assert.match(await page.textContent('#dcDen0'), /Revisar datos.*ninguna de sucursal 1 y cuenta 999/s);
   assert.equal(await page.locator('#dcDen0 details:not([open]) li').count(), 1);
   await page.fill('#dc_cheques_0_codigo', '999'); // un código que no existe no deja el banco anterior
   assert.equal(await page.inputValue('#dc_banco_0'), '');
