@@ -11,7 +11,7 @@ export const RUBROS = {
   gestoria: 'Gestoría', mutual: 'Financiación', lavadero: 'Lavadero', auxilio: 'Auxilio',
 };
 
-const AUTO = {
+export const AUTO = {
   corolla: { nombre: 'Corolla 1.8 XEI', anio: 2020, km: 58000, precio: 25500000, foto: U('photo-1623869675781-80aa31012a5a') },
   pickup: { nombre: 'Pick-up doble cabina', anio: 2019, km: 112000, precio: 32000000, foto: U('photo-1610647929723-a8922852cd44') },
   sedan: { nombre: 'Sedán blanco 1.6', anio: 2021, km: 41000, precio: 21800000, foto: U('photo-1776043669128-b6b1f73bd8dd') },
