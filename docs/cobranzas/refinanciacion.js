@@ -136,9 +136,6 @@ export function htmlEstadoRefi(e) {
     + e.extras.map((x) => fila(x.concepto, x.monto, 0, x.monto)).join('')
     + (e.aVencer ? fila('Cuotas a vencer', e.aVencer, 0, e.aVencer) : '')
     + (e.iVencer ? fila('(−) Intereses a vencer', '', 0, -e.iVencer) : '');
-  const vencidas = liq.vencidas
-    ? `${liq.vencidas === 1 ? '1 cuota vencida' : liq.vencidas + ' cuotas vencidas'}: ${esc(detalleCuotas(liq))}. Mayor atraso: ${liq.dias_mora} ${liq.dias_mora === 1 ? 'día' : 'días'}.`
-    : 'No tiene cuotas vencidas a esta fecha.';
   // Como la planilla: una fila por cuota que falta pagar, con sus días de mora y su interés.
   const pend = liq.cuotas.filter((c) => c.saldo > 0);
   const porCuota = pend.length ? `<details class="rf-cuotas"${pend.length <= 12 ? ' open' : ''}><summary>Detalle de la mora y cuotas pendientes <b class="mono">${pend.length}</b></summary>
@@ -146,7 +143,7 @@ export function htmlEstadoRefi(e) {
     <tbody>${pend.map((c) => `<tr><td class="mono">${c.n ?? ''}</td><td class="mono">${esc(fmt(c.vto))}</td><td class="num mono">${esc(plata(c.saldo))}</td><td class="num mono rf-aux">${c.dias || ''}</td><td class="num mono">${c.interes ? esc(plata(c.interes)) : '—'}</td><td class="num mono"><b>${esc(plata(c.saldo + (c.interes || 0)))}</b></td></tr>`).join('')}</tbody></table></div></details>` : '';
   if (sinDatos(e)) return '';
   return `<div class="sim-cuadro"><h4>Estado de deuda al ${esc(fmt(e.fecha))}</h4>
-    <p class="hint m0">${vencidas}</p>
+    ${liq.vencidas ? '' : '<p class="hint m0">No tiene cuotas vencidas a esta fecha.</p>'}
     <div class="scrollx"><table class="tabla sim-tabla"><thead><tr><th>Concepto</th><th class="num rf-aux">Devengado</th><th class="num rf-aux">Pagado</th><th class="num">Saldo</th></tr></thead>
       <tbody>${filas || '<tr><td colspan="2" class="hint">Sin importes.</td></tr>'}${fila(e.conPlan ? 'Deuda a refinanciar' : 'Total adeudado', '', 0, e.deuda, 'fuerte')}</tbody></table></div>${porCuota}</div>`;
 }
@@ -158,16 +155,13 @@ export function htmlPlanRefi(e) {
   if (!(e.deuda > 0)) return `<p class="hint m0">No hay deuda para refinanciar a esta fecha.</p>`;
   const entrega = e.entrega ? `<div><dt>(−) Entrega inicial</dt><dd>${esc(plata(e.entrega))}</dd></div>` : '';
   const cuotas = plan.cuotas;
-  const iguales = cuotas.every((q) => q.importe === cuotas[0].importe);
   const refi = plan.financiado > 0
     ? `<div class="sim-cuadro"><h4>Refinanciación</h4>
       <dl class="cifras grandes sim-cifras"><div><dt>Deuda a refinanciar</dt><dd>${esc(plata(e.deuda))}</dd></div>${entrega}<div><dt>Saldo a financiar</dt><dd>${esc(plata(plan.financiado))}</dd></div></dl>
       <div class="sim-final"><span>${e.n === 1 ? 'Una cuota de' : `${e.n} cuotas ${FRECUENCIA[e.cada]} de`}</span><b class="mono">${esc(plata(plan.cuota))}</b></div>
-      <p class="hint m0">Interés de la financiación ${esc(plata(plan.intereses))} (${e.tasa}% mensual sobre saldo). Total a pagar${e.entrega ? ' en cuotas' : ''}: <b class="mono">${esc(plata(plan.total))}</b>${e.entrega ? `, más la entrega de ${esc(plata(e.entrega))}` : ''}.${iguales ? '' : ' La última cuota ajusta el redondeo.'}</p>
       <div class="scrollx"><table class="tabla sim-tabla"><thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th></tr></thead><tbody>${cuotas.map((q) => `<tr><td>${q.n}</td><td class="mono">${esc(fmt(q.vto))}</td><td class="num mono">${esc(plata(q.importe))}</td></tr>`).join('')}</tbody></table></div></div>`
     : `<div class="sim-cuadro"><h4>Refinanciación</h4><p class="m0"><b>La entrega inicial cubre toda la deuda: no queda nada para financiar.</b></p></div>`;
-  return `${refi}
-    <p class="hint m0">Simulación con las cuentas de la planilla del estudio: interés simple por cuota, honorarios sobre capital e intereses y cuotas fijas sobre saldo. No es una oferta.</p>`;
+  return refi;
 }
 
 /** Todo junto: el estado de deuda y, si el plan está abierto, la refinanciación. */

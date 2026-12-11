@@ -723,7 +723,7 @@ const refiEstado = () => estadoRefi(refiDeudor(), S.cred.refi, hoy());
 
 function vistaRefi() {
   const R = S.cred.refi, d = refiDeudor();
-  subtitulo('Estado de deuda y refinanciación');
+  $('#sub').textContent = ''; // sin renglón bajo el título: la persona lo pidió sacar
   const fuente = `<nav class="tabs" role="tablist" aria-label="De dónde salen los datos">${FUENTES.map(([k, l]) => `<button role="tab" data-a="rf-fuente" data-fuente="${k}" aria-selected="${R.fuente === k}">${esc(l)}</button>`).join('')}</nav>`;
   if (R.fuente === 'deudor' && !d) {
     if (R.id) R.id = '';
@@ -769,7 +769,6 @@ function vistaRefi() {
     </div>
     <p class="hint m0" id="refiVto1Hint">${textoVto1(R)}</p>
     <h4>Pagos parciales</h4>
-    <p class="hint m0">Lo que ya entregó el deudor. Baja la deuda (por defecto, del capital de las cuotas más viejas) y deja de generar interés desde la fecha del pago.</p>
     ${pagos}<div><button class="btn small" type="button" data-a="rf-pago-mas">+ Agregar pago parcial</button></div>`;
   }
   return `<section class="card cr-simulador cr-sim-vista" id="crRefi">
@@ -824,10 +823,10 @@ function bloqueCasos(guardar) {
     ${textoFechaCaso(abierto)}
     <div class="actions">${acciones}</div>${lista}</div>`;
 }
-/** Dice a qué fecha están los montos: al guardar quedan fijos, y con el caso abierto se pueden poner a hoy a propósito. */
+/** Con el caso abierto, dice a qué fecha están los montos y deja ponerlos a hoy a propósito. */
 function textoFechaCaso(abierto) {
   const f = S.cred.refi.fecha;
-  if (!abierto) return '<p class="hint m0">Al guardar el caso, los montos quedan fijos a la fecha de hoy.</p>';
+  if (!abierto) return '';
   const hoyYa = f === hoy();
   return `<p class="hint m0">Montos calculados al <b>${esc(fmtLargo(ES_FECHA.test(f || '') ? f : hoy()))}</b>${hoyYa ? '' : ' (no cambian con los días).'} ${hoyYa ? '' : '<button class="btn small" type="button" data-a="rf-caso-hoy">Actualizar a hoy</button>'}</p>`;
 }
