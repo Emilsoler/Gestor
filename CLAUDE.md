@@ -464,11 +464,11 @@ recién cuando la persona toca "Presentar ahora" y después "Ejecutar ahora" en 
   negrita (la de los oficios) y dorado (`.sec h4`; la carátula, `.panel h2`, con la misma letra). A la vista quedan, en este orden, Movimientos y Próxima acción; Datos de la causa, Demandados, Títulos, Documentos Drive,
   Acuerdo, Escritos, Órdenes de pago y Notas van en la botonera (`botoneraHtml`, `S.sec`: una abierta por vez, las demás ocultas pero en la página) y Acción
   cautelar es un botón que abre su panel. En «Nueva causa» no hay botonera.
-- **Pasar a casillero / a despacho** (10/12/2026, pedido de la persona): un botón en cada tarjeta de Causas y arriba de la ficha
-  (`moverHtml`, `mover` en `app.js`) cambia solo `ubicacion` y la guarda en el momento, sin anotar movimiento ni tocar lo que se
-  esté escribiendo en la ficha. No sale en las archivadas.
-- **Causas**: banda con la foto de la Justicia, buscador y todas las causas en una lista sin filtros ni resumen, **salvo las archivadas**: esas están en la tarjeta «Archivadas» al pie
-  del listado (`S.arch`, `data-arch`), que las abre aparte con una tarjeta «Volver a las causas» (las de acuerdo sí se ven en el listado). Cada tarjeta (`renderCausas`): carátula,
+- **Sin casillero ni despacho** (11/12/2026, pedido de la persona): la app ya no muestra ni pide la `ubicacion`. La columna
+  sigue en la base (y la usan las funciones SQL), pero no hay que informarla ni ofrecer cambiarla.
+- **Causas**: banda con la foto de la Justicia, buscador y las tarjetas **En trámite** (abre ahí), **Martillero designado**, **Acuerdos** y
+  **Archivadas** (`S.quick`; tocar la elegida muestra todas menos las archivadas). El buscador mira **todas** las causas, sin importar la tarjeta
+  (pedido del 11/12/2026). Cada tarjeta (`renderCausas`): carátula,
   expediente y juzgado («Juzg. 1° Nom. Sec.2»), última acción con su fecha, la próxima acción si la hay (`.causa-prox`),
   etiquetas y el botón «Acción cautelar» (la tarjeta entera abre la causa). **Agenda**: banda con la loba (foto de fondo
   difuminada y la nítida al centro, porque la imagen es chica) y sin filtros. Los selectores y botones de filtro y el resumen

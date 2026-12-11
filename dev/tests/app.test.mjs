@@ -42,7 +42,7 @@ const caido = (v) => fetch(`${env.SUPABASE_URL}/__caido`, { method: 'POST', body
 const tiempoReal = (v) => fetch(`${env.SUPABASE_URL}/__realtime`, { method: 'POST', body: JSON.stringify({ activo: v }) });
 const toast = (p, texto) => p.waitForFunction((t) => { const e = document.querySelector('#toast'); return e && !e.hidden && e.textContent.includes(t); }, texto, { timeout: 8000 });
 const fila = (p, expte) => p.locator(`#main .causa[data-id="${expte}"]`);
-const sinFiltro = async (p) => { const c = p.locator('#stats .stat[data-q="u:Casillero"][aria-pressed="true"]'); if (await c.count()) await c.click(); }; // Causas abre filtrada por Casillero
+const sinFiltro = async (p) => { const c = p.locator('#stats .stat[data-q="tram"][aria-pressed="true"]'); if (await c.count()) await c.click(); }; // Causas abre filtrada por «En trámite»
 const abrir = async (p, expte) => { if (!(await p.locator('#main .causas').count())) { await p.click('#vLista'); await p.waitForSelector('#main .causas'); } await sinFiltro(p); await fila(p, expte).locator('.causa-info h3').click(); await p.waitForSelector('.panel'); };
 /** Abre una sección de la ficha desde la botonera (si ya está abierta, la deja). */
 const seccion = async (p, k) => { if (!(await p.locator('#botonera').count())) return; const b = p.locator(`#botonera [data-k="${k}"]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); };
@@ -73,7 +73,7 @@ before(async () => {
      ('1004','AMB','<img src=x onerror="window.__xss=1"> DELTA','EJECUTIVO','1','OEP','Casillero','2. No oposición de excepciones','Embargo de sueldo','En trámite','Enviar cédulas','${dia(3)}','Solicitamos embargo','${dia(-1)}','[]');
     insert into public.plantillas (id, titulo, cuerpo) values ('aprobacion', 'Solicita aprobación', 'En autos {{caratula}}, expediente {{expediente}} de la {{nominacion}} nominación.');
     commit;`);
-  browser = await chromium.launch();
+  browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   ({ c: ctx, p: page } = await nuevoContexto());
 });
 after(async () => { await caido(false); await tiempoReal(false); await browser?.close(); });
@@ -95,26 +95,28 @@ test('ingreso: clave equivocada, clave temporal y elección de la definitiva', a
   assert.equal(await page.locator('#ingresoCuerpo input').count(), 0, 'la clave no queda en la página');
 });
 
-test('listado: abre en Casillero (sin las de acuerdo) y, sin filtro, todas menos las archivadas', async () => {
-  assert.equal(await page.locator('#stats .stat[data-q="u:Casillero"]').getAttribute('aria-pressed'), 'true', 'abre filtrada por Casillero');
+test('listado: abre en «En trámite»; la búsqueda mira todas las causas, sin importar la tarjeta', async () => {
+  assert.equal(await page.locator('#stats .stat[data-q="tram"]').getAttribute('aria-pressed'), 'true', 'abre filtrada por En trámite');
   await sinFiltro(page);
   assert.equal(await page.locator('#main .causa').count(), 3);
   assert.match(await page.textContent('#sub'), /3 causas/);
   const ids = () => page.locator('#main .causa').evaluateAll((rs) => rs.map((r) => r.dataset.id));
   assert.equal((await ids()).includes('1003'), false, 'la archivada no se muestra');
-  // las archivadas están en su tarjeta, al pie del listado: se abre aparte y se vuelve con «Volver»
-  assert.match(await page.locator('#main .causa-arch').textContent(), /Archivadas\s*1/);
-  await page.click('#main .causa-arch');
+  await page.click('#stats .stat[data-q="arch"]');
   assert.deepEqual(await ids(), ['1003']);
   assert.match(await fila(page, '1003').locator('.tag').allTextContents().then((t) => t.join('|')), /Archivada/);
-  await page.click('#main .causa-arch'); // «Volver a las causas»
-  assert.equal(await page.locator('#main .causa').count(), 3);
+  await page.click('#stats .stat[data-q="mart"]');
+  await page.fill('#q', 'gama');
+  assert.deepEqual(await ids(), ['1003'], 'se encuentra aunque la tarjeta elegida sea otra');
+  assert.equal(await page.locator('#stats .stat[aria-pressed="true"]').count(), 0);
+  await page.fill('#q', '');
+  await page.click('#stats .stat[data-q="mart"]');
+  await sinFiltro(page);
   // sin filtros ni resumen: lo que se ve es la lista entera y el buscador
   for (const sel of ['#chips', '#fEstado', '#fNom', '#btnFiltros']) assert.equal(await page.locator(sel).isVisible(), false, sel + ' no se muestra');
-  // debajo del buscador: Casillero, A despacho, Martillero designado y Acuerdos, que filtran la lista al tocarlas
-  assert.deepEqual(await page.locator('#stats .stat span').allTextContents(), ['Casillero', 'A despacho', 'Martillero designado', 'Acuerdos']);
+  assert.deepEqual(await page.locator('#stats .stat span').allTextContents(), ['En trámite', 'Martillero designado', 'Acuerdos', 'Archivadas']);
   const n = async (k) => Number(await page.textContent(`#stats .stat[data-q="${k}"] b`));
-  for (const k of ['u:Casillero', 'u:A despacho', 'mart', 'acu']) {
+  for (const k of ['tram', 'mart', 'acu', 'arch']) {
     await page.click(`#stats .stat[data-q="${k}"]`);
     assert.equal(await page.locator('#main .causa').count(), await n(k), k + ': la lista tiene tantas como dice la tarjeta');
     await page.click(`#stats .stat[data-q="${k}"]`); // tocarla de nuevo saca el filtro
@@ -130,22 +132,6 @@ test('listado: abre en Casillero (sin las de acuerdo) y, sin filtro, todas menos
   assert.match(await page.locator('#main .causa[data-id="1004"] .causa-prox').textContent(), /Próxima acción\s*Enviar cédulas/);
   assert.equal(await page.locator('#main .causa[data-id="1002"] .causa-prox').count(), 0, 'sin próxima acción, no hay renglón');
   assert.equal((await page.locator('#main .causa[data-id="1002"] [data-lista]').allTextContents()).join('|'), 'Acción cautelar');
-});
-
-test('pasar a despacho / a casillero: un toque en la tarjeta o en la ficha, se guarda solo', async () => {
-  const ubi = () => sql(`select ubicacion from public.causas where expte='1004'`);
-  await sinFiltro(page);
-  await fila(page, '1004').locator('[data-mover]').click(); await toast(page, 'pasó a despacho');
-  assert.equal(ubi(), 'A despacho');
-  assert.equal(await page.locator('.panel').count(), 0, 'no abre la ficha');
-  await abrir(page, '1004');
-  await page.fill('#h_texto', 'sin guardar');
-  await page.click('.panel [data-mover]'); await toast(page, 'pasó a casillero');
-  assert.equal(ubi(), 'Casillero');
-  assert.equal(await page.inputValue('#c_ubicacion'), 'Casillero');
-  assert.equal(await page.inputValue('#h_texto'), 'sin guardar', 'lo escrito en la ficha no se pierde');
-  await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
-  assert.equal(ubi(), 'Casillero');
 });
 
 test('inicio: nombre, frase con busto, acciones rápidas y las fotos; la app abre siempre ahí', async () => {
@@ -210,8 +196,8 @@ test('nueva causa: validaciones, alta y autoría', async () => {
   await page.fill('#c_expte', '2001'); await page.fill('#c_nom', '2');
   await page.fill('#c_proxima', 'Notificar'); await page.fill('#c_vence', dia(10));
   // una causa nueva arranca en la primera etapa, en el casillero, sin cautelar y en trámite
-  assert.deepEqual([await page.inputValue('#c_ubicacion'), await page.inputValue('#c_estado'), await page.inputValue('#c_cautelar'), await page.inputValue('#c_situacion')],
-    ['Casillero', '0. Iniciamos', 'Sin Cautelar', 'En trámite']);
+  assert.deepEqual([await page.inputValue('#c_estado'), await page.inputValue('#c_cautelar'), await page.inputValue('#c_situacion')],
+    ['0. Iniciamos', 'Sin Cautelar', 'En trámite']);
   await seccion(page, 'datos');
   await page.selectOption('#c_cautelar', 'Embargo de sueldo');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Causa creada'); await cerrado(page);
@@ -275,11 +261,10 @@ test('ficha: registrar movimientos actualiza la última acción', async () => {
   await seccion(page, 'datos');
   await page.selectOption('#c_estado', '5. Martillero Designado');
   await seccion(page, 'datos');
-  await page.selectOption('#c_ubicacion', 'Casillero');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
   assert.match(await fila(page, '1002').textContent(), /Oficio diligenciado/);
   assert.equal(sql(`select concat_ws('|', ultima, fecha, estado, ubicacion, jsonb_array_length(historial)) from public.causas where expte='1002'`),
-    `Oficio diligenciado|${dia(-3)}|5. Martillero Designado|Casillero|2`);
+    `Oficio diligenciado|${dia(-3)}|5. Martillero Designado|A despacho|2`);
   // la base firma cada movimiento nuevo con quien lo anotó, y la ficha lo muestra con su tipo
   assert.equal(sql(`select count(*) filter (where h->>'autor' = gestor.autor_de_prueba) from public.causas, jsonb_array_elements(historial) h where expte='1002'`.replace('gestor.autor_de_prueba', `(select coalesce(nullif(nombre, ''), email) from gestor.miembros where email = '${EMAIL}')`)), '2');
   await abrir(page, '1002');
@@ -677,7 +662,6 @@ test('acuerdos en el celular: la lista plegada y el desarrollo entran en la pant
 test('lo que actualiza Claude aparece solo, sin recargar', async () => {
   sql(`select gestor.presentacion('1004', 'Solicita se libre oficio')`);
   await page.waitForFunction(() => /Solicita se libre oficio/.test(document.querySelector('#main .causa[data-id="1004"]')?.textContent || ''), null, { timeout: 10000 });
-  assert.match(await fila(page, '1004').textContent(), /A despacho/);
 });
 
 test('si Claude cambia una causa que tengo abierta: aviso, y al guardar elijo qué hacer', async () => {
@@ -973,7 +957,7 @@ test('chat: un escrito para el SAC queda en borrador hasta tocar Agendar, con lo
   sql(`select gestor.agenda_presentada((select id from public.agenda))`);
   await page.waitForFunction(() => /Presentado en el SAC/.test(document.querySelector('#agendaFicha')?.textContent || ''), null, { timeout: 8000 });
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => /A despacho/.test(document.querySelector('#main .causa[data-id="1001"]')?.textContent || ''));
+  await page.waitForFunction(() => /Solicita/.test(document.querySelector('#main .causa[data-id="1001"] .causa-ult')?.textContent || ''));
   assert.equal(sql(`select proxima from public.causas where expte='1001'`), '');
 });
 
@@ -1343,20 +1327,15 @@ test('ubicación, estado, etiqueta cautelar y situación: se ven, se guardan, y 
     commit;`);
   await page.waitForFunction(() => /5\. Martillero Designado/.test(document.querySelector('#main .causa[data-id="1002"]')?.textContent || ''), null, { timeout: 8000 });
   await page.waitForFunction(() => !document.querySelector('#main .causa[data-id="1001"] .tag.etapa'), null, { timeout: 8000 });
-  // en el listado: la ubicación en su columna; la etapa y la cautelar como etiquetas debajo de la carátula (sin cautelar, ninguna)
-  assert.deepEqual(await fila(page, '1002').locator('.pill').allTextContents(), ['A despacho']);
+  // en el listado: la etapa y la cautelar como etiquetas debajo de la carátula (sin cautelar, ninguna)
   assert.deepEqual((await fila(page, '1002').locator('.tag').allTextContents()).slice(0, 2), ['5. Martillero Designado', 'Vehículo secuestrado']);
-  assert.equal(await fila(page, '1002').getAttribute('data-ub'), 'A despacho');
   assert.ok(!(await fila(page, '1001').locator('.tag').allTextContents()).some((t) => /cautelar|trámite/i.test(t)));
   // la ficha: un desplegable por dato, con sus valores fijos
   await abrir(page, '1001');
-  assert.deepEqual(await page.locator('#c_ubicacion option').allTextContents(), ['Casillero', 'A despacho']);
   assert.deepEqual(await page.locator('#c_estado option').allTextContents(), ['(sin estado)', ...ESTADOS]);
   assert.deepEqual(await page.locator('#c_cautelar option').allTextContents(), ['Sin Cautelar', 'Embargo de sueldo', 'Vehículo secuestrado']);
   assert.deepEqual(await page.locator('#c_situacion option').allTextContents(), ['En trámite', 'Acuerdo', 'Archivada']);
   assert.equal(await page.locator('.panel .chip').count(), 0, 'ya no hay etiquetas sueltas');
-  await seccion(page, 'datos');
-  await page.selectOption('#c_ubicacion', 'A despacho');
   await seccion(page, 'datos');
   await page.selectOption('#c_estado', '1.2 Contestación');
   await seccion(page, 'datos');
@@ -1364,7 +1343,7 @@ test('ubicación, estado, etiqueta cautelar y situación: se ven, se guardan, y 
   await seccion(page, 'datos');
   await page.selectOption('#c_situacion', 'Archivada');
   await page.click('.ppie [data-act=save]'); await toast(page, 'Cambios guardados'); await cerrado(page);
-  assert.equal(sql(`select concat_ws('|', ubicacion, estado, cautelar, situacion, actualizado_por) from public.causas where expte = '1001'`), 'A despacho|1.2 Contestación|Embargo de sueldo|Archivada|Emi');
+  assert.equal(sql(`select concat_ws('|', ubicacion, estado, cautelar, situacion, actualizado_por) from public.causas where expte = '1001'`), 'A despacho|1.2 Contestación|Embargo de sueldo|Archivada|Emi'); // la ubicación guardada queda como estaba
   // archivada: sale del listado
   await page.waitForFunction(() => !document.querySelector('#main .causa[data-id="1001"]'), null, { timeout: 8000 });
   sql(`begin; select set_config('gestor.autor', 'Semilla', true); update public.causas set situacion = 'En trámite' where expte = '1001'; commit;`);

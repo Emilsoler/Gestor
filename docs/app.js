@@ -14,9 +14,8 @@ import { MODELOS, ACCIONES, CAMPOS_OFICIO, esModeloOficio, rellenar, htmlOficio,
 const VERSION = '1.15.0';
 
 // Cuatro datos de cada causa, con valores fijos: los mismos que acepta la base (supabase/migrations/0007).
-const UBICACIONES = ['Casillero', 'A despacho'];
-// Causas abre en lo que está en el casillero (lo que hay que mirar primero); las de acuerdo van en su tarjeta.
-const TAG_INICIAL = 'u:Casillero';
+// Causas abre en lo que está en trámite; las de acuerdo y las archivadas van cada una en su tarjeta.
+const TARJETA_INICIAL = 'tram';
 const ESTADO_MARTILLERO = '5. Martillero Designado'; // la tarjeta «Martillero designado» agrupa las causas en esa etapa
 const ESTADOS = ['0. Iniciamos', '1.1 Demanda', '1.2 Contestación', '2. No oposición de excepciones', '3. Sentencia', '4. Ejecución de Sentencia', '5. Martillero Designado'];
 const CAUTELARES = ['Sin Cautelar', 'Embargo de sueldo', 'Vehículo secuestrado'];
@@ -45,7 +44,7 @@ const DEM_VACIA = () => ({ modo: '', archivos: [], mora: '' }); // «Hacer deman
 
 const S = {
   pantalla: 'arranque',
-  q: '', estado: '', nom: '', tag: TAG_INICIAL, quick: '', arch: false, view: 'inicio', sort: { k: 'dias', dir: -1 },
+  q: '', estado: '', nom: '', tag: '', quick: TARJETA_INICIAL, view: 'inicio', sort: { k: 'dias', dir: -1 },
   dem: DEM_VACIA(),
   open: null, isNew: false, confirmDel: false, choque: null, // ficha abierta
   sec: '', // la sección de la ficha que está abierta desde la botonera ('' ninguna)
@@ -83,13 +82,10 @@ const titulo = (c) => c.demandado || c.actor || '(sin carátula)';
 const partes = (c) => (c.actor && !c.demandado ? c.actor : `${c.actor || 'AMB'} c/ ${c.demandado || '…'}`);
 const bajada = (c) => (c.demandado ? `${c.actor || ''} c/ … ${c.tipo || ''}` : c.tipo || '');
 const caratula = (c) => `${partes(c)}${c.tipo ? ' – ' + c.tipo : ''}`;
-const uClass = (u) => (u === 'Casillero' ? 's-casillero' : u === 'A despacho' ? 's-despacho' : '');
 // El botón para pasar el expediente al otro lugar con un toque; dice adónde lo manda.
-const moverHtml = (c) => { const a = c.ubicacion === 'A despacho' ? 'Casillero' : 'A despacho'; return `<button type="button" class="btn small mover ${uClass(a)}" data-mover="${a}" data-id="${esc(c.expte)}">${a === 'Casillero' ? 'Pasar a casillero' : 'Pasar a despacho'}</button>`; };
 // La etapa, por tramos: en discusión (1.1 a 2) ámbar, con sentencia (3 y 4) verde, martillero designado (5) coral.
 const eClass = (e) => { const n = parseFloat(e); return !(n >= 1) ? '' : n < 3 ? 's-notificando' : n < 5 ? 's-sentencia' : 's-subasta'; };
 const CAUTELAR_CLASE = { 'Embargo de sueldo': 't-emb', 'Vehículo secuestrado': 't-sec' };
-const ubiHtml = (c) => (c.ubicacion ? `<span class="pill ${uClass(c.ubicacion)}">${esc(c.ubicacion)}</span>` : '');
 // La etapa va como etiqueta, debajo de la carátula: una columna más no entra en la pantalla de una notebook.
 const etapaHtml = (c) => (c.estado ? `<span class="tag etapa ${eClass(c.estado)}">${esc(c.estado)}</span>` : '');
 const movil = window.matchMedia('(max-width: 720px)');
@@ -226,36 +222,37 @@ async function reintentar(boton) {
 
 // ───────────────────────── Listado ─────────────────────────
 
-// Filtros rápidos: u: ubicación (se eligen con las tarjetas del resumen), c: etiqueta cautelar (estas fichas).
+// Filtros rápidos por etiqueta cautelar.
 const CHIPS = [{ k: 'c:Embargo de sueldo', l: 'Embargos de sueldo' }, { k: 'c:Vehículo secuestrado', l: 'Vehículos secuestrados' }];
-function chipMatch(c, k) { const v = k.slice(2); return (k[0] === 'u' ? c.ubicacion : c.cautelar) === v; }
+function chipMatch(c, k) { return c.cautelar === k.slice(2); }
 
 function filtered() {
   const q = S.q.trim().toLowerCase();
   const r = D.causas.filter((c) => {
-    if (q) { const h = [c.actor, c.demandado, c.tipo, c.expte, c.ultima, c.proxima, c.oficina, c.notas, c.ubicacion, c.estado, c.cautelar].join(' ').toLowerCase(); if (!h.includes(q)) return false; }
-    // Las tarjetas de abajo del buscador: Casillero / A despacho (ubicación) o Acuerdos (situación).
-    if (S.tag.startsWith('u:') && (isArch(c) || isAcu(c) || c.ubicacion !== S.tag.slice(2) || c.estado === ESTADO_MARTILLERO)) return false; // con martillero designado van solo en su tarjeta, no en Casillero ni en A despacho
-    if (S.quick === 'acu' && !isAcu(c)) return false;
-    if (S.quick === 'mart' && (isAcu(c) || c.estado !== ESTADO_MARTILLERO)) return false;
+    if (q) { const h = [c.actor, c.demandado, c.tipo, c.expte, c.ultima, c.proxima, c.oficina, c.notas, c.estado, c.cautelar].join(' ').toLowerCase(); return h.includes(q); } // buscando, no importa qué tarjeta esté elegida
+    // Cada tarjeta de arriba muestra lo suyo; con martillero designado van solo en la suya, no en «En trámite».
+    if (S.quick === 'arch') return isArch(c);
+    if (isArch(c)) return false;
+    if (S.quick === 'acu') return isAcu(c);
+    if (S.quick === 'tram') return !isAcu(c) && c.estado !== ESTADO_MARTILLERO;
+    if (S.quick === 'mart') return !isAcu(c) && c.estado === ESTADO_MARTILLERO;
     return true;
   });
   const { k, dir } = S.sort;
   const val = (c) => (k === 'dias' ? (days(c.fecha) ?? 99999) : k === 'vence' ? (c.proxima && c.vence) || '9999' : k === 'nom' ? Number(c.nom) || 0 : k === 'demandado' ? titulo(c).toLowerCase() : String(c[k] || '').toLowerCase());
   r.sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
-  // Las archivadas no se ven en el listado: están en su propia tarjeta («Archivadas»), que las abre aparte.
-  return r.filter((c) => isArch(c) === S.arch);
+  return r;
 }
 
 function renderStats() {
   const vivas = D.causas.filter((c) => !isArch(c) && !isAcu(c));
   const items = [
-    { id: 'u:Casillero', n: vivas.filter((c) => c.ubicacion === 'Casillero' && c.estado !== ESTADO_MARTILLERO).length, l: 'Casillero' },
-    { id: 'u:A despacho', n: vivas.filter((c) => c.ubicacion === 'A despacho' && c.estado !== ESTADO_MARTILLERO).length, l: 'A despacho' },
+    { id: 'tram', n: vivas.filter((c) => c.estado !== ESTADO_MARTILLERO).length, l: 'En trámite' },
     { id: 'mart', n: vivas.filter((c) => c.estado === ESTADO_MARTILLERO).length, l: 'Martillero designado' },
-    { id: 'acu', n: D.causas.filter(isAcu).length, l: 'Acuerdos' }];
-  // Casillero y A despacho filtran por la ubicación; las otras, por la situación de la causa.
-  const puesta = (id) => (id.startsWith('u:') ? S.tag === id : S.quick === id);
+    { id: 'acu', n: D.causas.filter(isAcu).length, l: 'Acuerdos' },
+    { id: 'arch', n: D.causas.filter(isArch).length, l: 'Archivadas' }];
+  // Mientras se busca, la lista sale de todas las causas: no queda ninguna tarjeta marcada.
+  const puesta = (id) => !S.q.trim() && S.quick === id;
   $('#stats').innerHTML = items.map((i) => `<button class="stat ${i.cls || ''}" data-q="${esc(i.id)}" aria-pressed="${puesta(i.id)}"><b>${i.n}</b><span>${i.l}</span></button>`).join('');
 }
 
@@ -308,16 +305,16 @@ const juzgado = (c) => (c.nom ? `Juzg. ${c.nom}° Nom.${c.oficina ? ' ' + c.ofic
 function renderCausas(rows) {
   return `<div class="causas">` + rows.map((c) => {
     const n = days(c.fecha), id = esc(c.expte), j = juzgado(c);
-    return `<article class="causa" data-id="${id}" data-ub="${esc(c.ubicacion || '')}">
+    return `<article class="causa" data-id="${id}">
     <div class="causa-info">
       <h3>${esc(titulo(c))}</h3>
       <div class="causa-linea"><b class="mono">Expte. N° ${esc(expteTxt(c.expte))}</b>${j ? ' · ' + esc(j) : ''}</div>
       <div class="causa-ult">${c.ultima ? `<time>${fmt(c.fecha)}</time><span>${esc(c.ultima)}</span>` : '<span class="hint">Sin acción cargada</span>'}${n === null ? '<small class="age old">sin fecha</small>' : `<small class="age ${n > STALE ? 'old' : ''}">hace ${n} d</small>`}</div>
       ${c.proxima && c.proxima.trim() ? `<div class="causa-prox"><b>Próxima acción</b><span>${esc(c.proxima)}</span>${c.vence ? `<small>${esc(fmt(c.vence))}</small>` : ''}</div>` : ''}
       ${docsLinea(c)}
-      ${tagsHtml(c, ubiHtml(c) + etapaHtml(c))}
+      ${tagsHtml(c, etapaHtml(c))}
     </div>
-    <div class="causa-acc">${isArch(c) ? '' : moverHtml(c)}<button class="btn small" data-lista="cautelar" data-id="${id}">Acción cautelar</button></div>
+    <div class="causa-acc"><button class="btn small" data-lista="cautelar" data-id="${id}">Acción cautelar</button></div>
   </article>`;
   }).join('') + `</div>`;
 }
@@ -504,7 +501,7 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-jueces="
 
 function irA(v) {
   if (v === 'plantillas') { abrirPlantillas(); return; }
-  S.view = v; S.q = ''; S.tag = TAG_INICIAL; S.quick = ''; S.arch = false; $('#q').value = '';
+  S.view = v; S.q = ''; S.tag = ''; S.quick = TARJETA_INICIAL; $('#q').value = '';
   render(); window.scrollTo(0, 0);
 }
 function accionInicio(k) {
@@ -520,7 +517,7 @@ function dibujar() {
   const main = $('#main'), v = S.view, isAc = v === 'acuerdos', isAg = v === 'agenda', conBuscador = v === 'lista' || isAg || isAc || v === 'liq' || v === 'jueces';
   // Sin filtros ni resumen: el listado muestra todas las causas.
   ['#chips', '#btnFiltros', '#filtros'].forEach((k) => { $(k).hidden = true; });
-  $('#stats').hidden = v !== 'lista'; // solo en Causas: Casillero, A despacho y Acuerdos, debajo del buscador
+  $('#stats').hidden = v !== 'lista'; // solo en Causas, debajo del buscador
   $('#fabNew').hidden = v !== 'lista';
   $('#toolbar').hidden = !conBuscador;
   const banda = BANDAS[v];
@@ -554,13 +551,11 @@ function dibujar() {
   } else if (!D.causas.length) {
     main.innerHTML = `<div class="empty"><b>Todavía no hay causas cargadas</b>Usá “+ Nueva causa” para agregar la primera.</div>`; subtitulo('0 causas');
   } else {
-    const rows = filtered(), nArch = D.causas.filter(isArch).length;
-    subtitulo(`${rows.length} ${S.arch ? (rows.length === 1 ? 'causa archivada' : 'causas archivadas') : (rows.length === 1 ? 'causa' : 'causas')}`);
-    const vacio = S.arch && !S.q.trim() ? '<div class="empty"><b>No hay causas archivadas</b></div>' : '<div class="empty"><b>Ninguna causa coincide con la búsqueda</b>Probá con otra palabra.</div>';
-    const tarjeta = S.arch
-      ? '<button type="button" class="causa-arch" data-arch="0"><b>← Volver a las causas</b></button>'
-      : (nArch ? `<button type="button" class="causa-arch" data-arch="1"><b>Archivadas</b><span>${nArch}</span></button>` : '');
-    main.innerHTML = (S.arch ? tarjeta : '') + (rows.length ? renderCausas(rows) : vacio) + (S.arch ? '' : tarjeta);
+    const rows = filtered(), buscando = !!S.q.trim();
+    const tipo = buscando ? ['causa encontrada', 'causas encontradas'] : S.quick === 'arch' ? ['causa archivada', 'causas archivadas'] : ['causa', 'causas'];
+    subtitulo(`${rows.length} ${tipo[rows.length === 1 ? 0 : 1]}`);
+    const vacio = buscando ? '<div class="empty"><b>Ninguna causa coincide con la búsqueda</b>Probá con otra palabra.</div>' : '<div class="empty"><b>No hay causas en esta tarjeta</b></div>';
+    main.innerHTML = rows.length ? renderCausas(rows) : vacio;
   }
   for (const [id, vista] of [['#vInicio', 'inicio'], ['#vLista', 'lista'], ['#vAgenda', 'agenda'], ['#vAcuerdos', 'acuerdos'], ['#vJuris', 'juris']]) $(id).setAttribute('aria-pressed', v === vista);
 }
@@ -606,30 +601,8 @@ async function quickDone(id) {
   const o = D.causas.find((c) => c.expte === id); if (!o) return;
   const c = copia(o); if (!applyDone(c)) return;
   try {
-    // Al darla por realizada, el expediente pasó a despacho: la ubicación cambia sola.
-    const r = await actualizarCausa(id, o.rev, { historial: c.historial, ultima: c.ultima, fecha: c.fecha, proxima: '', vence: '', ubicacion: 'A despacho' });
-    toast(r.conflicto ? 'La causa cambió recién. Revisala y probá de nuevo' : 'Acción realizada: quedó en los movimientos y la causa pasó a A despacho');
-  } catch (e) { toast(mensaje(e)); }
-}
-
-/** Cambia solo la ubicación y la guarda en el momento. Lo que se esté escribiendo en la ficha abierta no se toca. */
-async function mover(id, destino) {
-  const abierta = S.open && !S.isNew && S.open.expte === id ? S.open : null;
-  const o = abierta || D.causas.find((c) => c.expte === id); if (!o) return;
-  try {
-    const r = await actualizarCausa(id, o.rev, { ubicacion: destino });
-    if (r.conflicto) {
-      if (abierta && S.open === abierta) { S.choque = { actual: r.actual }; rerenderDrawer(); $('.panel').scrollTop = 0; }
-      toast('La causa cambió recién. Revisala y probá de nuevo'); return;
-    }
-    if (abierta && S.open === abierta) {
-      Object.assign(abierta, { ubicacion: destino, rev: r.fila.rev, actualizado: r.fila.actualizado, actualizado_por: r.fila.actualizado_por });
-      if (S.base) S.base.ubicacion = destino;
-      const sel = $('#c_ubicacion'); if (sel) sel.value = destino; // si no, «Guardar cambios» la volvería atrás
-      const m = $('#mover'); if (m) m.innerHTML = ubiHtml(abierta) + moverHtml(abierta);
-      const n = $('#nota'); if (n) n.innerHTML = notaHtml();
-    }
-    toast(`${titulo(o)} pasó a ${destino === 'Casillero' ? 'casillero' : 'despacho'}`);
+    const r = await actualizarCausa(id, o.rev, { historial: c.historial, ultima: c.ultima, fecha: c.fecha, proxima: '', vence: '' });
+    toast(r.conflicto ? 'La causa cambió recién. Revisala y probá de nuevo' : 'Acción realizada: quedó en los movimientos');
   } catch (e) { toast(mensaje(e)); }
 }
 
@@ -1278,7 +1251,6 @@ function renderDrawer(entra = false) {
    <label class="f">N° de expediente<input id="c_expte" inputmode="numeric" value="${esc(esPend(c.expte) ? c.expteNuevo || '' : c.expte)}" ${S.isNew || esPend(c.expte) ? 'placeholder="pendiente"' : 'readonly'}></label>${!S.isNew && esPend(c.expte) ? '<div class="f"><button class="btn small" data-act="asignar-expte">Asignar este N° de expediente</button></div>' : ''}
    <label class="f">Nominación<input id="c_nom" value="${esc(c.nom)}" ${esPend(c.expte) ? 'placeholder="pendiente"' : ''}></label>
    <label class="f">Oficina / juzgado<input id="c_oficina" list="oficinas" value="${esc(c.oficina)}"></label>
-   <label class="f">Ubicación${selector('c_ubicacion', UBICACIONES, c.ubicacion)}</label>
    <label class="f">Estado${selector('c_estado', ESTADOS, c.estado, '(sin estado)')}</label>
    <label class="f">Etiqueta Cautelar${selector('c_cautelar', CAUTELARES, c.cautelar)}</label>
    <label class="f">Situación${selector('c_situacion', SITUACIONES, c.situacion)}</label>
@@ -1297,7 +1269,6 @@ function renderDrawer(entra = false) {
   d.innerHTML = `<div class="scrim" data-act="close"></div><aside class="panel${entra ? ' entra' : ''}${S.maxi ? ' max' : ''}" role="dialog" aria-modal="true" aria-label="Ficha de la causa">
   <div class="phead"><div><div class="hint">${S.isNew ? 'Nueva causa' : 'Expte. ' + esc(expteTxt(c.expte)) + meta}${!S.isNew && c.deudor ? ` · <a href="cobranzas/#deudor=${esc(c.deudor)}" target="_blank" rel="noopener">Ver en Cobranzas</a>` : ''}</div><h2>${esc(S.isNew && !c.demandado ? 'Nueva causa' : caratula(c))}</h2></div><div class="btns"><button class="btn small" data-act="maxi" aria-pressed="${!!S.maxi}">${S.maxi ? 'Restaurar' : 'Maximizar'}</button><button class="btn small" data-act="close">Cerrar</button></div></div>
   <div id="nota">${notaHtml()}</div>
-  ${S.isNew || isArch(c) ? '' : `<div id="mover" class="mover-fila">${ubiHtml(c)}${moverHtml(c)}</div>`}
 
   ${S.isNew ? `${demandaHtml()}
   ${datos}
@@ -1467,7 +1438,7 @@ function readForm() {
   guardarFormsAcu(); // el acuerdo que se esté cargando en la ficha
   const c = S.open;
   const mora = $('#dem_mora'); if (mora) S.dem.mora = mora.value.trim();
-  ['actor', 'demandado', 'tipo', 'nom', 'oficina', 'ubicacion', 'estado', 'cautelar', 'situacion', 'proxima', 'vence', 'notas'].forEach((k) => { const el = $('#c_' + k); if (el) c[k] = el.value.trim(); });
+  ['actor', 'demandado', 'tipo', 'nom', 'oficina', 'estado', 'cautelar', 'situacion', 'proxima', 'vence', 'notas'].forEach((k) => { const el = $('#c_' + k); if (el) c[k] = el.value.trim(); });
   // `expte` es la clave con la que se guarda: en una causa ya creada, el número que se escribe va aparte hasta que la base lo acepta.
   const ex = $('#c_expte');
   if (ex && S.isNew) c.expte = ex.value.trim();
@@ -1987,7 +1958,7 @@ function tarjetaAgenda(a, donde) {
      <div class="agfecha"><label class="f">Agendarlo para el<input type="date" id="${id('f')}" value="${esc(a.fecha)}" min="${iso(today())}"></label><button class="btn" data-ag="ahora" data-id="${k}" data-donde="${donde}">Ahora</button></div>
      ${a.realizar ? `<label class="chk"><input type="checkbox" id="${id('r')}" checked><span>Al presentarlo, dar por realizada la próxima acción: <b>${esc(a.realizar)}</b></span></label>` : ''}
      ${(a.avisos || []).map((t) => `<p class="sucio m0">${esc(t)}</p>`).join('')}
-     <p class="hint m0">Con “Ahora” se abre la tarea de Claude: tocá “Ejecutar ahora” y Claude lo presenta en el SAC con tu Chrome, donde tenés abierta la sesión, y deja la causa “A despacho”. Con “Agendar” queda en la agenda para ese día, pero no se presenta solo.</p>
+     <p class="hint m0">Con “Ahora” se abre la tarea de Claude: tocá “Ejecutar ahora” y Claude lo presenta en el SAC con tu Chrome, donde tenés abierta la sesión. Con “Agendar” queda en la agenda para ese día, pero no se presenta solo.</p>
      <div class="actions"><button class="btn small primary" data-ag="agendar" data-id="${k}" data-donde="${donde}">Agendar</button><button class="btn small" data-ag="descartar" data-id="${k}" data-donde="${donde}">Descartar</button></div>
     </div>`;
   }
@@ -2159,7 +2130,7 @@ function enriquecer(t) {
 }
 
 function bienvenidaHtml() {
-  const ejemplos = ['¿Qué tengo pendiente esta semana?', '¿Qué causas están a despacho?', 'Presentá la aprobación de planilla en la causa … el día … y marcá la acción como realizada'];
+  const ejemplos = ['¿Qué tengo pendiente esta semana?', '¿Qué causas están en trámite?', 'Presentá la aprobación de planilla en la causa … el día … y marcá la acción como realizada'];
   return `<div class="bienvenida">
    <p class="m0"><b>Pedile a Claude lo que necesites del gestor.</b> Lee y actualiza las causas, te dice qué hay pendiente y deja escritos de la biblioteca listos para presentar en el SAC.</p>
    <div class="sugerencias">${ejemplos.map((e) => `<button class="chip" data-chat="ejemplo">${esc(e)}</button>`).join('')}</div>
@@ -2324,9 +2295,9 @@ async function menuAct(b) {
 function abrirPlantillas() { S.open = null; S.clave = false; S.tpl = true; S.tplVer = {}; renderTpl(true); } // siempre se abre con los textos plegados
 
 function exportar() {
-  const cols = ['Actor', 'Demandado', 'Tipo', 'Expediente', 'Nominación', 'Oficina', 'Ubicación', 'Estado', 'Etiqueta Cautelar', 'Situación', 'Última acción', 'Fecha última acción', 'Próxima acción', 'Vence', 'Notas', 'Capital reclamado', 'Intereses', 'Total reclamado'];
+  const cols = ['Actor', 'Demandado', 'Tipo', 'Expediente', 'Nominación', 'Oficina', 'Estado', 'Etiqueta Cautelar', 'Situación', 'Última acción', 'Fecha última acción', 'Próxima acción', 'Vence', 'Notas', 'Capital reclamado', 'Intereses', 'Total reclamado'];
   const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const csv = '\ufeff' + cols.join(';') + '\n' + filtered().map((c) => [c.actor, c.demandado, c.tipo, c.expte, c.nom, c.oficina, c.ubicacion, c.estado, c.cautelar, c.situacion, c.ultima, c.fecha, c.proxima, c.vence, c.notas, ...(() => { const k = reclamo(c); return [k.capital, k.interes, k.total]; })()].map(q).join(';')).join('\n');
+  const csv = '\ufeff' + cols.join(';') + '\n' + filtered().map((c) => [c.actor, c.demandado, c.tipo, c.expte, c.nom, c.oficina, c.estado, c.cautelar, c.situacion, c.ultima, c.fecha, c.proxima, c.vence, c.notas, ...(() => { const k = reclamo(c); return [k.capital, k.interes, k.total]; })()].map(q).join(';')).join('\n');
   try {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `juicios-${iso(today())}.csv` });
@@ -2360,18 +2331,13 @@ document.addEventListener('click', async (e) => {
   const ag = e.target.closest('[data-ag]'); if (ag) { await unaVez(ag, agAct); return; }
   const tp = e.target.closest('[data-tp]'); if (tp) { await unaVez(tp, tplAct); return; }
   const acb = e.target.closest('[data-ac]'); if (acb) { await unaVez(acb, acAct); return; }
-  const ar = e.target.closest('[data-arch]'); if (ar) { S.arch = ar.dataset.arch === '1'; S.q = ''; $('#q').value = ''; render(); window.scrollTo(0, 0); return; }
   const st = e.target.closest('.stat');
-  if (st) {
-    const q = st.dataset.q;
-    if (q.startsWith('u:')) { S.tag = S.tag === q ? '' : q; S.quick = ''; } // ubicación
-    else { S.quick = S.quick === q ? '' : q; if (S.tag.startsWith('u:')) S.tag = ''; }
+  if (st) { // tocar la elegida de nuevo la suelta (se ven todas); si se estaba buscando, se borra la búsqueda
+    S.quick = !S.q.trim() && S.quick === st.dataset.q ? '' : st.dataset.q; S.q = ''; $('#q').value = '';
     render(); return;
   }
   const ch = e.target.closest('#chips .chip'); if (ch) { S.tag = ch.dataset.t; render(); return; }
   const dn = e.target.closest('[data-done]'); if (dn) { e.stopPropagation(); await unaVez(dn, (b) => quickDone(b.dataset.done)); return; }
-  const mv = e.target.closest('[data-mover]');
-  if (mv) { e.stopPropagation(); await unaVez(mv, (b) => mover(b.dataset.id, b.dataset.mover)); return; }
   const li = e.target.closest('[data-lista]'); // el botón de acción cautelar de cada causa del listado
   if (li) { e.stopPropagation(); openCausa(li.dataset.id); if (li.dataset.lista === 'cautelar') abrirCautelar(''); return; }
   const row = e.target.closest('#main .causa[data-id], #main .fila[data-id]'); if (row) { openCausa(row.dataset.id); return; }
