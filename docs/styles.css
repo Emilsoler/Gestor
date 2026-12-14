@@ -775,3 +775,31 @@ body:has(#drawer:not([hidden])) #btnChat,body:has(#drawer:not([hidden])) .fab,bo
 .dem-lista{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}
 .dem-lista li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border:1px solid var(--line-soft);border-radius:10px;background:var(--surface);font-size:13px}
 .dem-lista li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ───── Cuenta de la causa (cuenta.js) ───── */
+.ct{background:#10231f;color:#10231f;border-radius:var(--r-s);padding:14px}
+.ct p,.ct h3{margin:0}
+.ct-reloj{color:#f5ecd7;border:1px solid #c9a24b;border-radius:10px;padding:8px 14px;margin-bottom:14px;text-align:right}
+.ct-reloj b{display:block;font:700 26px Georgia,serif;color:#e8c872}.ct-urge{background:#b23a48}
+.ct-titulo{font:800 clamp(24px,6vw,40px)/1.1 Georgia,serif;letter-spacing:.04em;color:#e8c872;margin:28px 0 12px;border-bottom:2px solid #c9a24b;padding-bottom:6px}
+.ct-grilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ct-rub,.ct-emb,.ct-final,.ct-op,.ct-tabla,.ct-datos{background:#f7f0de;border-radius:14px}
+.ct-rub{padding:16px;border-top:10px solid var(--c)}.ct-cap{--c:#b23a48}.ct-gas{--c:#2a7f62}.ct-hon{--c:#3d5a99}
+.ct-rub h3{font:800 24px Georgia,serif;color:var(--c);margin-bottom:8px}
+.ct-linea{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.ct-det{font-size:12px;opacity:.7}.ct-det>span:first-child{text-transform:capitalize}
+.ct-barra{width:100%;height:12px;display:block;margin:8px 0 12px}.ct-fondo{fill:#ded3b8}.ct-lleno{fill:var(--c)}.ct-oro{fill:#c9a24b}
+.ct-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ct-dos div{background:#fffaf0;border-radius:8px;padding:8px}
+.ct-dos span,.ct-saldo span{display:block;font-size:12px;text-transform:uppercase;opacity:.65}
+.ct-saldo{margin-top:10px;border-top:2px dashed #b8a97f;padding-top:8px}.ct-saldo strong{font:800 28px Georgia,serif;color:var(--c)}.ct-saldo small{display:block;opacity:.7}
+.ct-op{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:10px}.ct-fecha{padding:14px;border-right:3px dashed #10231f;min-width:120px}
+.ct-fecha b{display:block;font:700 18px Georgia,serif}.ct-fecha span{font-size:12px}.ct-cuerpo{padding:10px 14px;flex:1;min-width:190px}
+.ct-cuerpo strong,.ct-grande{font:800 24px Georgia,serif}.ct-quedan{font-weight:700;color:#1f6b53}
+.ct-sello{border:3px solid #2a7f62;color:#2a7f62;font-weight:800;padding:4px 10px;margin:8px 14px;transform:rotate(-8deg);border-radius:6px}
+.ct-pend{background:#fdf3c9}.ct-pend .ct-sello{color:#8a5a00;border-color:#8a5a00}
+.ct-emb{padding:16px;display:flex;gap:16px}.ct-emb h3{font:700 18px Georgia,serif}.ct-tanque{width:52px;min-height:130px;border:3px solid #10231f;border-radius:10px}.ct-emb .ct-fondo{fill:#fff}
+.ct-final{padding:18px}.ct-final .ct-linea{border-bottom:1px solid #d8ccaa;padding:6px 0;font-size:17px}
+.ct-alerta{margin-top:12px;background:#b23a48;color:#fff;border-radius:12px;padding:14px;text-align:center}.ct-alerta b{display:block;font:800 36px Georgia,serif}
+.ct-vacio{color:#f5ecd7}
+.ct-tabla{overflow-x:auto;padding:8px}.ct-tabla table{width:100%;border-collapse:collapse}.ct-tabla th,.ct-tabla td{padding:6px 8px;border-bottom:1px solid #d8ccaa;text-align:right;white-space:nowrap}.ct-tabla th:first-child{text-align:left}
+.ct-datos{margin-top:20px;padding:12px}.ct-datos summary{cursor:pointer;font-weight:600}.ct-marca{display:flex;align-items:center;gap:8px}
+.ct-tabla th{background:none;position:static;text-transform:none;letter-spacing:0;font-size:13px;color:inherit}

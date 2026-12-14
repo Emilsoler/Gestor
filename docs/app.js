@@ -8,6 +8,7 @@ import {
 } from './datos.js';
 import { leerArchivo, buscar as buscarJuez, htmlResultados } from './jueces.js';
 import { idNuevo, nuevaLiquidacion, cobradoRubro, totalPago, liqNormal, liqCalc, importe, pesos, enCelda, planillaExcel } from './liquidacion.js';
+import { cuentaHtml, leerCuenta } from './cuenta.js';
 import { documentos, tipoMovimiento, TIPOS_MOV } from './seguimiento.js';
 import { MODELOS, ACCIONES, CAMPOS_OFICIO, esModeloOficio, rellenar, htmlOficio, pdfOficio, enLetras, cifra, ordinal, datosDeCausa, partirDomicilio, dniOficio, nombreArchivo } from './oficio.js';
 
@@ -49,7 +50,7 @@ const S = {
   open: null, isNew: false, confirmDel: false, choque: null, // ficha abierta
   sec: '', // la sección de la ficha que está abierta desde la botonera ('' ninguna)
   fh: 'todo', // qué movimientos se ven en la ficha: todos o un tipo (TIPOS_MOV)
-  planilla: false, liqSucia: false, // la planilla de liquidación está a la vista / tiene cambios sin guardar
+  planilla: false, cuenta: false, liqSucia: false, // la planilla de liquidación está a la vista / tiene cambios sin guardar
   cau: null, // la acción cautelar que se está armando desde la ficha (ver "Acción cautelar")
   tpl: false, tpSel: '', tplDel: '', tplVer: {}, clave: false, // otros paneles (tplVer: las plantillas desplegadas)
   // Acuerdos: el formulario de uno nuevo en la vista (na) y en la ficha (naf, null si está cerrado),
@@ -614,13 +615,13 @@ function openCausa(id, pre = null, pase = null) {
   S.open = id ? copia(D.causas.find((c) => c.expte === id) || blank()) : (pre || blank());
   S.base = copia(S.open); // la causa como se abrió: para saber qué se cambió en la ficha
   S.isNew = !id; S.confirmDel = false; S.choque = null; S.tpl = false; S.clave = false; S.tpSel = ''; S.fh = 'todo';
-  S.planilla = false; S.liqSucia = false; S.cau = null; S.sec = ''; S.pase = !id && pase ? pase : null; S.dem = DEM_VACIA();
+  S.planilla = false; S.cuenta = false; S.liqSucia = false; S.cau = null; S.sec = ''; S.pase = !id && pase ? pase : null; S.dem = DEM_VACIA();
   cerrarFormsFicha();
   renderDrawer(true);
 }
 function closeDrawer() {
   S.open = null; S.tpl = false; S.clave = false; S.tpSel = ''; S.tplDel = ''; S.choque = null; S.confirmDel = false;
-  S.planilla = false; S.liqSucia = false; S.cau = null; S.pase = null; S.dem = DEM_VACIA();
+  S.planilla = false; S.cuenta = false; S.liqSucia = false; S.cau = null; S.pase = null; S.dem = DEM_VACIA();
   cerrarFormsFicha();
   $('#drawer').hidden = true; $('#drawer').innerHTML = ''; document.body.style.overflow = '';
 }
@@ -730,7 +731,7 @@ function liqHtml(c) {
    <dl class="cifras"><div><dt>Total</dt><dd>${pesos(k.tot)}</dd></div><div><dt>Cobrado</dt><dd>${pesos(k.pag)}</dd></div><div><dt>Saldo</dt><dd>${pesos(k.saldo)}</dd></div></dl>
    ${emb && k.dif < 0 ? `<p class="malo m0">Faltante sobre el embargo: ${pesos(-k.dif)}. Pedir ampliación.</p>` : ''}
    ${S.liqSucia ? '<p class="sucio m0"><b>La planilla tiene cambios sin guardar.</b> Se guardan con “Guardar cambios”.</p>' : ''}
-   <div class="liqpie"><span class="hint">${l.fecha ? 'Planilla del ' + fmt(l.fecha) + ' · ' : ''}${n ? n + (n === 1 ? ' orden de pago' : ' órdenes de pago') : 'Sin órdenes de pago'}</span><button class="btn small primary" data-act="planilla">Abrir planilla</button></div></div>`;
+   <div class="liqpie"><span class="hint">${l.fecha ? 'Planilla del ' + fmt(l.fecha) + ' · ' : ''}${n ? n + (n === 1 ? ' orden de pago' : ' órdenes de pago') : 'Sin órdenes de pago'}</span><button class="btn small" data-act="planilla">Abrir planilla</button><button class="btn small primary" data-act="cuenta">Ver cuenta</button></div></div>`;
 }
 
 function totalesHtml(l) {
@@ -755,7 +756,7 @@ function planillaHtml(c, entra) {
    <div class="btns"><button class="btn small" data-act="plexcel">Descargar en Excel</button><button class="btn small" data-act="plvolver">Volver a la ficha</button></div></div>
   <div id="nota">${notaHtml()}</div>
   <div class="sec">
-   <div class="grid2 plcampos"><label class="f">Fecha de la liquidación<input type="date" id="pl_fecha" value="${esc(l.fecha)}"></label><label class="f">Embargo trabado ($)<input id="pl_emb" value="${esc(enCelda(l.embargo))}" placeholder="0" inputmode="decimal" autocomplete="off" data-importe></label></div>
+   <div class="grid2 plcampos"><label class="f">Fecha de la liquidación<input type="date" id="pl_fecha" value="${esc(l.fecha)}"></label><label class="f">Embargo trabado ($)<input id="pl_emb" ${l.embargos?.length ? 'readonly title="Se carga en Ver cuenta" ' : ''}value="${esc(enCelda(l.embargo))}" placeholder="0" inputmode="decimal" autocomplete="off" data-importe></label></div>
    <div class="hoja" id="pl_hoja"><table class="planilla"><thead><tr><th scope="col" class="rub">Rubro</th><th scope="col">Monto</th><th scope="col">Cobrado</th><th scope="col">Saldo</th>${cab}</tr></thead>
     <tbody>${filas}</tbody>
     <tfoot><tr><th scope="row" class="rub">Total</th><td class="calc" id="pl_tm">${pesos(k.tot)}</td><td class="calc" id="pl_tc">${pesos(k.pag)}</td><td class="calc" id="pl_ts">${pesos(k.saldo)}</td>${P.map((p, j) => `<td class="calc" id="pl_t${j}">${pesos(totalPago(p))}</td>`).join('')}</tr></tfoot></table></div>
@@ -765,6 +766,15 @@ function planillaHtml(c, entra) {
   </div>
   <div class="ppie"><button class="btn primary" data-act="plsave">Guardar planilla</button><button class="btn" data-act="plvolver">Volver a la ficha</button><span class="hint">Se guarda en el gestor. El Excel es una copia para abrir, imprimir o mandar.</span></div>
   </aside>`;
+}
+
+/** La cuenta de la causa a pantalla completa (cuenta.js). */
+function cuentaPanelHtml(c, entra) {
+  return `<div class="scrim"></div><aside class="panel max plan${entra ? ' entra' : ''}" role="dialog" aria-modal="true" aria-label="Cuenta de la causa">
+  <div class="phead"><div><div class="hint">Cuenta de la causa · Expte. ${esc(c.expte)}</div><h2>${esc(caratula(c))}</h2></div>
+   <div class="btns"><button class="btn small" data-act="ctvolver">Volver a la ficha</button></div></div>
+  <div id="nota">${notaHtml()}</div>
+  <div class="sec">${cuentaHtml(c.liquidacion, iso(today()), esc, S.liqSucia)}</div></aside>`;
 }
 
 /** Pasa lo que está escrito en la planilla a la liquidación de la causa abierta. */
@@ -814,7 +824,7 @@ const CAMPOS_FICHA = ['actor', 'demandado', 'tipo', 'nom', 'oficina', 'ubicacion
  * la liquidación y nada más: lo que Claude haya cambiado en el resto de la causa se conserva.
  */
 async function guardarPlanilla(boton, forzar = false) {
-  const c = S.open; leerPlanilla(c.liquidacion);
+  const c = S.open; leerPlanilla(c.liquidacion); if (S.cuenta) leerCuenta(c.liquidacion);
   await conBoton(boton, 'Guardando…', async () => {
     try {
       const r = await actualizarCausa(c.expte, forzar ? null : c.rev, { liquidacion: c.liquidacion });
@@ -1240,6 +1250,8 @@ function renderDrawer(entra = false) {
   if (c.liquidacion) liqNormal(c.liquidacion);
   if (S.planilla && c.liquidacion) { d.innerHTML = planillaHtml(c, entra); return; }
   S.planilla = false;
+  if (S.cuenta && c.liquidacion) { d.innerHTML = cuentaPanelHtml(c, entra); return; }
+  S.cuenta = false;
   if (S.cau && !S.isNew) { d.innerHTML = cautelarHtml(c, entra); return; }
   S.cau = null;
   const hist =(c.historial || []).map((h, i) => ({ ...h, i })).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.i - a.i);
@@ -1453,6 +1465,7 @@ function readForm() {
     t.vehiculo = t.tipo === 'prenda' && g('vehiculo') ? g('vehiculo').value.trim() : (t.tipo === 'prenda' ? t.vehiculo || '' : '');
   });
   if (S.planilla && c.liquidacion) leerPlanilla(c.liquidacion);
+  if (S.cuenta && c.liquidacion) leerCuenta(c.liquidacion);
   return c;
 }
 
@@ -2358,6 +2371,9 @@ document.addEventListener('click', async (e) => {
   }
   if (act === 'plexcel') { descargarPlanilla(); return; } // antes de cualquier espera: el menú de compartir del celular lo exige
   if (act === 'planilla') { abrirPlanilla(); return; }
+  if (act === 'cuenta') { readForm(); S.cuenta = true; renderDrawer(true); $('.panel').scrollTop = 0; return; }
+  if (act === 'ctvolver') { S.cuenta = false; volverAFicha(); return; }
+  if (act === 'ctaplicar') { leerCuenta(S.open.liquidacion); S.liqSucia = true; rerenderDrawer(); return; }
   if (act === 'cautelar') { abrirCautelar(a.dataset.tipo || ''); return; }
   if (act === 'sec') {
     S.sec = S.sec === a.dataset.k ? '' : a.dataset.k;

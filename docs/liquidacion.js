@@ -34,6 +34,13 @@ export function liqNormal(l) {
   }
   l.pagos.forEach((p) => { if (!p.id) p.id = idNuevo(); p.imp = p.imp || {}; p.fecha = p.fecha || ''; p.op = p.op || ''; });
   l.rubros.forEach((r) => { r.pagado = cobradoRubro(l, r.id); });
+  // Honorarios en JUS: cada pago cancela los JUS de su día y lo que falta vale el JUS de hoy.
+  if (+l.vj) l.rubros.forEach((r) => {
+    if (!+r.jus) return;
+    const cancelados = l.pagos.reduce((a, p) => a + (+p.imp[r.id] || 0) / (+p.vj || +l.vj), 0);
+    r.monto = r2(r.pagado + Math.max(0, r.jus - cancelados) * l.vj);
+  });
+  if (l.embargos?.length) l.embargo = r2(l.embargos.reduce((a, e) => a + (+e.monto || 0), 0));
   return l;
 }
 
