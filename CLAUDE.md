@@ -120,6 +120,12 @@ Después de escribir, leer la fila y contar qué quedó. La app abierta lo muest
   del listado (sin los filtros) y filtra por deudor, demandado/actor y carátula de la causa, expediente y notas, sin
   distinguir tildes. Para cargar o cambiar uno por SQL, `insert`/`update` directo con `set_config('gestor.autor',
   'Claude', true)`, cuidando esa forma; la `situacion` de la causa (`Acuerdo`) se cambia aparte.
+- **Convenio en Word y garantía** (migración 0066, `docs/convenio.js`, modelo `docs/modelos/convenio-prendario.docx`, pedido de la persona del
+  14/12/2026): en las causas prendarias, al crear un acuerdo se descarga el «Convenio de reconocimiento de deuda y pago» con los datos de la causa y
+  las cuotas; en un acuerdo ya cargado está el botón «Convenio en Word». «+ Garantía» pide nombre, apellido, DNI y domicilio del fiador y agrega la
+  cláusula de fianza. `acuerdos.convenio` = `{g: {nombre, apellido, dni, domicilio} | null, d: {campos corregidos}}`. Los párrafos opcionales del
+  modelo llevan `[[?nombre]]` al principio. El modelo es el de la persona sin datos de ningún deudor (el repositorio es público); **la cláusula de
+  fianza y la de restitución del vehículo las redactó Claude**. Solo hay modelo de prenda. Prueba sin stack: `node --test tests/convenio.test.mjs`.
 - **Última acción**: es el movimiento de fecha más reciente (a igual fecha, el anotado después).
   Las funciones ya lo calculan; con SQL directo sobre `historial` hay que actualizar también
   `ultima` y `fecha` (`gestor.ultima_de(historial)`).

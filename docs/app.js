@@ -10,6 +10,7 @@ import { leerArchivo, buscar as buscarJuez, htmlResultados } from './jueces.js';
 import { idNuevo, nuevaLiquidacion, cobradoRubro, totalPago, liqNormal, liqCalc, importe, pesos, enCelda, planillaExcel } from './liquidacion.js';
 import { cuentaHtml, leerCuenta } from './cuenta.js';
 import { documentos, tipoMovimiento, TIPOS_MOV } from './seguimiento.js';
+import { MODELO_CONVENIO, CAMPOS_CONVENIO, esPrendaria, datosDeLaCausa, valoresConvenio } from './convenio.js';
 import { MODELOS, ACCIONES, CAMPOS_OFICIO, esModeloOficio, rellenar, htmlOficio, pdfOficio, enLetras, cifra, ordinal, datosDeCausa, partirDomicilio, dniOficio, nombreArchivo } from './oficio.js';
 
 const VERSION = '1.15.0';
@@ -56,7 +57,7 @@ const S = {
   // Acuerdos: el formulario de uno nuevo en la vista (na) y en la ficha (naf, null si está cerrado),
   // el acuerdo desplegado en la vista, los formularios abiertos de "cargar cuotas" de un rubro y el
   // acuerdo que se está por eliminar.
-  na: NA_VACIO(), naAbierto: false, naf: null, acVer: '', pq: {}, acDel: '',
+  na: NA_VACIO(), naAbierto: false, naf: null, acVer: '', cv: {}, pq: {}, acDel: '',
   menu: false, instalar: null, ocupado: false,
   chat: null, // la conversación con Claude (ver "Chat con Claude")
 };
@@ -1600,6 +1601,7 @@ function soltar(prefijo) { document.querySelectorAll('[data-guarda]').forEach((e
 function cerrarFormsFicha() {
   soltar('naf.'); S.naf = null; S.acDel = '';
   for (const k of Object.keys(S.pq)) if (k.startsWith('f_')) { soltar(`pq.${k}.`); delete S.pq[k]; }
+  for (const k of Object.keys(S.cv)) if (k.startsWith('f_')) { soltar(`cv.${k}.`); delete S.cv[k]; }
 }
 
 /** Los cuatro datos de un plan de cuotas. `idp`: comienzo de los id; `ruta`: dónde se guarda lo escrito. */
@@ -1610,6 +1612,63 @@ function camposPlan(idp, ruta, pl, nombre) {
     <label class="f">Vence la 1ª cuota<input id="${idp}_fecha" data-guarda="${ruta}.fecha" type="date" value="${esc(pl.fecha)}" aria-label="Vencimiento de la 1ª cuota de ${esc(nombre)}"></label>
     <label class="f">Frecuencia<select id="${idp}_cada" data-guarda="${ruta}.cada" aria-label="Frecuencia de las cuotas de ${esc(nombre)}">${FRECUENCIAS.map(([v, l]) => `<option value="${v}" ${pl.cada === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>`;
+}
+
+// ── Convenio en Word y garantía ──
+/** La causa del formulario: la abierta (ficha) o la elegida en la lista (vista Acuerdos). */
+const causaForm = (donde) => (donde === 'v' ? D.causas.find((c) => c.expte === S.na.expte) || null : S.open);
+/** Lo que se edita del convenio: la garantía y los datos del Word (de la causa, o como se corrigieron). */
+function nuevoConv(c, guardado) {
+  const g = guardado?.g;
+  return { conG: !!g, ver: false, g: { nombre: '', apellido: '', dni: '', domicilio: '', ...g }, d: c ? { ...datosDeLaCausa(c, iso(today())), ...guardado?.d } : {} };
+}
+/** Lo que se guarda: solo lo que se cambió respecto de la causa (y la fecha de firma), para que lo demás la siga. */
+function convenioAGuardar(c, cv) {
+  const base = c ? datosDeLaCausa(c, iso(today())) : {};
+  const d = Object.fromEntries(Object.entries(cv.d).filter(([k, v]) => k === 'firma' || String(v) !== String(base[k] ?? '')));
+  const g = cv.conG ? Object.fromEntries(Object.entries(cv.g).map(([k, v]) => [k, String(v).trim()])) : null;
+  return g || (c && esPrendaria(c)) ? { g, d } : null;
+}
+const faltaGarantia = (cv) => cv.conG && ['nombre', 'apellido', 'dni', 'domicilio'].some((k) => !String(cv.g[k] || '').trim());
+const DATOS_CONV = [['firma', 'Fecha de firma', 'date'], ['capital', 'Capital reclamado ($)'], ['interes', 'Intereses de la planilla ($)'],
+  ['prestamo', 'Fecha del contrato de prenda', 'date'], ['inscripcion', 'Fecha de inscripción', 'date'], ['registro', 'Registro del Automotor'],
+  ['cuotas_orig', 'Cuotas originales (cantidad)'], ['cuota_orig', 'Valor de cada cuota original ($)'], ['cuota1', 'Vencimiento de la cuota 1', 'date'],
+  ['mora_cuota', 'Mora desde la cuota N°'], ['mora_fecha', 'Fecha de la mora', 'date'], ['marca', 'Marca y modelo'], ['dominio', 'Dominio'], ['motor', 'Motor'], ['chasis', 'Chasis']];
+function convenioHtml(idp, ruta, cv, c) {
+  const campo = (grupo, k, etiqueta, tipo = 'text') => `<label class="f">${etiqueta}<input id="${idp}_cv_${k}" data-guarda="${ruta}.${grupo}.${k}" type="${tipo}" value="${esc(cv[grupo][k] ?? '')}" autocomplete="off"></label>`;
+  const clave = esc(ruta);
+  const garantia = `<div class="actions"><button type="button" class="btn small" data-ac="garantia" data-clave="${clave}" aria-pressed="${cv.conG}">${cv.conG ? 'Quitar garantía' : '+ Garantía'}</button></div>
+    ${cv.conG ? `<div class="grid2">${campo('g', 'nombre', 'Nombre de la garantía')}${campo('g', 'apellido', 'Apellido de la garantía')}${campo('g', 'dni', 'DNI de la garantía')}${campo('g', 'domicilio', 'Domicilio de la garantía (calle, número, ciudad)')}</div>` : ''}`;
+  if (!c || !esPrendaria(c)) return `<div class="tarjeta"><b class="acrubtit">Garantía</b>${garantia}<p class="hint m0">El convenio en Word sale en las causas prendarias (con el modelo del estudio).</p></div>`;
+  const sin = DATOS_CONV.filter(([k]) => k !== 'interes' && !String(cv.d[k] ?? '').trim()).map(([, l]) => l.replace(' ($)', ''));
+  return `<div class="tarjeta"><b class="acrubtit">Convenio en Word</b>${garantia}
+    ${sin.length ? `<p class="hint m0">En la causa falta: ${esc(sin.join(', '))}. Completalo o queda entre corchetes en el Word.</p>` : ''}
+    <div class="actions"><button type="button" class="btn small" data-ac="datosconv" data-clave="${clave}" aria-expanded="${cv.ver}">${cv.ver ? 'Ocultar datos del Word' : 'Revisar datos del Word'}</button></div>
+    ${cv.ver ? `<div class="grid2">${DATOS_CONV.map(([k, l, t]) => campo('d', k, l, t)).join('')}
+      <label class="f">¿Se restituye el vehículo?<select id="${idp}_cv_restituye" data-guarda="${ruta}.d.restituye"><option value="no" ${cv.d.restituye === 'si' ? '' : 'selected'}>No</option><option value="si" ${cv.d.restituye === 'si' ? 'selected' : ''}>Sí, en este acto</option></select></label></div>` : ''}
+  </div>`;
+}
+/** Arma el Word del convenio con la causa y las cuotas del acuerdo, y lo baja. */
+async function descargarConvenio(c, cuotas, conv) {
+  try {
+    const x = valoresConvenio(c, cuotas, conv, iso(today()));
+    if (x.error) { toast(x.error); return; }
+    const [{ armarAcuerdo }, r] = await Promise.all([import('./cobranzas/acuerdo.js'), fetch(MODELO_CONVENIO)]);
+    if (!r.ok) throw new Error('No se pudo leer el modelo');
+    const { blob, faltan } = await armarAcuerdo(new Uint8Array(await r.arrayBuffer()), x.valores, CAMPOS_CONVENIO, {}, x.si);
+    const nombre = `${iso(today()).slice(2).replace(/-/g, '')}- CONVENIO ${slug((c.demandados?.[0]?.nombre || c.demandado || c.expte)).toUpperCase()}.docx`;
+    if (await entregar(blob, nombre)) {
+      const sin = [...new Set(faltan.map((k) => CAMPOS_CONVENIO[k] || k))];
+      toast(sin.length ? `Convenio descargado. Completá en el Word: ${sin.join(', ')}` : 'Convenio descargado: revisalo antes de firmar');
+    }
+  } catch (e) { console.error(e); toast('No se pudo armar el Word del convenio. Probá con “Convenio en Word” en el acuerdo'); }
+}
+/** En un acuerdo ya cargado: el botón que abre la garantía y los datos, y baja el Word. */
+function convenioAcuerdoHtml(a, donde) {
+  const c = causaDe(a); if (!c || !esPrendaria(c)) return '';
+  const k = `${donde}_${a.id}`, cv = S.cv[k];
+  if (!cv) return `<div class="actions"><button class="btn small primary" data-ac="conv" data-id="${esc(a.id)}" data-clave="${esc(k)}">Convenio en Word</button></div>`;
+  return `${convenioHtml(`cv_${esc(k)}`, `cv.${k}`, cv, c)}<div class="actions"><button class="btn small primary" data-ac="convok" data-id="${esc(a.id)}" data-clave="${esc(k)}">Guardar y descargar Word</button><button class="btn small" data-ac="convno" data-clave="${esc(k)}">Cerrar</button></div>`;
 }
 
 /** Un acuerdo nuevo: en la vista ('v') se elige la causa; en la ficha ('f') es la causa abierta. */
@@ -1624,6 +1683,7 @@ function formAcuerdoHtml(donde) {
     <label class="f ancho">Notas<input id="${p}_notas" data-guarda="${p}.notas" value="${esc(f.notas)}" placeholder="Ej.: paga por transferencia"></label>
    </div>
    ${RUBROS_ACU.map(([r, nombre]) => `<div class="tarjeta"><b class="acrubtit">${esc(nombre)}</b>${camposPlan(`${p}_${r}`, `${p}.planes.${r}`, f.planes[r], nombre)}</div>`).join('')}
+   ${convenioHtml(p, `${p}.conv`, f.conv || (f.conv = nuevoConv(causaForm(donde))), causaForm(donde))}
    <p class="hint m0">Cada rubro lleva sus cuotas. El que no entre en el acuerdo dejalo vacío: se puede cargar después. A los ${GRACIA} días de vencida cada cuota, el gestor pregunta si se pagó.</p>
    <div class="actions"><button class="btn primary" data-ac="${enVista ? 'create' : 'createf'}">Crear acuerdo</button><button class="btn" data-ac="${enVista ? 'nuevo' : 'cancelarf'}">Cancelar</button></div>
   </div>`;
@@ -1674,6 +1734,7 @@ function acuerdoHtml(a, donde) {
   return `<div class="acdet">${datos.length ? `<p class="hint m0">${datos.join(' · ')}</p>` : ''}
    ${RUBROS_ACU.map(([r, nombre]) => rubroHtml(a, r, nombre, donde)).join('')}
    <dl class="cifras"><div><dt>Total del acuerdo</dt><dd>${pesos(t.total)}</dd></div><div><dt>Cobrado</dt><dd>${pesos(t.cobrado)}</dd></div><div><dt>Saldo</dt><dd>${pesos(t.total - t.cobrado)}</dd></div></dl>
+   ${convenioAcuerdoHtml(a, donde)}
    <div class="actions">${donde === 'v' && c ? `<button class="btn small" data-ac="abrir" data-id="${k}">Abrir la causa</button>` : ''}${borrar}</div>
   </div>`;
 }
@@ -1782,6 +1843,15 @@ async function acAct(b) {
     if (S.pq[clave]) document.getElementById(`pq_${clave}_n`)?.focus();
     return;
   }
+  if (k === 'garantia' || k === 'datosconv') {
+    const cv = clave.split('.').reduce((o, p) => o?.[p], S); if (!cv) return;
+    if (k === 'garantia') cv.conG = !cv.conG; else cv.ver = !cv.ver;
+    redibujarAcuerdos();
+    if (k === 'garantia' && cv.conG) document.querySelector(`[data-guarda="${clave}.g.nombre"]`)?.focus();
+    return;
+  }
+  if (k === 'conv') { const a = D.acuerdos.find((x) => x.id === id); if (a) { S.cv[clave] = nuevoConv(causaDe(a), a.convenio); redibujarAcuerdos(); } return; }
+  if (k === 'convno') { soltar(`cv.${clave}.`); delete S.cv[clave]; redibujarAcuerdos(); return; }
   if (k === 'del') { S.acDel = id; redibujarAcuerdos(); return; }
   if (k === 'delno') { S.acDel = ''; redibujarAcuerdos(); return; }
   try {
@@ -1791,13 +1861,18 @@ async function acAct(b) {
       const expte = enVista ? f.expte : S.open?.expte || '';
       if (!f.deudor.trim()) { toast('Falta el deudor'); return; }
       const x = cuotasDePlanes(f.planes); if (x.error) { toast(x.error); return; }
+      const causa = D.causas.find((c) => c.expte === expte) || null, cv = f.conv;
+      if (cv && faltaGarantia(cv)) { toast('Completá nombre, apellido, DNI y domicilio de la garantía'); return; }
+      const convenio = cv ? convenioAGuardar(causa, cv) : null;
       await conBoton(b, 'Creando…', async () => {
-        const fila = await crearAcuerdo({ deudor: f.deudor.trim(), expte, notas: f.notas.trim(), cuotas: x.cuotas, creado: iso(today()) });
+        const fila = await crearAcuerdo({ deudor: f.deudor.trim(), expte, notas: f.notas.trim(), cuotas: x.cuotas, creado: iso(today()), ...(convenio ? { convenio } : {}) });
         // Recién guardado se cierra el formulario: si algo falla, queda con lo escrito.
         if (enVista) { soltar('na.'); S.na = NA_VACIO(); S.naAbierto = false; S.acVer = fila?.id || ''; } // queda desplegado, para ver cómo quedó
         else if (S.naf === f) { soltar('naf.'); S.naf = null; }
         redibujarAcuerdos();
         toast('Acuerdo creado');
+        // Con la causa prendaria, el Word sale solo (salvo un acuerdo sin cuotas de capital).
+        if (causa && esPrendaria(causa) && x.cuotas.some((q) => rubroDe(q) === 'capital')) await descargarConvenio(causa, x.cuotas, convenio);
       });
       return;
     }
@@ -1814,6 +1889,17 @@ async function acAct(b) {
       return;
     }
     const a = D.acuerdos.find((x) => x.id === id); if (!a) return; const cuotas = copia(a.cuotas || []);
+    if (k === 'convok') {
+      const cv = S.cv[clave], c = causaDe(a); if (!cv || !c) return;
+      if (faltaGarantia(cv)) { toast('Completá nombre, apellido, DNI y domicilio de la garantía'); return; }
+      const convenio = convenioAGuardar(c, cv);
+      await conBoton(b, 'Armando…', async () => {
+        const r = await actualizarAcuerdo(a.id, a.rev, { convenio });
+        if (r.conflicto) { toast(CAMBIO_ACUERDO); return; }
+        await descargarConvenio(c, a.cuotas || [], convenio);
+      });
+      return;
+    }
     if (k === 'pay') {
       if (!cuotas[i]) return;
       const v = b.dataset.v; cuotas[i].estado = v; cuotas[i].pago = v === 'pagada' ? iso(today()) : '';
@@ -1827,6 +1913,10 @@ async function acAct(b) {
     if (k === 'delq') { if (!cuotas[i]) return; cuotas.splice(i, 1); await cambiarCuotas(a, cuotas, 'Cuota quitada'); }
   } catch (e) { toast(mensaje(e)); }
 }
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'na_expte') return;
+  guardarFormsAcu(); soltar('na.conv.'); S.na.conv = null; render(); $('#na_expte')?.focus();
+});
 document.addEventListener('change', async (e) => {
   const t = e.target; if (!t.dataset || !t.dataset.acf) return; const a = D.acuerdos.find((x) => x.id === t.dataset.id); if (!a) return;
   const cuotas = copia(a.cuotas || []), q = cuotas[+t.dataset.i]; if (!q) return;

@@ -147,14 +147,25 @@ export function expandirParrafos(xml, campo, items) {
 }
 
 /**
+ * Párrafos condicionales: uno que empieza con [[?nombre]] queda (sin la marca) solo si `si[nombre]`; si no, se saca.
+ */
+export function condicionales(xml, si) {
+  return xml.replace(/<w:p(?: [^>]*[^/>])?>[\s\S]*?<\/w:p>/g, (par) => {
+    const m = /\[\[\?(\w+)\]\]/.exec(par);
+    return !m ? par : si[m[1]] ? par.replace(m[0], '') : '';
+  });
+}
+
+/**
  * Completa el modelo Word con los datos y devuelve { blob, faltan }.
  * `modelo` son los bytes del .docx (Uint8Array). `repetir` ({ campo: [textos] }) repite el párrafo de cada campo de lista.
  */
-export async function armarAcuerdo(modelo, valores, nombres = CAMPOS_ACUERDO, repetir = {}) {
+export async function armarAcuerdo(modelo, valores, nombres = CAMPOS_ACUERDO, repetir = {}, si = null) {
   const partes = await leerZip(modelo), dec = new TextDecoder(), enc = new TextEncoder(), faltan = new Set();
   const salida = partes.map((x) => {
     if (!/^word\/[^/]+\.xml$/.test(x.nombre)) return x;
     let xml = dec.decode(x.datos);
+    if (si) xml = condicionales(xml, si);
     for (const [campo, items] of Object.entries(repetir)) xml = expandirParrafos(xml, campo, items);
     const r = rellenarXml(xml, valores, nombres);
     r.faltan.forEach((k) => faltan.add(k));
