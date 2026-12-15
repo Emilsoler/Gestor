@@ -363,6 +363,8 @@ label.f input[readonly],label.f textarea[readonly]{color:var(--soft)}
 .acrub+.acrub{padding-top:14px;border-top:1px dashed var(--line)}
 .acrubcab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px}
 .acrubcab b,.acrubtit{font-weight:600}
+.garante{margin:10px 0 6px;padding-top:6px;border-top:1px solid var(--line, #e5e0d5)}
+.garante>b{display:block;margin-bottom:6px}
 .acform .tarjeta{gap:8px}
 .acsep{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
 /* El plan de cuotas de un rubro: dos por renglón; cuatro en la vista ancha y en la ficha maximizada. */

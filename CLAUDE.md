@@ -123,7 +123,7 @@ Después de escribir, leer la fila y contar qué quedó. La app abierta lo muest
 - **Convenio en Word y garantía** (migración 0066, `docs/convenio.js`, modelo `docs/modelos/convenio-prendario.docx`, pedido de la persona del
   14/12/2026): en las causas prendarias, al crear un acuerdo se descarga el «Convenio de reconocimiento de deuda y pago» con los datos de la causa y
   las cuotas; en un acuerdo ya cargado está el botón «Convenio en Word». «+ Garantía» pide nombre, apellido, DNI y domicilio del fiador y agrega la
-  cláusula de fianza. `acuerdos.convenio` = `{g: {nombre, apellido, dni, domicilio} | null, d: {campos corregidos}}`. Los párrafos opcionales del
+  cláusula de fianza; «+ Otra garantía» suma hasta 4 (15/12/2026, pedido de la persona: cada uno es fiador solidario, la cláusula pasa al plural y cada uno firma debajo, con la raya, el nombre y el DNI juntos; el modelo ya no deja renglones vacíos entre las firmas). `acuerdos.convenio` = `{gs: [{nombre, apellido, dni, domicilio}], d: {campos corregidos}}` (los guardados antes traen una sola, en `g`: `garantesDe` la lee igual). Los párrafos opcionales del
   modelo llevan `[[?nombre]]` al principio. El modelo es el de la persona sin datos de ningún deudor (el repositorio es público); **la cláusula de
   fianza y la de restitución del vehículo las redactó Claude**. Solo hay modelo de prenda. Prueba sin stack: `node --test tests/convenio.test.mjs`.
 - **Última acción**: es el movimiento de fecha más reciente (a igual fecha, el anotado después).

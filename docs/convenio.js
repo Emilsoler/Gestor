@@ -85,12 +85,16 @@ function fraseCapital(capital, interes, total) {
     : `la suma total de ${monto(total)}, correspondiente al capital reclamado y sus intereses`;
 }
 
+/** Las garantías (fiadores) de un convenio: `gs` (hasta 4); los guardados antes de 14/12/2026 traen una sola, en `g`. */
+export const MAX_GARANTES = 4;
+export const garantesDe = (conv) => (Array.isArray(conv?.gs) ? conv.gs : conv?.g ? [conv.g] : []).filter(Boolean);
+
 /** DNI de una persona o CUIT de una empresa, como se escribe en el convenio. */
 const documento = (s) => (!String(s || '').trim() ? 'DNI N° [DNI]' : /cuit/i.test(s) ? `CUIT N° ${String(s).replace(/cuit\s*(n[°º]\s*)?/i, '').trim()}` : `DNI N° ${dniOficio(s)}`);
 const conProvincia = (s) => { const t = String(s || '').trim().replace(/\.+$/, ''); return !t ? '[domicilio]' : /c[oó]rdoba\s*$/i.test(t) && /provincia|,[^,]*,/i.test(t) ? t : `${t}, Provincia de Córdoba`; };
 
 /**
- * Todo lo que lleva el Word. `conv` = { d: campos editados, g: {nombre, apellido, dni, domicilio} | null }.
+ * Todo lo que lleva el Word. `conv` = { d: campos editados, gs: [{nombre, apellido, dni, domicilio}] } (o `g`, de uno solo).
  * Devuelve { valores, si, repetir } para armarAcuerdo, o { error }.
  */
 export function valoresConvenio(c, cuotas, conv, hoy) {
@@ -109,8 +113,10 @@ export function valoresConvenio(c, cuotas, conv, hoy) {
   const nombre = (x) => String(x.nombre || '').trim().toUpperCase();
   const intro = (x) => `${nombre(x)}, ${documento(x.dni)}, con domicilio real en ${conProvincia(x.domicilio)}`;
 
-  const g = conv?.g;
-  const gNombre = g ? `${g.apellido || ''} ${g.nombre || ''}`.trim().toUpperCase() : '';
+  const gs = garantesDe(conv);
+  if (gs.length > MAX_GARANTES) return { error: `El convenio admite hasta ${MAX_GARANTES} garantes: este caso armalo a mano` };
+  const plural = gs.length > 1;
+  const gNombre = (x) => `${x.apellido || ''} ${x.nombre || ''}`.trim().toUpperCase();
 
   const capital = numero(d.capital), interes = numero(d.interes), cuotaOrig = numero(d.cuota_orig), nOrig = parseInt(d.cuotas_orig, 10) || 0;
   const total = Math.round(nOrig * cuotaOrig * 100) / 100;
@@ -118,7 +124,7 @@ export function valoresConvenio(c, cuotas, conv, hoy) {
   const abogado = suma(abo), martillero = suma(mar), hayHon = abogado > 0 || martillero > 0;
   const restituye = d.restituye === 'si';
   let nro = 7;
-  const ordG = g ? ordinalClausula(nro++) : '', ordV = restituye ? ordinalClausula(nro++) : '', ordD = ordinalClausula(nro);
+  const ordG = gs.length ? ordinalClausula(nro++) : '', ordV = restituye ? ordinalClausula(nro++) : '', ordD = ordinalClausula(nro);
   const vehiculo = [d.marca && `marca y modelo ${d.marca}`, d.dominio && `dominio ${d.dominio}`, d.motor && `motor ${d.motor}`, d.chasis && `chasis ${d.chasis}`].filter(Boolean).join(', ');
 
   const valores = {
@@ -142,14 +148,21 @@ export function valoresConvenio(c, cuotas, conv, hoy) {
     capital_frase: fraseCapital(capital, interes, suma(cap)),
     capital_plan: planTexto(cap),
     ord_garantia: ordG, ord_vehiculo: ordV, ord_domicilios: ordD,
-    g_nombre: gNombre, g_doc: g ? documento(g.dni) : '', g_domicilio: g ? conProvincia(g.domicilio) : '',
+    // La cláusula de fianza: una por garante (cada uno es fiador solidario) y el resto en singular o plural.
+    g_art: plural ? 'uno de los' : 'el', g_term: plural ? 'GARANTES' : 'GARANTE', g_el: plural ? 'Los GARANTES' : 'El GARANTE',
+    g_renuncia: plural ? 'renuncian' : 'renuncia', g_presta: plural ? 'prestan' : 'presta', g_le: plural ? 'les' : 'le',
+    g_dom_term: plural ? 'GARANTES' : 'GARANTE',
+    g_dom_texto: gs.map((x) => `${plural ? gNombre(x) + ': ' : ''}${conProvincia(x.domicilio)}.`).join(' '),
     dom_deudor: dems.map((x) => `${dems.length > 1 ? nombre(x) + ': ' : ''}${conProvincia(x.domicilio)}.`).join(' '),
-    ejemplares: g || dems.length > 1 ? `${dems.length + 1 + (g ? 1 : 0) === 3 ? 'tres (3)' : dems.length + 1 + (g ? 1 : 0) === 4 ? 'cuatro (4)' : dems.length + 1 + (g ? 1 : 0) === 5 ? 'cinco (5)' : 'seis (6)'}` : 'dos (2)',
+    ejemplares: `${enLetras(dems.length + 1 + gs.length).toLowerCase()} (${dems.length + 1 + gs.length})`, // uno por firmante, el apoderado incluido
     ciudad_firma: causa.ciudad,
     fecha_frase: `${fd === 1 ? 'al primer día' : `a los ${fd} días`} del mes de ${MESES[fm - 1]} de ${enLetras(fa).toLowerCase()}`,
     firma_nombre: nombre(dems[0]), firma_doc: documento(dems[0].dni),
   };
   dems.slice(1).forEach((x, i) => { valores[`firma${i + 2}_nombre`] = nombre(x); valores[`firma${i + 2}_doc`] = documento(x.dni); });
+  gs.forEach((x, i) => {
+    valores[`g${i + 1}_nombre`] = gNombre(x); valores[`g${i + 1}_doc`] = documento(x.dni); valores[`g${i + 1}_domicilio`] = conProvincia(x.domicilio);
+  });
 
   const si = {
     interes: interes > 0,
@@ -157,7 +170,7 @@ export function valoresConvenio(c, cuotas, conv, hoy) {
     abo_contado: abogado > 0 && contado(abo), abo_cuotas: abogado > 0 && !contado(abo),
     mar_contado: martillero > 0 && abogado > 0 && contado(mar), mar_contado_sola: martillero > 0 && !abogado && contado(mar),
     mar_cuotas: martillero > 0 && abogado > 0 && !contado(mar), mar_cuotas_sola: martillero > 0 && !abogado && !contado(mar),
-    garantia: !!g, vehiculo: restituye,
+    garantia: gs.length > 0, gar1: gs.length > 0, gar2: gs.length > 1, gar3: gs.length > 2, gar4: gs.length > 3, vehiculo: restituye,
     dem2: dems.length > 1, dem3: dems.length > 2, dem4: dems.length > 3,
   };
   return { valores, si };
@@ -175,5 +188,7 @@ export const CAMPOS_CONVENIO = {
   expediente: 'N° de expediente', capital_letras: 'capital en letras', capital: 'capital reclamado', prestamo_fecha: 'fecha del préstamo',
   bien: 'datos del vehículo', vehiculo_corto: 'datos del vehículo',
   cuotas_orig: 'cantidad de cuotas originales', cuota_orig_letras: 'cuota original en letras', cuota_orig: 'cuota original',
-  cuota1_fecha: 'vencimiento de la cuota 1', mora_cuota: 'cuota en mora', mora_fecha: 'fecha de la mora', g_nombre: 'nombre de la garantía',
+  cuota1_fecha: 'vencimiento de la cuota 1', mora_cuota: 'cuota en mora', mora_fecha: 'fecha de la mora',
+  g1_nombre: 'nombre de la garantía', g1_doc: 'DNI de la garantía', g1_domicilio: 'domicilio de la garantía',
+  g2_nombre: 'nombre de la 2.ª garantía', g3_nombre: 'nombre de la 3.ª garantía', g4_nombre: 'nombre de la 4.ª garantía',
 };

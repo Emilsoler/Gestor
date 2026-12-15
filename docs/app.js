@@ -10,7 +10,7 @@ import { leerArchivo, buscar as buscarJuez, htmlResultados } from './jueces.js';
 import { idNuevo, nuevaLiquidacion, cobradoRubro, totalPago, liqNormal, liqCalc, importe, pesos, enCelda, planillaExcel } from './liquidacion.js';
 import { cuentaHtml, leerCuenta } from './cuenta.js';
 import { documentos, tipoMovimiento, TIPOS_MOV } from './seguimiento.js';
-import { MODELO_CONVENIO, CAMPOS_CONVENIO, esPrendaria, datosDeLaCausa, valoresConvenio } from './convenio.js';
+import { MODELO_CONVENIO, CAMPOS_CONVENIO, MAX_GARANTES, esPrendaria, datosDeLaCausa, valoresConvenio, garantesDe } from './convenio.js';
 import { MODELOS, ACCIONES, CAMPOS_OFICIO, esModeloOficio, rellenar, htmlOficio, pdfOficio, enLetras, cifra, ordinal, datosDeCausa, partirDomicilio, dniOficio, nombreArchivo } from './oficio.js';
 
 const VERSION = '1.15.0';
@@ -1618,18 +1618,18 @@ function camposPlan(idp, ruta, pl, nombre) {
 /** La causa del formulario: la abierta (ficha) o la elegida en la lista (vista Acuerdos). */
 const causaForm = (donde) => (donde === 'v' ? D.causas.find((c) => c.expte === S.na.expte) || null : S.open);
 /** Lo que se edita del convenio: la garantía y los datos del Word (de la causa, o como se corrigieron). */
+const GARANTE_VACIO = () => ({ nombre: '', apellido: '', dni: '', domicilio: '' });
 function nuevoConv(c, guardado) {
-  const g = guardado?.g;
-  return { conG: !!g, ver: false, g: { nombre: '', apellido: '', dni: '', domicilio: '', ...g }, d: c ? { ...datosDeLaCausa(c, iso(today())), ...guardado?.d } : {} };
+  return { ver: false, gs: garantesDe(guardado).map((g) => ({ ...GARANTE_VACIO(), ...g })), d: c ? { ...datosDeLaCausa(c, iso(today())), ...guardado?.d } : {} };
 }
 /** Lo que se guarda: solo lo que se cambió respecto de la causa (y la fecha de firma), para que lo demás la siga. */
 function convenioAGuardar(c, cv) {
   const base = c ? datosDeLaCausa(c, iso(today())) : {};
   const d = Object.fromEntries(Object.entries(cv.d).filter(([k, v]) => k === 'firma' || String(v) !== String(base[k] ?? '')));
-  const g = cv.conG ? Object.fromEntries(Object.entries(cv.g).map(([k, v]) => [k, String(v).trim()])) : null;
-  return g || (c && esPrendaria(c)) ? { g, d } : null;
+  const gs = cv.gs.map((g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, String(v).trim()])));
+  return gs.length || (c && esPrendaria(c)) ? { gs, d } : null;
 }
-const faltaGarantia = (cv) => cv.conG && ['nombre', 'apellido', 'dni', 'domicilio'].some((k) => !String(cv.g[k] || '').trim());
+const faltaGarantia = (cv) => cv.gs.some((g) => ['nombre', 'apellido', 'dni', 'domicilio'].some((k) => !String(g[k] || '').trim()));
 const DATOS_CONV = [['firma', 'Fecha de firma', 'date'], ['capital', 'Capital reclamado ($)'], ['interes', 'Intereses de la planilla ($)'],
   ['prestamo', 'Fecha del contrato de prenda', 'date'], 
   ['cuotas_orig', 'Cuotas originales (cantidad)'], ['cuota_orig', 'Valor de cada cuota original ($)'], ['cuota1', 'Vencimiento de la cuota 1', 'date'],
@@ -1637,8 +1637,12 @@ const DATOS_CONV = [['firma', 'Fecha de firma', 'date'], ['capital', 'Capital re
 function convenioHtml(idp, ruta, cv, c) {
   const campo = (grupo, k, etiqueta, tipo = 'text') => `<label class="f">${etiqueta}<input id="${idp}_cv_${k}" data-guarda="${ruta}.${grupo}.${k}" type="${tipo}" value="${esc(cv[grupo][k] ?? '')}" autocomplete="off"></label>`;
   const clave = esc(ruta);
-  const garantia = `<div class="actions"><button type="button" class="btn small" data-ac="garantia" data-clave="${clave}" aria-pressed="${cv.conG}">${cv.conG ? 'Quitar garantía' : '+ Garantía'}</button></div>
-    ${cv.conG ? `<div class="grid2">${campo('g', 'nombre', 'Nombre de la garantía')}${campo('g', 'apellido', 'Apellido de la garantía')}${campo('g', 'dni', 'DNI de la garantía')}${campo('g', 'domicilio', 'Domicilio de la garantía (calle, número, ciudad)')}</div>` : ''}`;
+  const campoG = (i, k, etiqueta) => `<label class="f">${etiqueta}<input id="${idp}_cv_g${i}_${k}" data-guarda="${ruta}.gs.${i}.${k}" value="${esc(cv.gs[i][k] ?? '')}" autocomplete="off"></label>`;
+  const varias = cv.gs.length > 1;
+  const garantia = `${cv.gs.map((_, i) => `<div class="garante">${varias ? `<b>Garantía ${i + 1}</b>` : ''}
+      <div class="grid2">${campoG(i, 'nombre', 'Nombre de la garantía')}${campoG(i, 'apellido', 'Apellido de la garantía')}${campoG(i, 'dni', 'DNI de la garantía')}${campoG(i, 'domicilio', 'Domicilio de la garantía (calle, número, ciudad)')}</div>
+      <div class="actions"><button type="button" class="btn small" data-ac="garantiano" data-clave="${clave}" data-i="${i}">${varias ? `Quitar la garantía ${i + 1}` : 'Quitar garantía'}</button></div></div>`).join('')}
+    ${cv.gs.length < MAX_GARANTES ? `<div class="actions"><button type="button" class="btn small" data-ac="garantia" data-clave="${clave}">${cv.gs.length ? '+ Otra garantía' : '+ Garantía'}</button></div>` : ''}`;
   if (!c || !esPrendaria(c)) return `<div class="tarjeta"><b class="acrubtit">Garantía</b>${garantia}<p class="hint m0">El convenio en Word sale en las causas prendarias (con el modelo del estudio).</p></div>`;
   const sin = DATOS_CONV.filter(([k]) => k !== 'interes' && !String(cv.d[k] ?? '').trim()).map(([, l]) => l.replace(' ($)', ''));
   return `<div class="tarjeta"><b class="acrubtit">Convenio en Word</b>${garantia}
@@ -1848,9 +1852,15 @@ async function acAct(b) {
   }
   if (k === 'garantia' || k === 'datosconv') {
     const cv = clave.split('.').reduce((o, p) => o?.[p], S); if (!cv) return;
-    if (k === 'garantia') cv.conG = !cv.conG; else cv.ver = !cv.ver;
+    if (k === 'garantia') { if (cv.gs.length >= MAX_GARANTES) return; cv.gs.push(GARANTE_VACIO()); } else cv.ver = !cv.ver;
     redibujarAcuerdos();
-    if (k === 'garantia' && cv.conG) document.querySelector(`[data-guarda="${clave}.g.nombre"]`)?.focus();
+    if (k === 'garantia') document.querySelector(`[data-guarda="${clave}.gs.${cv.gs.length - 1}.nombre"]`)?.focus();
+    return;
+  }
+  if (k === 'garantiano') {
+    const cv = clave.split('.').reduce((o, p) => o?.[p], S); if (!cv?.gs[i]) return;
+    cv.gs.splice(i, 1); // lo escrito en la pantalla ya está en S (guardarFormsAcu), así que las demás no pierden nada
+    redibujarAcuerdos();
     return;
   }
   if (k === 'conv') { const a = D.acuerdos.find((x) => x.id === id); if (a) { S.cv[clave] = nuevoConv(causaDe(a), a.convenio); redibujarAcuerdos(); } return; }
