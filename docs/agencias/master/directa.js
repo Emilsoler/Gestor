@@ -7,14 +7,14 @@
 // (public.mostrador_aprobar, sin cambios): si el BCRA no responde, se pueden sacar los PDF sin guardar, y se avisa.
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
-import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261214a';
-import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261214a';
-import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261214a';
-import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261214a';
-import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261214a';
-import { armarRecibo } from './recibo.js?v=20261214a';
-import { agregarHojas } from './anexos.js?v=20261214a';
-import { agregarHojaInterna, liquidacionDe, desgloseGastos } from './interna.js?v=20261214a';
+import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261215a';
+import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261215a';
+import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261215a';
+import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261215a';
+import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261215a';
+import { armarRecibo } from './recibo.js?v=20261215a';
+import { agregarHojas } from './anexos.js?v=20261215a';
+import { agregarHojaInterna, liquidacionDe, desgloseGastos } from './interna.js?v=20261215a';
 
 export const MAX_POR_GRUPO = 4; // archivos del título y del DNI
 const MAX_JUNTOS = 14 * 1024 * 1024; // lo que acepta la lectura (leer.js)

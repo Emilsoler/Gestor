@@ -5,7 +5,7 @@
 // Los gastos son los del crédito aprobado: guardados con el crédito (ventas de la Mutual, desde el 09/12/2026) o recalculados
 // con los parámetros; si así no dan la cuota aprobada, la pantalla de revisión lo avisa. El N° de socio queda siempre en blanco.
 import { simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe as gastosMutual } from './mostrador.js?v=20261214a';
+import { gastosDe as gastosMutual } from './mostrador.js?v=20261215a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));

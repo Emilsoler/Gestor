@@ -2,12 +2,12 @@
 // buscado por su nombre (Año → Versión → Precio; la persona pidió sacar las columnas Marca y Modelo).
 // Solo existe en el panel: las agencias no ven precios (licencia de InfoAuto) y la función `infoauto` las rechaza.
 // No se guarda nada: es una consulta de referencia.
-import { iconoWa } from '../iconos.js?v=20261214a';
-import { htmlHoja, imprimir } from '../hoja.js?v=20261214a';
+import { iconoWa } from '../iconos.js?v=20261215a';
+import { htmlHoja, imprimir } from '../hoja.js?v=20261215a';
 import { esc, plata } from '../../cobranzas/textos.js';
 import { modeloSimple, preciosPorAnio, rangoAnios, enPesos, simularCredito } from '../../cobranzas/vehiculos.js';
-import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261214a';
-import { montoParaCompartir } from './compartir.js?v=20261214a';
+import { gastosDe, tasaHabitual, mensajeCredito } from './mostrador.js?v=20261215a';
+import { montoParaCompartir } from './compartir.js?v=20261215a';
 
 export const nuevoVehiculos = () => ({
   q: '', buscando: false, lista: null, incompleta: false, fab: '', fv: '', sel: null, precios: null, cero: null,
@@ -16,6 +16,9 @@ export const nuevoVehiculos = () => ({
 
 const sinTildes = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const coincide = (texto, filtro) => { const f = sinTildes(filtro).trim(); return !f || f.split(/\s+/).every((p) => sinTildes(texto).includes(p)); };
+
+/** El % del valor que se financia: el de Parámetros («% del valor del vehículo que se financia»). */
+const pctFinancia = (ajustes) => Number(ajustes?.pct_financiable) || 45;
 
 /** Los años de fabricación de las versiones de la lista (del más nuevo al más viejo), con «0km» arriba si alguna lo tiene. */
 function aniosDeFabricacion(lista) {
@@ -57,7 +60,7 @@ function htmlCuotas(s) {
 export function datosParaCompartir(V, ajustes) {
   const e = V.sel && !V.cargando && !V.errorPrecios ? precioElegido(V) : null;
   if (!e) return null;
-  const monto = montoParaCompartir(Math.round(e[1] * 45 / 100), ajustes);
+  const monto = montoParaCompartir(Math.round(e[1] * pctFinancia(ajustes) / 100), ajustes);
   const s = monto ? simulacionesRapidas(monto, e[0], ajustes) : null;
   return s && {
     marcaModelo: [V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '), version: V.sel.descripcion || 'Vehículo',
@@ -113,7 +116,7 @@ export function htmlVehiculos(V, ajustes) {
   const cPrecio = col('Precio', precio, { id: 'vhPrecios' });
 
   const e = V.sel && !V.cargando && !V.errorPrecios ? precioElegido(V) : null;
-  const financia = e ? Math.round(e[1] * 45 / 100) : 0;
+  const pctF = pctFinancia(ajustes), financia = e ? Math.round(e[1] * pctF / 100) : 0;
   const resumen = e ? `<div class="va-resumen" id="vhResumen" role="status">
       <div class="va-res-precio">
       <span class="hint">${esc([V.sel.marca, V.sel.grupo].filter(Boolean).join(' · '))}</span>
@@ -121,7 +124,7 @@ export function htmlVehiculos(V, ajustes) {
       <span>${e[0] === '0km' ? '0km (precio de lista)' : `Año ${esc(e[0])} (usado)`}</span>
       <strong class="mono">${esc(plata(e[1]))}</strong></div>
       <span class="va-diagonal" aria-hidden="true"></span>
-      <span class="va-45">El 45 % es <b class="mono">${esc(plata(financia))}</b></span>
+      <span class="va-45">El ${esc(pctF.toLocaleString('es-AR', { maximumFractionDigits: 2 }))} % es <b class="mono">${esc(plata(financia))}</b></span>
       ${htmlCuotas(simulacionesRapidas(financia, e[0], ajustes))}</div>` : '';
 
   // La foto es del modelo (InfoAuto no la separa por año). Sin versión elegida queda el lugar reservado.
