@@ -1727,11 +1727,14 @@ function rubroHtml(a, r, nombre, donde) {
 /** El desarrollo de un acuerdo: sus rubros con sus cuotas y los totales. `donde`: 'v' (vista Acuerdos) o 'f' (ficha). */
 function acuerdoHtml(a, donde) {
   const k = esc(a.id), t = cuentaCuotas(a.cuotas || []), c = causaDe(a);
-  const datos = [a.deudor && (!c || a.deudor !== titulo(c)) ? `Deudor: ${esc(a.deudor)}` : '', a.creado ? `Cargado el ${fmt(a.creado)}` : '', esc(a.notas)].filter(Boolean);
   const borrar = S.acDel === a.id
     ? `<button class="btn small danger" data-ac="delyes" data-id="${k}">Sí, eliminar el acuerdo</button><button class="btn small" data-ac="delno">Cancelar</button>`
     : `<button class="btn small danger" data-ac="del" data-id="${k}">Eliminar acuerdo</button>`;
-  return `<div class="acdet">${datos.length ? `<p class="hint m0">${datos.join(' · ')}</p>` : ''}
+  const idd = `acd_${donde}_${a.id}`;
+  return `<div class="acdet"><div class="grid2">
+    <label class="f">Deudor<input id="${idd}_deudor" data-acd="deudor" data-id="${k}" value="${esc(a.deudor)}" placeholder="Apellido y nombre" autocomplete="off"></label>
+    <label class="f">Notas<input id="${idd}_notas" data-acd="notas" data-id="${k}" value="${esc(a.notas)}" placeholder="Ej.: paga por transferencia" autocomplete="off"></label></div>
+   ${a.creado ? `<p class="hint m0">Cargado el ${fmt(a.creado)}</p>` : ''}
    ${RUBROS_ACU.map(([r, nombre]) => rubroHtml(a, r, nombre, donde)).join('')}
    <dl class="cifras"><div><dt>Total del acuerdo</dt><dd>${pesos(t.total)}</dd></div><div><dt>Cobrado</dt><dd>${pesos(t.cobrado)}</dd></div><div><dt>Saldo</dt><dd>${pesos(t.total - t.cobrado)}</dd></div></dl>
    ${convenioAcuerdoHtml(a, donde)}
@@ -1916,6 +1919,13 @@ async function acAct(b) {
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'na_expte') return;
   guardarFormsAcu(); soltar('na.conv.'); S.na.conv = null; render(); $('#na_expte')?.focus();
+});
+document.addEventListener('change', async (e) => {
+  const t = e.target; if (!t.dataset || !t.dataset.acd) return; const a = D.acuerdos.find((x) => x.id === t.dataset.id); if (!a) return;
+  const campo = t.dataset.acd, valor = t.value.trim();
+  if (campo === 'deudor' && !valor) { toast('El acuerdo necesita un deudor'); t.value = a.deudor || ''; return; }
+  if (valor === String(a[campo] || '')) return;
+  try { const r = await actualizarAcuerdo(a.id, a.rev, { [campo]: valor }); toast(r.conflicto ? CAMBIO_ACUERDO : 'Acuerdo actualizado'); } catch (err) { toast(mensaje(err)); }
 });
 document.addEventListener('change', async (e) => {
   const t = e.target; if (!t.dataset || !t.dataset.acf) return; const a = D.acuerdos.find((x) => x.id === t.dataset.id); if (!a) return;
