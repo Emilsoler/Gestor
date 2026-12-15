@@ -1631,7 +1631,7 @@ function convenioAGuardar(c, cv) {
 }
 const faltaGarantia = (cv) => cv.conG && ['nombre', 'apellido', 'dni', 'domicilio'].some((k) => !String(cv.g[k] || '').trim());
 const DATOS_CONV = [['firma', 'Fecha de firma', 'date'], ['capital', 'Capital reclamado ($)'], ['interes', 'Intereses de la planilla ($)'],
-  ['prestamo', 'Fecha del contrato de prenda', 'date'], ['inscripcion', 'Fecha de inscripción', 'date'], ['registro', 'Registro del Automotor'],
+  ['prestamo', 'Fecha del contrato de prenda', 'date'], 
   ['cuotas_orig', 'Cuotas originales (cantidad)'], ['cuota_orig', 'Valor de cada cuota original ($)'], ['cuota1', 'Vencimiento de la cuota 1', 'date'],
   ['mora_cuota', 'Mora desde la cuota N°'], ['mora_fecha', 'Fecha de la mora', 'date'], ['marca', 'Marca y modelo'], ['dominio', 'Dominio'], ['motor', 'Motor'], ['chasis', 'Chasis']];
 function convenioHtml(idp, ruta, cv, c) {

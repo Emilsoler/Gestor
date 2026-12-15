@@ -127,7 +127,6 @@ export function valoresConvenio(c, cuotas, conv, hoy) {
     capital_letras: pesosLetras(capital).replace(/^PESOS /, ''), capital: plata(capital),
     prestamo_fecha: fechaLarga(d.prestamo),
     importe_contrato: total > 0 && capital > 0 && Math.abs(total - capital) > 1 ? `el importe de PESOS ${letras(total)} (${plata(total)})` : 'el importe mencionado',
-    registro: d.registro, inscripcion_fecha: fechaLarga(d.inscripcion),
     bien: vehiculo ? `automotor ${vehiculo}.` : '',
     vehiculo_corto: vehiculo,
     cuotas_orig: nOrig ? String(nOrig) : '',
@@ -174,7 +173,7 @@ function juzgado(c, causa) {
 /** Cómo se le dice a la persona cada dato que falta (y cómo queda entre corchetes en el Word). */
 export const CAMPOS_CONVENIO = {
   expediente: 'N° de expediente', capital_letras: 'capital en letras', capital: 'capital reclamado', prestamo_fecha: 'fecha del préstamo',
-  registro: 'Registro del Automotor', inscripcion_fecha: 'fecha de inscripción', bien: 'datos del vehículo', vehiculo_corto: 'datos del vehículo',
+  bien: 'datos del vehículo', vehiculo_corto: 'datos del vehículo',
   cuotas_orig: 'cantidad de cuotas originales', cuota_orig_letras: 'cuota original en letras', cuota_orig: 'cuota original',
   cuota1_fecha: 'vencimiento de la cuota 1', mora_cuota: 'cuota en mora', mora_fecha: 'fecha de la mora', g_nombre: 'nombre de la garantía',
 };
