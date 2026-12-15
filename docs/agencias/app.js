@@ -12,14 +12,14 @@
 // «Continuar – Sujeto a revisión»; rojo también «Continuar – Sujeto a revisión», desde el 25/11/2026); 2) vehículo y crédito; 3) si quieren avanzar: ingresos
 // demostrables (sin eso no sigue) y el ingreso mensual (la cuota no puede pasar el 45 %); cómo obtiene los
 // ingresos; 4) su documentación; 5) datos del cliente con la suya; y se envía todo a la Mutual.
-import { esLogo, iniciales } from './perfil.js?v=20261209c';
-import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261209c';
-import { htmlHoja, imprimir } from './hoja.js?v=20261209c';
-import { iniciarChat, apagarChat } from './chat.js?v=20261209c';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261209c';
-import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261209c';
-import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261209c';
-import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261209c';
+import { esLogo, iniciales } from './perfil.js?v=20261214a';
+import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261214a';
+import { htmlHoja, imprimir } from './hoja.js?v=20261214a';
+import { iniciarChat, apagarChat } from './chat.js?v=20261214a';
+import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261214a';
+import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261214a';
+import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261214a';
+import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261214a';
 
 const cfg = window.GESTOR_CONFIG || {};
 // «Nuevo crédito» del panel máster: esta misma pantalla, dentro del panel (en su contenedor #nuevo, sin cambiar de página), para quien se presenta en la Mutual. Usa la
@@ -29,7 +29,7 @@ const MOSTRADOR = !!document.getElementById('nuevo');
 // En el panel conviven dos pantallas en la misma página: acá solo se atiende lo que pasa dentro de la nuestra.
 const ajeno = (e) => MOSTRADOR && !e.target.closest?.('#nuevo');
 const [PANEL, MUTUAL] = MOSTRADOR
-  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261209c')])
+  ? await Promise.all([import('../cobranzas/datos.js'), import('./master/mostrador.js?v=20261214a')])
   : [null, null];
 // Sesión propia, no la del gestor ('gestor.sesion', que comparten el gestor, Cobranzas y Prenda): así entrar acá
 // con la cuenta de una agencia no saca a la persona de sus apps en ese mismo navegador, ni al revés.
@@ -811,7 +811,7 @@ function vistaIngreso() {
     <p class="hint m0">El usuario y la contraseña te los da la Asociación Mutual Bell.</p>
     <form id="fIngreso" class="grilla" novalidate>
       <label class="f ancho">Email<input name="email" type="email" autocomplete="username" required></label>
-      <label class="f ancho">Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
+      <div class="f ancho"><label for="clave">Contraseña</label><span class="clave-caja"><input id="clave" name="clave" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" required><button type="button" class="ojo" aria-label="Mostrar la contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="tachado" d="M4 4l16 16"/></svg></button></span></div>
       ${S.error ? `<p class="aviso ancho m0" role="alert">${esc(S.error)}</p>` : ''}
       <div class="ancho"><button class="btn primario" type="submit" ${S.ocupado ? 'disabled' : ''}>${S.ocupado ? 'Ingresando…' : 'Ingresar'}</button></div>
     </form>

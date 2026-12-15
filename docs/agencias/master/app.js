@@ -9,18 +9,18 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261209c';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261209c';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261209c';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261209c';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261209c';
-import { imprimir } from '../hoja.js?v=20261209c';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261209c';
-import { armarAsentimiento } from './asentimiento.js?v=20261209c';
-import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261209c';
-import { agregarHojas } from './anexos.js?v=20261209c';
-import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261209c';
-import { calcularTablero } from './tablero.js?v=20261209c';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261214a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261214a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261214a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261214a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261214a';
+import { imprimir } from '../hoja.js?v=20261214a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261214a';
+import { armarAsentimiento } from './asentimiento.js?v=20261214a';
+import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261214a';
+import { agregarHojas } from './anexos.js?v=20261214a';
+import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261214a';
+import { calcularTablero } from './tablero.js?v=20261214a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -91,7 +91,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261209c');
+    nuevo ||= import('../app.js?v=20261214a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -165,7 +165,7 @@ function renderIngreso() {
   if (S.pantalla === 'ingreso') {
     caja(`<h2>Acceso de la Mutual</h2><form id="fIngreso" novalidate>
       <label class="f">Email<input id="i_email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"></label>
-      <label class="f">Contraseña<input id="i_clave" type="password" autocomplete="current-password"></label>
+      <div class="f"><label for="i_clave">Contraseña</label><span class="clave-caja"><input id="i_clave" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false"><button type="button" class="ojo" aria-label="Mostrar la contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="tachado" d="M4 4l16 16"/></svg></button></span></div>
       ${error}<button class="btn primary" type="submit">Ingresar</button></form>
       <p class="hint">Entrá con tu usuario de la Mutual. <a href="../?agencia=1">Entrar como agencia</a></p>`);
     $('#i_email').focus();
@@ -412,7 +412,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261209c');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261214a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;

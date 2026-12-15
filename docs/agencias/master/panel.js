@@ -2,17 +2,17 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261209c';
-import { icono, rotuloMenu } from '../iconos.js?v=20261209c';
+import { esLogo, iniciales } from '../perfil.js?v=20261214a';
+import { icono, rotuloMenu } from '../iconos.js?v=20261214a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261209c';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261209c';
-import { faltanAsentimiento } from './asentimiento.js?v=20261209c';
-import { faltanRecibo } from './recibo.js?v=20261209c';
-import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261209c';
-import { cuentasInternas } from './interna.js?v=20261209c';
-import { htmlEstadisticas } from './estadisticas.js?v=20261209c';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261214a';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261214a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261214a';
+import { faltanRecibo } from './recibo.js?v=20261214a';
+import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261214a';
+import { cuentasInternas } from './interna.js?v=20261214a';
+import { htmlEstadisticas } from './estadisticas.js?v=20261214a';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
