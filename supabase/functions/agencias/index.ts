@@ -1052,6 +1052,17 @@ export async function manejar(req: Request): Promise<Response> {
       if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');
       if (ag.miembro) throw new Falla('En la vista previa no se envían solicitudes.', 400, 'vista_previa');
       if (!esUuid(pedido.id)) throw new Falla('Falta la solicitud.', 400, 'pedido');
+      // La lista que tildó la agencia (18/12/2026): la Mutual la ve al lado de lo que lee Claude. Solo true/false con claves
+      // conocidas; nunca corta el envío (es una ayuda para quien revisa, no un requisito).
+      try {
+        const chk: Record<string, boolean> = {};
+        if (pedido.chk && typeof pedido.chk === 'object' && !Array.isArray(pedido.chk)) {
+          for (const k of ['dni', 'servicio', 'ing0', 'ing1', 'titulo', 'estatuto', 'acta', 'balance', 'dni_socios']) {
+            if (typeof pedido.chk[k] === 'boolean') chk[k] = pedido.chk[k];
+          }
+        }
+        if (Object.keys(chk).length) await rpc('agencia_checklist', { p_user: uid, p_id: pedido.id, p_chk: chk });
+      } catch { console.error(JSON.stringify({ agencias: 'checklist', status: -1 })); }
       const g = await rpc('agencia_enviar', { p_user: uid, p_id: pedido.id });
       if (g?.error === 'faltan') {
         const xs = (Array.isArray(g.faltan) ? g.faltan : []).map((k: string) => DOCS[k as keyof typeof DOCS]?.titulo || k);

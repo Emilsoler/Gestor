@@ -12,7 +12,7 @@
 // Permisos: la sesión de la persona (mismas barreras que la app: `mi_acceso`) y la solicitud se lee con esa sesión, así que
 // vale la regla de acceso de la tabla. La clave de servicio se usa SOLO para pedir enlaces temporales a los archivos que
 // esa solicitud trae (la carpeta `solicitudes` del almacenamiento no tiene políticas). Secreto: ANTHROPIC_API_KEY.
-import { INSTRUCCIONES, MAX_ARCHIVOS, MAX_BYTES_TOTAL, SIN_DATOS, bloquesDelPedido, elegirArchivos, extraerJson, limpiarLectura, tipoDeBytes } from './leer.js';
+import { INSTRUCCIONES, INSTRUCCIONES_CLASIFICAR, MAX_ARCHIVOS, MAX_BYTES_TOTAL, SIN_DATOS, bloquesClasificar, bloquesDelPedido, elegirArchivos, extraerJson, limpiarClasificacion, limpiarLectura, repartirLotes, tipoDeBytes } from './leer.js';
 
 const URL_BASE = Deno.env.get('SUPABASE_URL') || '';
 const CLAVE_SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -77,10 +77,12 @@ function base64(b: Uint8Array) {
 }
 
 /** Le pide a Claude que transcriba los documentos. El JSON crudo, o null si no se pudo (sin clave, sin crédito, saturado…). */
-async function leerConClaude(archivos: { nombre: string; tipo: string; base64: string }[]): Promise<{ crudo?: unknown; error?: string }> {
+async function leerConClaude(archivos: { nombre: string; tipo: string; base64: string }[], clasificar = false): Promise<{ crudo?: unknown; error?: string }> {
   const clave = Deno.env.get('ANTHROPIC_API_KEY') || '';
   if (!clave) return { error: 'sin_clave' };
-  const cuerpo = JSON.stringify({ model: MODELO, max_tokens: 2000, system: INSTRUCCIONES, messages: [{ role: 'user', content: bloquesDelPedido(archivos) }] });
+  const cuerpo = JSON.stringify(clasificar
+    ? { model: MODELO, max_tokens: 3000, system: INSTRUCCIONES_CLASIFICAR, messages: [{ role: 'user', content: bloquesClasificar(archivos) }] }
+    : { model: MODELO, max_tokens: 2000, system: INSTRUCCIONES, messages: [{ role: 'user', content: bloquesDelPedido(archivos) }] });
   for (let intento = 0; intento < 2; intento++) {
     try {
       const r = await fetch(`${URL_CLAUDE}/v1/messages`, {
@@ -133,6 +135,7 @@ export async function manejar(req: Request): Promise<Response> {
   const s = await base(jwt, `solicitudes_credito?id=eq.${pedido.id}&select=archivos`);
   if (!s.ok) return falla('base', 'No se pudo leer la solicitud.', 502, cors);
   if (!Array.isArray(s.datos) || !s.datos.length) return falla('sin_solicitud', 'No se encontró la solicitud.', 404, cors);
+  if (pedido.modo === 'clasificar') return await clasificarSolicitud(String(pedido.id), s.datos[0]?.archivos, cors);
 
   // 3. Los archivos: solo los de esa solicitud, con enlaces que vencen enseguida.
   const { usar, omitidos } = elegirArchivos(s.datos[0]?.archivos);
@@ -167,6 +170,54 @@ async function archivosSueltos(req: Request): Promise<{ listos: { nombre: string
     listos.push({ nombre: String(f.name || ''), tipo, base64: base64(bytes) });
   }
   return { listos };
+}
+
+/**
+ * Verificación para el checklist (18/12/2026): clasifica cada archivo de la solicitud (DNI, servicio, recibos…) y guarda SOLO esa
+ * clasificación en la solicitud (`verificacion`), con la clave de servicio, después de haber comprobado que quien pide es de la Mutual.
+ * No se guarda ninguna imagen ni dato del documento. Las tandas van a la vez; si hay más de MAX_LOTES, el resto queda como «sin leer».
+ */
+async function clasificarSolicitud(id: string, archivos: unknown, cors: Cors): Promise<Response> {
+  const { lotes, sinLeer } = repartirLotes(archivos);
+  if (!lotes.length) return falla('sin_archivos', 'Esta solicitud no tiene fotos ni PDF para verificar.', 400, cors);
+  const inicio = Date.now();
+  const hechos = await Promise.all(lotes.map(async (lote: any[]) => {
+    const listos: { nombre: string; tipo: string; base64: string }[] = [];
+    const nombres: string[] = [];
+    for (const x of lote) {
+      const u = await enlace(String(x.path));
+      const f = u ? await fetch(u).catch(() => null) : null;
+      nombres.push(String(x.nombre || ''));
+      if (!f || !f.ok) { listos.push({ nombre: String(x.nombre || ''), tipo: String(x.tipo), base64: '' }); continue; }
+      listos.push({ nombre: String(x.nombre || ''), tipo: String(x.tipo), base64: base64(new Uint8Array(await f.arrayBuffer())) });
+    }
+    // Los que no se pudieron abrir no van a Claude: quedan marcados abajo.
+    const abiertos = listos.filter((l) => l.base64);
+    if (!abiertos.length) return { error: 'almacen' as const, nombres, abiertos: [] as string[] };
+    const l = await leerConClaude(abiertos, true);
+    if (l.error) return { error: l.error, nombres, abiertos: abiertos.map((a) => a.nombre) };
+    const clasif = limpiarClasificacion(l.crudo, abiertos.map((a) => a.nombre));
+    let k = 0;
+    // En el orden original; el que no se pudo abrir queda sin documentos y con su nota.
+    const filas = listos.map((x) => (x.base64 ? clasif[k++] : { nombre: x.nombre.replace(/[\u0000-\u001f\u007f<>`]+/g, ' ').trim().slice(0, 80) || 'archivo', docs: [], nota: 'No se pudo abrir este archivo.' }));
+    return { filas, nombres, abiertos: abiertos.map((a) => a.nombre) };
+  }));
+  if (hechos.every((h: any) => h.error === 'sin_clave')) return falla('sin_clave', 'La verificación automática no está habilitada todavía.', 503, cors);
+  const filas: unknown[] = [];
+  let sinLeerTotal = sinLeer;
+  for (const h of hechos as any[]) {
+    if (h.filas) filas.push(...h.filas); else sinLeerTotal += h.nombres.length;
+  }
+  if (!filas.length) return falla('lectura', 'No se pudo verificar ahora. Probá de nuevo en un momento.', 502, cors);
+  const verificacion = { momento: new Date().toISOString(), leidos: filas.length, sin_leer: sinLeerTotal, archivos: filas };
+  const r = await fetch(`${URL_BASE}/rest/v1/rpc/solicitud_verificar`, {
+    method: 'POST', headers: { apikey: CLAVE_SERVICIO, authorization: `Bearer ${CLAVE_SERVICIO}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_id: id, p_resultado: verificacion }),
+  }).catch(() => null);
+  const g = r && r.ok ? await r.json().catch(() => null) : null;
+  console.log(JSON.stringify({ verificacion: g?.ok ? 'ok' : 'sin_guardar', ms: Date.now() - inicio, archivos: filas.length, sin_leer: sinLeerTotal }));
+  if (!g?.ok) return falla('guardar', 'Se verificó, pero no se pudo guardar el resultado. Probá de nuevo.', 502, cors);
+  return responder({ verificacion }, 200, cors);
 }
 
 /** La lectura, con el control de cada dato. */

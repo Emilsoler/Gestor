@@ -101,6 +101,108 @@ export const esJuridica = (cuit) => /^3[034]\d{9}$/.test(String(cuit ?? '').repl
 /** Lo que se pide de más a una persona jurídica que no es asociada a la Mutual (nov 2026). */
 export const DOCS_NO_ASOCIADA = ['Estatuto social', 'Última acta de autoridades', 'Último balance certificado y aprobado', 'DNI de los socios'];
 
+// ───────────────────────── Lista de control de documentos (18/12/2026) ─────────────────────────
+// Qué documentos hacen falta en una solicitud y cómo se sabe si están. La usa el panel de la Mutual para mostrar ✅ / ❌ con
+// lo que tildó la agencia (`checklist`) y con lo que Claude vio en los archivos (`verificacion`). Las claves coinciden con las
+// de la lista que tilda la agencia (dni, servicio, ing0, ing1, titulo, estatuto, acta, balance, dni_socios).
+
+/** Clases de documento que puede reconocer Claude en un archivo. */
+export const CLASES_DOC = ['dni', 'servicio', 'titulo', 'recibo', 'constancia', 'pagos_mono', 'ddjj_iva', 'ddjj_ganancias', 'estatuto', 'acta', 'balance', 'otro', 'ilegible'];
+
+const INGRESOS_CONTROL = {
+  dependencia: [{ t: 'Recibos de sueldo (últimos 3)', req: [['recibo', 3]] }],
+  monotributo: [{ t: 'Constancia de inscripción', req: [['constancia', 1]] }, { t: 'Últimos 3 pagos del monotributo', req: [['pagos_mono', 3]] }],
+  inscripto: [{ t: 'Constancia de inscripción', req: [['constancia', 1]] },
+    { t: 'DDJJ de IVA (últimas 3) y de Ganancias (la última)', req: [['ddjj_iva', 3], ['ddjj_ganancias', 1]] }],
+};
+const NOMBRE_CLASE = { recibo: 'recibos', pagos_mono: 'pagos', ddjj_iva: 'DDJJ de IVA', ddjj_ganancias: 'DDJJ de Ganancias', constancia: 'constancias', servicio: 'comprobantes', titulo: 'títulos' };
+
+const esFalso = (v) => v === false || v === 'false' || v === 'no';
+
+/** La lista de lo que hace falta en una solicitud ({categoria, anio, datos}): [{k, t, req: [[clase, mínimo]]}]. */
+export function listaControl(sol) {
+  const d = sol?.datos && typeof sol.datos === 'object' ? sol.datos : {};
+  const juridica = d.persona === 'juridica';
+  const lista = [
+    { k: 'dni', t: juridica ? 'DNI del representante (ambos lados)' : 'DNI (ambos lados)', req: [['dni', 'ambos']] },
+    { k: 'servicio', t: 'Impuesto o servicio', req: [['servicio', 1]] },
+    ...(INGRESOS_CONTROL[sol?.categoria] || []).map((x, i) => ({ k: `ing${i}`, ...x })),
+  ];
+  if (sol?.anio !== '0km') lista.push({ k: 'titulo', t: 'Título del automotor', req: [['titulo', 1]] });
+  if (juridica && esFalso(d.asociado)) {
+    lista.push({ k: 'estatuto', t: DOCS_NO_ASOCIADA[0], req: [['estatuto', 1]] }, { k: 'acta', t: DOCS_NO_ASOCIADA[1], req: [['acta', 1]] },
+      { k: 'balance', t: DOCS_NO_ASOCIADA[2], req: [['balance', 1]] }, { k: 'dni_socios', t: DOCS_NO_ASOCIADA[3], req: [['dni', 'socios']] });
+  }
+  return lista;
+}
+
+/** Cuántos documentos de cada clase hay en una verificación (y cuántos DNI de cada lado). */
+export function contarDocs(verificacion) {
+  const n = {}; const dni = { frente: 0, dorso: 0, ambos: 0, sinLado: 0 };
+  for (const a of Array.isArray(verificacion?.archivos) ? verificacion.archivos : []) {
+    for (const x of Array.isArray(a?.docs) ? a.docs : []) {
+      const c = Math.min(12, Math.max(1, Math.trunc(Number(x?.cantidad)) || 1));
+      if (x?.clase === 'dni') { if (x.lado in dni) dni[x.lado] += c; else dni.sinLado += c; }
+      if (CLASES_DOC.includes(x?.clase)) n[x.clase] = (n[x.clase] || 0) + c;
+    }
+  }
+  return { n, dni };
+}
+
+/**
+ * Cada ítem de la lista con su estado. `verificacion` es lo que leyó Claude, `checklist` lo que tildó la agencia y `archivos`
+ * los archivos de la solicitud (para las anteriores al 20/11/2026, que traen un casillero por documento).
+ * estado: ok | parcial | revisar | falta (con verificación o casilleros) · tildado | no_tildado | sin_dato (sin ninguna de las dos).
+ */
+export function evaluarControl(sol, verificacion, checklist, archivos) {
+  const lista = listaControl(sol);
+  const tildes = checklist && typeof checklist === 'object' ? checklist : null;
+  const viejos = Array.isArray(archivos) && archivos.some((a) => a?.slot && a.slot !== 'documentacion');
+  const slots = new Set((Array.isArray(archivos) ? archivos : []).map((a) => a?.slot));
+  const SLOT = { dni: 'dni', servicio: 'servicio', titulo: 'titulo', recibo: 'recibos', constancia: 'constancia', pagos_mono: 'pagos', ddjj_iva: 'iva', ddjj_ganancias: 'ganancias' };
+  const { n, dni } = contarDocs(verificacion);
+  return lista.map((it) => {
+    const agencia = tildes ? tildes[it.k] === true : null;
+    let estado; let detalle = '';
+    if (verificacion && Array.isArray(verificacion.archivos)) {
+      if (it.k === 'dni_socios') {
+        const juegos = dni.ambos + Math.min(dni.frente, dni.dorso);
+        estado = juegos >= 2 ? 'revisar' : 'falta';
+        if (estado === 'revisar') detalle = `Hay ${juegos} DNI cargados: confirmá que incluyan a los socios.`;
+      } else if (it.k === 'dni') {
+        const lados = dni.ambos > 0 || (dni.frente > 0 && dni.dorso > 0);
+        if (lados) estado = 'ok';
+        else if (dni.frente > 0) { estado = 'parcial'; detalle = 'Falta el dorso.'; }
+        else if (dni.dorso > 0) { estado = 'parcial'; detalle = 'Falta el frente.'; }
+        else if (dni.sinLado > 0) { estado = 'parcial'; detalle = 'Hay un DNI pero no se distingue qué lado es.'; }
+        else estado = 'falta';
+      } else {
+        const faltantes = []; let alguno = false;
+        for (const [clase, min] of it.req) {
+          const hay = n[clase] || 0;
+          if (hay > 0) alguno = true;
+          if (hay < min) faltantes.push(min > 1 ? `${hay} de ${min} ${NOMBRE_CLASE[clase] || clase}` : (NOMBRE_CLASE[clase] || clase));
+        }
+        estado = !faltantes.length ? 'ok' : alguno ? 'parcial' : 'falta';
+        if (estado === 'parcial') detalle = `Hay ${faltantes.join(' y ')}.`;
+      }
+    } else if (viejos) {
+      const ok = it.req.every(([clase]) => slots.has(SLOT[clase]));
+      estado = it.k === 'dni_socios' || !SLOT[it.req[0][0]] ? 'sin_dato' : ok ? 'ok' : 'falta';
+    } else if (agencia === null) estado = 'sin_dato';
+    else estado = agencia ? 'tildado' : 'no_tildado';
+    return { k: it.k, t: it.t, estado, detalle, agencia };
+  });
+}
+
+/** Qué parte de la verificación ya está desactualizada: archivos que se sumaron después (o sacaron) de la lectura. */
+export const verificacionVieja = (sol) => {
+  const v = sol?.verificacion;
+  if (!v || !Array.isArray(v.archivos)) return false;
+  const total = Array.isArray(sol?.archivos) ? sol.archivos.length : 0;
+  return v.archivos.length + (Number(v.sin_leer) || 0) !== total;
+};
+
 /** Qué parte del ingreso mensual se lleva la cuota, en % con dos decimales. null sin ingreso. */
 export const relacionCuota = (cuota, ingreso) => (Number(ingreso) > 0 ? Math.round((Number(cuota) / Number(ingreso)) * 10000) / 100 : null);
 

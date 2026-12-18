@@ -4,23 +4,23 @@
 // La base (../../cobranzas/datos.js, con su sesión) y los estilos se comparten con Créditos y Cobros.
 import {
   D, modoPanel, iniciar, reconectar, entrar, salir, cambiarClave, alCambiar, mensaje,
-  leerAgencias, leerConectadas, contarSolicitudes, leerTablero, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
+  leerAgencias, leerConectadas, contarSolicitudes, leerTablero, guardarAjustesAgencias, altaAgencia, crearAgencia, crearVendedor, activarVendedor, activarAgencia, resolverSolicitud, documentosSolicitud, leerDocumentos, verificarDocumentos, leerDocumentosSueltos, consultarBCRA, aprobarMostrador, subirDocMostrador, eliminarSolicitud, eliminarCotizaciones, estadisticasAgencias,
   logosAgencias, guardarLogoAgencia, quitarLogoAgencia,
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261215a';
-import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261215a';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261215a';
-import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261215a';
-import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261215a';
-import { imprimir } from '../hoja.js?v=20261215a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261215a';
-import { armarAsentimiento } from './asentimiento.js?v=20261215a';
-import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261215a';
-import { agregarHojas } from './anexos.js?v=20261215a';
-import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261215a';
-import { calcularTablero } from './tablero.js?v=20261215a';
+import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261218a';
+import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261218a';
+import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261218a';
+import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
+import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261218a';
+import { imprimir } from '../hoja.js?v=20261218a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261218a';
+import { armarAsentimiento } from './asentimiento.js?v=20261218a';
+import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261218a';
+import { agregarHojas } from './anexos.js?v=20261218a';
+import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261218a';
+import { calcularTablero } from './tablero.js?v=20261218a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 
 const CLAVE_MIN = 10;
@@ -29,7 +29,7 @@ const agVacio = () => ({
   veh: nuevoVehiculos(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), verif: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
@@ -91,7 +91,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261215a');
+    nuevo ||= import('../app.js?v=20261218a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -412,7 +412,7 @@ async function pdfDeSolicitud(id) {
       if (!r.ok) throw new Error('archivo ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     };
-    const { pdfSolicitud } = await import('./unirpdf.js?v=20261215a');
+    const { pdfSolicitud } = await import('./unirpdf.js?v=20261218a');
     const { bytes, problemas } = await pdfSolicitud(sol, archivos, bajarArchivo, { hoy: hoy() });
     const nombre = String(sol.denominacion || sol.cuit || 'cliente').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const archivo = `${hoy().slice(2).replace(/-/g, '')} - Solicitud de crédito - ${nombre}.pdf`;
@@ -610,6 +610,17 @@ async function accionAgencias(act, b) {
   if (act === 'ag-docs') {
     G.docs.set(id, { cargando: true }); render();
     try { G.docs.set(id, { lista: await documentosSolicitud(id) }); } catch (e) { G.docs.set(id, { error: mensaje(e, 'no se pudieron buscar los documentos') }); }
+    render(); return;
+  }
+  if (act === 'ag-verificar') {
+    // Claude mira los archivos y dice de qué tipo es cada uno; el resultado queda guardado en la solicitud (checklist).
+    G.verif.set(id, { cargando: true }); render();
+    try {
+      const r = await verificarDocumentos(id);
+      const sol = G.datos?.solicitudes.find((x) => x.id === id);
+      if (sol && r?.verificacion) sol.verificacion = r.verificacion;
+      G.verif.delete(id);
+    } catch (e) { G.verif.set(id, { error: mensaje(e, 'no se pudieron verificar los documentos') }); }
     render(); return;
   }
   if (act === 'ag-pdf') { await pdfDeSolicitud(id); return; }

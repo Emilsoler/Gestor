@@ -2,17 +2,17 @@
 // (docs/agencias/). Acá solo se arma el HTML y se leen los formularios; los datos los trae datos.js y los
 // eventos están en app.js (acciones `ag-…`). Las agencias usan el cotizador con su propia cuenta; la Mutual
 // decide desde acá, con su sesión de siempre.
-import { esLogo, iniciales } from '../perfil.js?v=20261215a';
-import { icono, rotuloMenu } from '../iconos.js?v=20261215a';
+import { esLogo, iniciales } from '../perfil.js?v=20261218a';
+import { icono, rotuloMenu } from '../iconos.js?v=20261218a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit } from '../solicitud.js?v=20261215a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261215a';
-import { faltanAsentimiento } from './asentimiento.js?v=20261215a';
-import { faltanRecibo } from './recibo.js?v=20261215a';
-import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261215a';
-import { cuentasInternas } from './interna.js?v=20261215a';
-import { htmlEstadisticas } from './estadisticas.js?v=20261215a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit, evaluarControl, verificacionVieja } from '../solicitud.js?v=20261218a';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261218a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261218a';
+import { faltanRecibo } from './recibo.js?v=20261218a';
+import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261218a';
+import { cuentasInternas } from './interna.js?v=20261218a';
+import { htmlEstadisticas } from './estadisticas.js?v=20261218a';
 
 // La fila fija de las ventas en la Mutual (migración 0057). Las pantallas de «Nuevo crédito» y «Cotización rápida»
 // las pasa app.js: así este archivo no arrastra la conexión con la base.
@@ -147,6 +147,53 @@ function quienEs(A, x) {
 export const solicitudAbierta = (x) => x.estado === 'pendiente' || x.estado === 'en_analisis';
 const pendientes = (xs) => xs.filter(solicitudAbierta);
 
+// ---- Checklist de documentos (18/12/2026) ---------------------------------------------------------------------------------
+const CLASE_TXT = { dni: 'DNI', servicio: 'Impuesto o servicio', titulo: 'Título del automotor', recibo: 'Recibo de sueldo', constancia: 'Constancia de inscripción',
+  pagos_mono: 'Pago del monotributo', ddjj_iva: 'DDJJ de IVA', ddjj_ganancias: 'DDJJ de Ganancias', estatuto: 'Estatuto', acta: 'Acta', balance: 'Balance', otro: 'Otro documento', ilegible: 'No se lee' };
+// estado → [ícono, clase, texto para lectores de pantalla]
+const ESTADO_CHK = {
+  ok: ['✅', 'ok', 'Está'], parcial: ['⚠️', 'parcial', 'Está incompleto'], revisar: ['⚠️', 'parcial', 'Revisar'], falta: ['❌', 'falta', 'Falta'],
+  tildado: ['✅', 'ok', 'Lo tildó la agencia'], no_tildado: ['❌', 'falta', 'La agencia no lo tildó'], sin_dato: ['➖', 'sin', 'Sin dato'],
+};
+
+/** Lo que Claude vio en cada archivo, plegado: sirve para entender por qué algo figura como faltante. */
+function detalleVerificacion(v) {
+  const filas = (v.archivos || []).map((a) => {
+    const qué = (a.docs || []).map((d) => `${CLASE_TXT[d.clase] || d.clase}${d.lado ? ` (${d.lado})` : ''}${d.cantidad > 1 ? ` × ${d.cantidad}` : ''}`).join(', ') || 'Sin documentos reconocidos';
+    return `<li><span class="mono">${esc(a.nombre)}</span> → ${esc(qué)}${a.nota ? ` <span class="hint">· ${esc(a.nota)}</span>` : ''}</li>`;
+  }).join('');
+  return `<details class="ag-mas"><summary>Qué vio Claude en cada archivo</summary><ul class="ag-chk-vio">${filas}</ul></details>`;
+}
+
+function checklist(x, est) {
+  if (x.agencia_id === MOSTRADOR) return ''; // las ventas en la Mutual no pasan por la lista de la agencia
+  const v = x.verificacion && Array.isArray(x.verificacion.archivos) ? x.verificacion : null;
+  const n = Array.isArray(x.archivos) ? x.archivos.length : 0;
+  const items = evaluarControl(x, v, x.checklist, x.archivos);
+  const estado = est.verif?.get(x.id);
+  const viejos = Array.isArray(x.archivos) && x.archivos.some((a) => a?.slot && a.slot !== 'documentacion');
+  const origen = v ? `Verificado por Claude el ${esc(fechaHora(v.momento))}`
+    : viejos ? 'Según los casilleros que usó la agencia al cargar'
+      : x.checklist ? 'Lo que tildó la agencia (todavía sin verificar)' : 'Sin datos: esta solicitud no trae la lista de la agencia';
+  const lista = items.map((it) => {
+    const [ico, clase, leyenda] = ESTADO_CHK[it.estado] || ESTADO_CHK.sin_dato;
+    let nota = it.detalle;
+    if (v && it.estado === 'falta' && it.agencia === true) nota = 'La agencia dice que lo subió, pero Claude no lo encontró.';
+    else if (!v && it.estado === 'tildado') nota = 'Lo tildó la agencia, sin verificar';
+    else if (!v && it.estado === 'no_tildado') nota = 'La agencia no lo tildó';
+    return `<li class="ag-chk-it ${clase}"><span class="ag-chk-ico" role="img" aria-label="${esc(leyenda)}">${ico}</span><span><b>${esc(it.t)}</b>${nota ? ` <span class="hint">${esc(nota)}</span>` : ''}</span></li>`;
+  }).join('');
+  const sinLeer = v && Number(v.sin_leer) > 0 ? `<p class="aviso-chico" role="status">No se pudieron revisar ${esc(cuantos(Number(v.sin_leer), 'archivo', 'archivos'))} (son demasiados o no se pudieron abrir): mirá a mano esos documentos.</p>` : '';
+  const vieja = v && verificacionVieja(x) ? '<p class="aviso-chico" role="status">Cambió la cantidad de archivos desde que se verificó: volvé a verificar.</p>' : '';
+  const error = estado?.error ? `<p class="aviso-chico" role="alert">${esc(estado.error)}</p>` : '';
+  const boton = !n ? '<p class="hint m0">La solicitud no trae archivos para verificar.</p>'
+    : estado?.cargando ? '<p class="hint m0" role="status">Claude está mirando los archivos… puede tardar hasta un minuto.</p>'
+      : `<div class="actions"><button class="btn small" data-a="ag-verificar" data-id="${esc(x.id)}">${v ? 'Verificar de nuevo' : 'Verificar con Claude'}</button></div>
+        <p class="hint m0">Claude mira los archivos solo para decir de qué tipo es cada uno; no se guardan imágenes. Es una ayuda: revisá antes de aprobar.</p>`;
+  return `<div class="ag-checklist"><div class="ag-chk-cab"><b>Checklist de documentos</b> <span class="hint">${origen}</span></div>
+    <ul class="ag-chk-lista">${lista}</ul>${sinLeer}${vieja}${error}${v ? detalleVerificacion(v) : ''}${boton}</div>`;
+}
+
 function documentos(x, docs) {
   const n = Array.isArray(x.archivos) ? x.archivos.length : 0;
   // Los documentos no son obligatorios para enviar: la Mutual ve cuáles faltan, para pedirlos por otra vía.
@@ -210,6 +257,7 @@ function solicitud(x, A, est, notas) {
         ${d.cuenta === 'terceros' ? fila('Cuenta', `<span class="tag t-prom">De un tercero</span> ${esc(d.cuenta_titular || '')} · ${esc(cuitLindo(d.cuenta_cuit || ''))}${d.cuenta_relacion ? ` · ${esc(d.cuenta_relacion)}` : ''}`) : ''}
       </tbody></table></div></details>
     ${dniCuit && d.dni && dniCuit !== d.dni ? '<p class="aviso-chico m0">El DNI que cargó la agencia no coincide con el CUIL.</p>' : ''}
+    ${checklist(x, est)}
     ${documentos(x, est.docs)}
     ${pend ? `<label class="f">Nota para la agencia (opcional)<input data-k="ag.notas.${esc(x.id)}" value="${esc(notas[x.id] || '')}" maxlength="500" autocomplete="off"></label>
       <div class="actions">${x.estado === 'pendiente' ? `<button class="btn" data-a="ag-resolver" data-id="${esc(x.id)}" data-estado="en_analisis">Pasar a en análisis</button>` : ''}

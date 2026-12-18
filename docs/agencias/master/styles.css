@@ -358,3 +358,11 @@ label.f{min-width:0}
 .td-celda{font:600 11px var(--f-body)}
 .td-escala{display:flex;align-items:center;gap:8px;font-size:12px;color:#a0a0a0}
 .td-pico{margin:0;font-size:13px}
+
+/* Checklist de documentos de cada solicitud (18/12/2026) */
+.ag-checklist{display:grid;gap:8px;background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-s);padding:12px}
+.ag-chk-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ag-chk-it{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.ag-chk-ico{flex:none;width:22px;text-align:center}
+.ag-chk-it.falta b{color:var(--bad,#b3261e)}
+.ag-chk-vio{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;font-size:13px}

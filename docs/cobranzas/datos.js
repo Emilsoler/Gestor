@@ -595,6 +595,8 @@ export async function resolverSolicitud(id, estado, nota) {
 export async function documentosSolicitud(id) {
   return (await invocarBCRA({ accion: 'archivos', id }, 'agencias')).archivos || [];
 }
+/** Verifica con Claude qué documentos tiene una solicitud (DNI, servicio, recibos…) y guarda esa clasificación en la solicitud: {verificacion}. */
+export const verificarDocumentos = (id) => invocarBCRA({ id, modo: 'clasificar' }, 'leer-documentos');
 /** Lee con Claude el título del automotor y el DNI de una solicitud: {titulo, dni, avisos, leidos, omitidos}. No guarda nada. */
 export const leerDocumentos = (id) => invocarBCRA({ id }, 'leer-documentos');
 /** «Prenda directa»: la misma lectura con archivos recién adjuntados, que no se guardan. */
