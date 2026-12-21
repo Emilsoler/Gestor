@@ -338,7 +338,9 @@ export function htmlGenerar(g) {
     <fieldset class="ag-gen-grupo"><legend>Ajuste de la impresora</legend>
       <div class="grid2"><label class="f">Correr a la derecha (mm)<input data-k="ag.gen.dx" value="${esc(g.dx ?? '')}" inputmode="decimal" autocomplete="off"></label>
       <label class="f">Correr hacia abajo (mm)<input data-k="ag.gen.dy" value="${esc(g.dy ?? '')}" inputmode="decimal" autocomplete="off"></label></div>
-      <p class="hint m0">Sirve para corregir lo que tu impresora corre el papel. Se recuerda en este dispositivo.</p></fieldset>
+      <p class="hint m0">Sirve para corregir lo que tu impresora corre el papel. Se recuerda en este dispositivo.</p>
+      <div class="actions"><button class="btn" data-a="ag-gen-prueba">Imprimir hoja de prueba</button></div>
+      <p class="hint m0">Baja un PDF con tres hojas (Formulario 03, contrato y copia), cada una del tamaño del formulario, con cruces a 12 mm de los bordes y reglas de 100 y 200 mm. Imprimila al 100 %, sin «ajustar a la página», y medí con una regla.</p></fieldset>
     <div class="actions"><button class="btn primary" data-a="ag-gen-pdf" data-id="${esc(g.id)}">${casado ? 'Descargar PRENDA y asentimiento' : g.tipo === 'prenda' ? 'Descargar PDF para imprimir' : 'Descargar CONTRATOS y recibo'}</button>
     </div></div>`;
 }

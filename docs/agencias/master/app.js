@@ -15,7 +15,7 @@ import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=202612
 import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
 import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261218a';
 import { imprimir } from '../hoja.js?v=20261218a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261218a';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261218a';
 import { armarAsentimiento } from './asentimiento.js?v=20261218a';
 import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261218a';
 import { agregarHojas } from './anexos.js?v=20261218a';
@@ -522,6 +522,14 @@ async function generarFormularios() {
   } catch (e) { console.error(e); toast('No se pudo armar el PDF'); }
 }
 
+// Hoja de prueba (21/12/2026): siempre sin corrimiento, para medir lo que corre la impresora y recién después cargar el ajuste.
+async function descargarHojaDePrueba() {
+  try {
+    const bytes = await hojaDePrueba();
+    await entregar(new Blob([bytes], { type: 'application/pdf' }), `Hoja de prueba de impresion ${hoy().slice(2).replace(/-/g, '')}.pdf`);
+  } catch (e) { console.error(e); toast('No se pudo armar la hoja de prueba'); }
+}
+
 async function accionAgencias(act, b) {
   const G = S.ag, id = b.dataset.id;
   if (act === 'ag-recargar') { G.error = ''; G.logos = null; G.logosPidiendo = false; await cargarAgencias(); return; }
@@ -628,6 +636,7 @@ async function accionAgencias(act, b) {
   if (act === 'ag-gen-cerrar') { G.gen = null; render(); return; }
   if (act === 'ag-gen-leer') { await leerDocumentosGen(); return; }
   if (act === 'ag-gen-pdf') { await generarFormularios(); return; }
+  if (act === 'ag-gen-prueba') { await descargarHojaDePrueba(); return; }
   if (act === 'ag-borrar-preguntar' || act === 'ag-borrar-no') { G.borrar = act === 'ag-borrar-preguntar' ? id : ''; render(); return; }
   if (act === 'ag-borrar') {
     try { await eliminarSolicitud(id); } catch (e) { toast(mensaje(e, 'no se pudo eliminar la solicitud')); return; }
