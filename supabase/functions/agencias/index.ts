@@ -41,6 +41,7 @@ import { MAX_FOTO, base64, logoValido, tipoImagen, urlDeFoto } from './foto.js';
 // Chat de las agencias (botón «M»): el asistente, su hoja de respuestas y los avisos a la Mutual (migración 0038).
 import { MAX_AUDIO_BYTES, RESPUESTA_SEGURA, SIN_ASISTENTE, TEXTO_AUDIO, armarMensajes, instrucciones, limpiarRespuesta, segundosDeAudio, textoDeAgencia, tipoAudio } from './chat.js';
 import { enviarPush, nuevasClaves } from './push.js';
+import { INSTRUCCIONES_CLASIFICAR, bloquesClasificar, extraerJson, limpiarClasificacion, tipoDeBytes } from '../leer-documentos/leer.js';
 import { CATEGORIAS, DOCS, MAX_BYTES, docsRequeridos, esJuridica, monotributoValido, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js';
 
 const URL_BASE = Deno.env.get('SUPABASE_URL') || '';
@@ -818,7 +819,7 @@ export async function manejar(req: Request): Promise<Response> {
     if (/multipart\/form-data/i.test(req.headers.get('content-type') || '')) {
       try { form = await req.formData(); } catch { throw new Falla('El archivo no se pudo leer. Probá de nuevo.', 400, 'pedido'); }
       pedido = { accion: String(form.get('accion') || ''), seg: form.get('seg') };
-      if (pedido.accion !== 'archivo' && pedido.accion !== 'chat_audio') throw new Falla('Pedido desconocido.', 400, 'accion');
+      if (pedido.accion !== 'archivo' && pedido.accion !== 'chat_audio' && pedido.accion !== 'clasificar') throw new Falla('Pedido desconocido.', 400, 'accion');
     } else {
       try { pedido = await req.json(); } catch { throw new Falla('El pedido no se pudo leer.', 400, 'pedido'); }
     }
@@ -835,6 +836,8 @@ export async function manejar(req: Request): Promise<Response> {
         chat: !!a.chat_habilitado && !ag.miembro,
         // «Solo cotiza» (migración 0064): consulta al BCRA, vehículo, capital y cuotas; no envía solicitudes.
         ...(ag.solo_cotiza === true ? { solo_cotiza: true } : {}),
+        // «Checklist automático» (migración 0068, a prueba): la app clasifica cada archivo que se adjunta y tilda sola la lista.
+        ...(ag.clasificar_docs === true ? { clasificar_docs: true } : {}),
         // Solo la agencia marcada (la de prueba de la persona): los valores con que arranca la simulación rápida.
         // `completa`: escribe también la tasa y los gastos; si no, solo capital y cuotas (tasa fija de los parámetros, migración 0050).
         ...(ag.simulacion_rapida ? { rapida: { completa: ag.simulacion_completa === true, ...(ag.simulacion_completa === true ? { tasa: tasaPara('0km', a, new Date().getFullYear()), gastos: a.gastos || {} } : {}) } } : {}),
@@ -1025,6 +1028,44 @@ export async function manejar(req: Request): Promise<Response> {
       if (!g?.id) throw new Falla('No se pudo enviar la solicitud. Probá de nuevo.', 502, 'base');
       await borrarArchivos(Array.isArray(g.borrar) ? g.borrar : []);
       return responder({ ok: true, id: g.id, requeridos: docsRequeridos(categoria, c.anio) }, 200, cors);
+    }
+    if (accion === 'clasificar') {
+      // Dice de qué tipo es UN archivo recién adjuntado (DNI, servicio, recibo…) para tildar el checklist. No guarda nada: ni el
+      // archivo ni el resultado; en los registros queda solo el estado. Solo las agencias con la marca (migración 0068).
+      if (ag.miembro || ag.clasificar_docs !== true) throw new Falla('Pedido desconocido.', 400, 'accion');
+      const f = form?.get('archivo');
+      if (!(f instanceof File) || !f.size) throw new Falla('Falta el archivo.', 400, 'pedido');
+      if (f.size > MAX_BYTES) throw new Falla('El archivo pesa más de 10 MB.', 413, 'tamano');
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const tipo = tipoDeBytes(bytes);
+      if (!tipo) throw new Falla('Solo se pueden leer PDF o fotos JPG.', 415, 'tipo');
+      const clave = Deno.env.get('ANTHROPIC_API_KEY') || '';
+      if (!clave) throw new Falla('La lectura automática no está habilitada.', 503, 'sin_clave');
+      const nombre = String(f.name || '').slice(0, 80);
+      const cuerpo = JSON.stringify({
+        model: Deno.env.get('AGENCIAS_LECTURA_MODELO') || 'claude-sonnet-5-5', max_tokens: 1000, system: INSTRUCCIONES_CLASIFICAR,
+        messages: [{ role: 'user', content: bloquesClasificar([{ nombre, tipo, base64: base64(bytes) }]) }],
+      });
+      let crudo: unknown = null;
+      for (let intento = 0; intento < 2 && !crudo; intento++) {
+        try {
+          const r = await fetch(`${(Deno.env.get('ANTHROPIC_URL') || 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/messages`, {
+            method: 'POST', headers: { 'x-api-key': clave, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: cuerpo, signal: AbortSignal.timeout(60_000),
+          });
+          if (r.ok) {
+            const d = await r.json();
+            crudo = extraerJson((Array.isArray(d?.content) ? d.content : []).filter((b: any) => b?.type === 'text').map((b: any) => String(b.text || '')).join('\n'));
+            break;
+          }
+          console.error(JSON.stringify({ clasificar: 'claude', status: r.status }));
+          if (!(r.status === 429 || r.status === 529 || r.status >= 500)) break;
+        } catch { console.error(JSON.stringify({ clasificar: 'claude', status: 0 })); }
+        await new Promise((ok) => setTimeout(ok, 1500));
+      }
+      if (!crudo) throw new Falla('No se pudo leer el archivo ahora. Tildá la lista a mano.', 502, 'lectura');
+      const [fila] = limpiarClasificacion(crudo, [nombre]);
+      console.log(JSON.stringify({ clasificar: 'ok', docs: fila.docs.length }));
+      return responder({ docs: fila.docs, nota: fila.nota }, 200, cors);
     }
     if (accion === 'archivo') {
       if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');

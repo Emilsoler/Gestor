@@ -16,7 +16,7 @@ import { esLogo, iniciales } from './perfil.js?v=20261218a';
 import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261218a';
 import { htmlHoja, imprimir } from './hoja.js?v=20261218a';
 import { iniciarChat, apagarChat } from './chat.js?v=20261218a';
-import { CATEGORIAS, DOCS, MONOTRIBUTO_CATEGORIAS, monotributoValido, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261221a';
+import { CATEGORIAS, DOCS, MONOTRIBUTO_CATEGORIAS, monotributoValido, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo, evaluarControl } from './solicitud.js?v=20261221a';
 import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261218a';
 import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261218a';
 import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261218a';
@@ -310,6 +310,22 @@ async function prepararArchivo(f) {
   return new File([blob], `${nombre.replace(/\.[^.]*$/, '') || 'foto'}.jpg`, { type: 'image/jpeg' });
 }
 
+/** Checklist automático (a prueba, migración 0068): le pregunta a la función de qué documento es el archivo. Nunca frena la carga. */
+async function clasificarArchivo(x) {
+  if (!S.yo?.clasificar_docs || MOSTRADOR) return;
+  x.leyendo = true; render();
+  try {
+    const fd = new FormData();
+    fd.append('accion', 'clasificar'); fd.append('archivo', x.file, x.nombre);
+    const r = await fn(fd);
+    x.docs = Array.isArray(r?.docs) ? r.docs : [];
+  } catch (e) {
+    if (e?.status === 401 || e?.codigo === 'sin_sesion') { falla(e); return; }
+    x.docs = null; x.sinLeer = true;
+  }
+  x.leyendo = false; render();
+}
+
 async function agregarArchivos(slot, files) {
   const L = S.sol, d = DOCS[slot];
   if (!d) return;
@@ -317,7 +333,7 @@ async function agregarArchivos(slot, files) {
   for (const f of files) {
     if ((L.docs[slot]?.length || 0) >= d.max) { L.error = `En «${d.titulo}» van hasta ${d.max} archivos.`; break; }
     L.preparando++; render();
-    try { const listo = await prepararArchivo(f); (L.docs[slot] ||= []).push({ file: listo, nombre: listo.name }); } catch (e) { L.error = e.message; }
+    try { const listo = await prepararArchivo(f); const x = { file: listo, nombre: listo.name }; (L.docs[slot] ||= []).push(x); clasificarArchivo(x); } catch (e) { L.error = e.message; }
     L.preparando--;
   }
   render();
@@ -372,8 +388,10 @@ async function agregarFoto(k, files) {
       const ext = listo.type === 'application/pdf' ? 'pdf' : 'jpg';
       let n = 1, nombre = `${tipo.t}.${ext}`;
       while (usados.has(nombre)) { n++; nombre = `${tipo.t} ${n}.${ext}`; }
-      (L.docs[slot] ||= []).push({ file: new File([listo], nombre, { type: listo.type }), nombre, tipo: k });
+      const x = { file: new File([listo], nombre, { type: listo.type }), nombre, tipo: k };
+      (L.docs[slot] ||= []).push(x);
       tildarSegunFoto(k);
+      clasificarArchivo(x);
     } catch (e) { L.error = e.message; }
     L.preparando--;
   }
@@ -438,7 +456,7 @@ async function enviarSolicitud() {
       L.envio.subidos.add(x);
     }
     L.progreso = 'Enviando…'; render();
-    await fn({ accion: 'enviar', id: L.envio.id, chk: { ...(L.chk || {}) } });
+    await fn({ accion: 'enviar', id: L.envio.id, chk: checklistFinal(L) });
     // Lo que subió el cliente por su link se suma recién con la solicitud enviada: así un reintento no lo puede perder.
     try { await adjuntarDelCliente(L.envio.id); } catch { L.sinCliente = true; }
     L.enviada = true; L.envio = null; S.sols = null;
@@ -1000,11 +1018,40 @@ const INGRESOS_LISTA = {
   inscripto: ['Constancia de inscripción', 'DDJJ de IVA (últimas 3) y de Ganancias (la última)'],
 };
 
+/** Con el checklist automático: el estado de cada ítem según lo que se leyó de los archivos ({k: {estado, detalle}}); null si no está activo. */
+function estadosAuto(L) {
+  if (!S.yo?.clasificar_docs || MOSTRADOR) return null;
+  const archivos = (L.docs.documentacion || []).filter((x) => Array.isArray(x.docs)).map((x) => ({ nombre: x.nombre, docs: x.docs }));
+  const sol = { categoria: L.categoria, anio: S.anio, datos: { persona: juridica() ? 'juridica' : '', asociado: asociadoDe(L) } };
+  const out = {};
+  for (const e of evaluarControl(sol, { archivos }, null, null)) out[e.k] = { estado: e.estado, detalle: e.detalle };
+  return out;
+}
+
+/** Lo que se manda como checklist: lo que la agencia tildó o, con el automático, lo que se leyó (lo corregido a mano manda). */
+function checklistFinal(L) {
+  const auto = estadosAuto(L);
+  if (!auto) return { ...(L.chk || {}) };
+  const out = {};
+  for (const k of Object.keys(auto)) out[k] = L.chkMan && k in L.chkMan ? L.chkMan[k] : auto[k].estado === 'ok';
+  return out;
+}
+
 function checklistArchivos(L) {
-  const item = (k, texto) => { const ok = !!L.chk?.[k];
+  const auto = estadosAuto(L);
+  const leyendo = (L.docs.documentacion || []).some((x) => x.leyendo), sinLeer = (L.docs.documentacion || []).some((x) => x.sinLeer);
+  const item = (k, texto) => {
+    if (auto) {
+      const a = auto[k] || { estado: 'falta', detalle: '' }, man = L.chkMan && k in L.chkMan;
+      const ok = man ? L.chkMan[k] : a.estado === 'ok';
+      const ico = man ? (ok ? '✅' : '❌') : a.estado === 'ok' ? '✅' : (a.estado === 'parcial' || a.estado === 'revisar') ? '🟡' : '❌';
+      const nota = man ? 'marcado a mano' : a.detalle;
+      return `<button class="chk-item" type="button" data-chk="${k}" aria-pressed="${ok}"><span class="chk" aria-hidden="true">${ico}</span><span>${esc(texto)}${nota ? ` <span class="hint">${esc(nota)}</span>` : ''}</span></button>`;
+    }
+    const ok = !!L.chk?.[k];
     return `<button class="chk-item" type="button" data-chk="${k}" aria-pressed="${ok}"><span class="chk" aria-hidden="true">${ok ? '✅' : '❌'}</span><span>${esc(texto)}</span></button>`; };
   const ingresos = (INGRESOS_LISTA[L.categoria] || []).map((t, i) => item(`ing${i}`, t)).join('');
-  return `<div class="checklist"><p class="m0"><b>Checklist</b> <span class="hint">Tocá cada ítem cuando ya lo hayas subido. No impide enviar.</span></p>
+  return `<div class="checklist"><p class="m0"><b>Checklist</b> <span class="hint">${auto ? `Se tilda solo al leer tus archivos${leyendo ? ' (leyendo…)' : ''}. Si algo está mal, tocalo para corregirlo. No impide enviar.` : 'Tocá cada ítem cuando ya lo hayas subido. No impide enviar.'}</span></p>${auto && sinLeer ? '<p class="hint m0">Algún archivo no se pudo leer: tocá a mano el ítem que corresponda.</p>' : ''}
     <div class="checklist-lista">${item('dni', juridica() ? 'DNI del representante, ambos lados' : 'DNI, ambos lados')}${item('servicio', juridica() ? 'Impuesto o servicio (sede social)' : 'Impuesto o servicio (domicilio)')}${ingresos}${item('titulo', 'Título del automotor')}${juridica() && asociadoDe(L) === false ? DOCS_NO_ASOCIADA.map((t, i) => item(['estatuto', 'acta', 'balance', 'dni_socios'][i], t)).join('') : ''}</div></div>`;
 }
 
@@ -1569,7 +1616,12 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.civil) { S.sol.estado_civil = t.dataset.civil; render(); }
   else if (t.dataset.cuenta) { S.sol.cuenta = t.dataset.cuenta; render(); }
   else if (t.dataset.asociado) { S.sol.asociado = t.dataset.asociado; render(); }
-  else if (t.dataset.chk) { S.sol.chk[t.dataset.chk] = !S.sol.chk[t.dataset.chk]; render(); }
+  else if (t.dataset.chk) {
+    const k = t.dataset.chk, auto = estadosAuto(S.sol);
+    if (auto) { const L = S.sol, man = (L.chkMan ||= {}); man[k] = !(k in man ? man[k] : auto[k]?.estado === 'ok'); }
+    else S.sol.chk[k] = !S.sol.chk[k];
+    render();
+  }
   else if (t.dataset.quitar) quitarArchivo(t.dataset.quitar, Number(t.dataset.i));
   else if (t.id === 'btnEnviarSol') enviarSolicitud();
   else if (t.id === 'btnMutAplicar' || t.id === 'btnGastosAplicar') { aplicarMutual(); render(); }

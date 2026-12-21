@@ -1539,3 +1539,12 @@ Cuando la Mutual pasa una solicitud a revisión, la aprueba o la rechaza, al **v
 - **Acciones de la agencia**: `aviso_clave`, `aviso_suscribir`, `aviso_quitar`, `aviso_probar` (las `push_*` siguen siendo solo de la Mutual).
 - **Publicar**: migración 0063, el puente de `agencias` con el commit nuevo y subir la app (en ese orden).
 - Pruebas: `agencias-avisos.test.mjs` (función, con el stack) y `agencias-avisos-app.test.mjs` (navegador, con PushManager simulado).
+
+### Checklist automático de documentos (21/12/2026, pedido de la persona; a prueba solo en «Emiliano Soler»)
+
+En el paso 4, con `agencias.clasificar_docs = true` (migración 0068, apagada por defecto), cada archivo que se adjunta se manda a la función
+`agencias` (acción `clasificar`, un archivo por pedido) que le pide a Claude de qué documento es (misma lógica que «Verificar con Claude» del
+panel: `INSTRUCCIONES_CLASIFICAR` de `leer-documentos/leer.js`). El checklist se tilda solo (✅ completo, 🟡 parcial —p. ej. DNI sin dorso—, ❌ falta)
+con `evaluarControl`; la agencia puede corregir a mano (`S.sol.chkMan`) y no impide enviar. **No se guarda nada**; los archivos viajan a la API de
+Claude antes de enviar la solicitud. Sin clave o con error, el ítem queda para tildar a mano. Para otra cuenta: `update public.agencias set
+clasificar_docs = true where email = '…'`. Publicar: migración 0068, puente de `agencias` con el commit nuevo y subir la app.
