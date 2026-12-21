@@ -16,7 +16,7 @@ import { esLogo, iniciales } from './perfil.js?v=20261218a';
 import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261218a';
 import { htmlHoja, imprimir } from './hoja.js?v=20261218a';
 import { iniciarChat, apagarChat } from './chat.js?v=20261218a';
-import { CATEGORIAS, DOCS, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261218a';
+import { CATEGORIAS, DOCS, MONOTRIBUTO_CATEGORIAS, monotributoValido, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js?v=20261221a';
 import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261218a';
 import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261218a';
 import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261218a';
@@ -63,7 +63,7 @@ const S = {
  *  navegador hasta que se envía). `envio`: la solicitud ya creada en la base, si una subida quedó a medias. */
 function nuevaSol() {
   return {
-    abierta: false, ingresos: null, ingreso: '', categoria: '', docs: {}, chk: {},
+    abierta: false, ingresos: null, ingreso: '', categoria: '', monotributo: '', docs: {}, chk: {},
     actividad: '', notas: '', dni: '', nacionalidad: 'Argentina', nacimiento: '', dom_calle: '', dom_numero: '', dom_piso: '', dom_depto: '', dom_cp: '', cpPuesto: '', dom_localidad: '', dom_departamento: '', deptoPuesto: '', dom_provincia: '', provinciaPuesta: '', estado_civil: '', matrimonio_lugar: '', matrimonio_fecha: '', conyuge_nombre: '', conyuge_dni: '', conyuge_nacionalidad: 'Argentina', conyuge_domicilio: '', conyuge_nacimiento: '', representante_nombre: '', representante_dni: '', representante_cargo: '', asociado: '', celular: '', cbu: '', alias: '', conformidad: false,
     cuenta: '', cuenta_titular: '', cuenta_cuit: '', cuenta_relacion: '',
     errores: [], error: '', enviando: false, progreso: '', preparando: 0, enviada: false, envio: null,
@@ -403,6 +403,10 @@ function revisarSolicitud() {
     representante_nombre: L.representante_nombre, representante_dni: L.representante_dni, representante_cargo: L.representante_cargo, asociado: asociadoDe(L),
     celular: L.celular, cbu: L.cbu, alias: L.alias, cuenta: L.cuenta, cuenta_titular: L.cuenta_titular, cuenta_cuit: L.cuenta_cuit, cuenta_relacion: L.cuenta_relacion }, hoy(), juridica(), { mutual: MOSTRADOR });
   if (rd.errores) errores.push(...rd.errores);
+  // Monotributista: la agencia tiene que decir en qué categoría (A a K) está el cliente (pedido de la persona, 21/12/2026).
+  const monotributista = !MOSTRADOR && !juridica() && L.categoria === 'monotributo';
+  if (monotributista && !monotributoValido(L.monotributo)) errores.push('Elegí la categoría del monotributo del cliente (de la A a la K).');
+  if (monotributista && monotributoValido(L.monotributo)) rd.datos.monotributo_categoria = L.monotributo;
   if (!MOSTRADOR && !L.conformidad) errores.push('Marcá que el cliente está de acuerdo con enviar sus datos y documentos a la Mutual.');
   return { errores, datos: rd.datos };
 }
@@ -984,6 +988,8 @@ function htmlRelacion() {
   return `${resultado}
     ${juridica() ? '' : `<div class="f">¿Cómo obtiene sus ingresos?<div class="categorias" role="radiogroup" aria-label="Cómo obtiene sus ingresos">${Object.entries(CATEGORIAS)
       .map(([k, t], i) => `<button type="button" role="radio" data-categoria="${k}" aria-checked="${S.sol.categoria === k}"><span class="num-cat">${i + 1}</span>${esc(t)}</button>`).join('')}</div></div>`}
+    ${!juridica() && S.sol.categoria === 'monotributo' ? `<div class="f">¿En qué categoría del monotributo está? <span class="hint">(la figura en su constancia de inscripción: de la A a la K)</span><div class="opciones2 letras" role="radiogroup" aria-label="Categoría del monotributo">${MONOTRIBUTO_CATEGORIAS
+      .map((c) => `<button type="button" role="radio" data-monocat="${c}" aria-checked="${S.sol.monotributo === c}">${c}</button>`).join('')}</div></div>` : ''}
     ${asociado}`;
 }
 
@@ -1294,7 +1300,7 @@ function vistaDetalle() {
       fila('DNI del cónyuge', d.conyuge_dni), fila('Nacionalidad del cónyuge', d.conyuge_nacionalidad), fila('Nacimiento del cónyuge', fechaLinda(d.conyuge_nacimiento)), fila('Domicilio del cónyuge', d.conyuge_domicilio)]) : ''}
     ${bloque('Crédito', [fila('Vehículo', x.vehiculo ? `${x.vehiculo} (${etiquetaAnio(x.anio)})` : ''), fila('Monto', plata(x.monto)), fila('Cuotas', `${x.cuotas} × ${plata(x.cuota)}`),
       fila('Total a pagar', plata(x.total)), fila('Tasa mensual', pct(x.tasa))])}
-    ${bloque('Ingresos', [fila('Cómo los obtiene', CATEGORIAS[x.categoria] || x.categoria), fila('Ingreso mensual declarado', x.ingreso ? plata(x.ingreso) : ''), fila('La cuota es el', x.relacion ? pct(x.relacion) + ' del ingreso' : '')])}
+    ${bloque('Ingresos', [fila('Cómo los obtiene', CATEGORIAS[x.categoria] || x.categoria), ...(d.monotributo_categoria ? [fila('Categoría del monotributo', d.monotributo_categoria)] : []), fila('Ingreso mensual declarado', x.ingreso ? plata(x.ingreso) : ''), fila('La cuota es el', x.relacion ? pct(x.relacion) + ' del ingreso' : '')])}
     ${bloque('Cuenta para el desembolso', [fila('CBU o CVU', d.cbu), fila('Alias', d.alias), fila('La cuenta es', cuenta), fila('Titular', d.cuenta_titular), fila('CUIT o CUIL del titular', d.cuenta_cuit ? cuitLindo(String(d.cuenta_cuit)) : ''), fila('Relación con el cliente', d.cuenta_relacion)])}
     <div class="sol-bloque"><h3>Documentación enviada</h3>${archivos.length
     ? `<ul class="m0">${archivos.map((a) => `<li>${esc(a.nombre || 'Archivo')} <span class="hint">${esc(tamanoLindo(a.tamano))}</span></li>`).join('')}</ul>`
@@ -1333,7 +1339,7 @@ function pasoActual() {
   if (S.yo?.solo_cotiza) return !S.bcra || !S.continuo ? 1 : 2;
   if (!S.bcra || !S.continuo) return 1;
   if (!L.abierta || !S.res?.financiable) return 2;
-  if (!relacionOk() || !L.categoria) return 3;
+  if (!relacionOk() || !L.categoria || (L.categoria === 'monotributo' && !juridica() && !monotributoValido(L.monotributo))) return 3;
   // Documentación y datos aparecen juntos: pasa al último cuando esa parte llega a la mitad de la pantalla.
   const datos = $('#pasoDatos');
   return datos && datos.getBoundingClientRect().top < window.innerHeight / 2 ? 5 : 4;
@@ -1559,6 +1565,7 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'btnAvanzar') abrirSolicitud();
   else if (t.dataset.ingresos) { S.sol.ingresos = t.dataset.ingresos === 'si'; render(); if (S.sol.ingresos) $('#inIngreso')?.focus(); }
   else if (t.dataset.categoria) { S.sol.categoria = t.dataset.categoria; render(); }
+  else if (t.dataset.monocat) { S.sol.monotributo = t.dataset.monocat; render(); }
   else if (t.dataset.civil) { S.sol.estado_civil = t.dataset.civil; render(); }
   else if (t.dataset.cuenta) { S.sol.cuenta = t.dataset.cuenta; render(); }
   else if (t.dataset.asociado) { S.sol.asociado = t.dataset.asociado; render(); }

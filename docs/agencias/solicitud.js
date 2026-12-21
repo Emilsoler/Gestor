@@ -6,6 +6,10 @@
 // lista de casilleros en gestor.docs_requeridos (migraciones 0028 y 0029): también la comparan las pruebas.
 // Sin nada del navegador ni de Deno.
 
+// Categorías del monotributo (ARCA): de la A a la K. Los topes de facturación cambian por semestre y no se guardan acá.
+export const MONOTRIBUTO_CATEGORIAS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+export const monotributoValido = (c) => MONOTRIBUTO_CATEGORIAS.includes(String(c ?? ''));
+
 export const CATEGORIAS = {
   dependencia: 'Empleado en relación de dependencia',
   monotributo: 'Responsable monotributista',

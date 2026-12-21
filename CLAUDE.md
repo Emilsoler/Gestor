@@ -1096,6 +1096,11 @@ Mutual y no nombra a InfoAuto.
   las cuentas pausadas no cuentan. No se guarda nada de lo que se cotiza. Si la base todavía no tiene la función, el cartel no se muestra. Publicar: migración 0051,
   `deploy_edge_function` de `agencias` (siete archivos) y subir la app. Pruebas: `agencias-conectadas-puro.test.mjs` (sin stack) y «agencias conectadas» de `agencias.test.mjs`.
 
+### Informe PDF con los datos del cliente y categoría del monotributo (21/12/2026, pedido de la persona)
+
+- **«Descargar todo en un PDF»** (`pdfSolicitud` en `master/unirpdf.js`): la carátula lleva ahora todos los datos registrados del cliente (identidad, matrimonio y cónyuge, domicilio, celular, trabajo e ingresos, cuenta para el desembolso y notas), para armar la ficha. Solo se escribe lo que existe; si no entra en una hoja sigue en otra. Es datos personales: el PDF se arma en el navegador y no se guarda.
+- **Categoría del monotributo**: si el cliente es «Responsable monotributista», la agencia tiene que marcar su categoría, **de la A a la K** (son las que figuran en ARCA; los topes de facturación cambian por semestre y no están en el código). Se guarda en `datos.monotributo_categoria` (sin migración), la valida `monotributoValido` de `solicitud.js` (copia exacta en la función) y la función la exige y la copia a `datos` solo si la categoría es monotributo. Se ve en el panel (Trabajo e ingresos), en «Ver mi solicitud» y en la carátula del PDF. Las solicitudes anteriores no la tienen. Publicar: subir la app y desplegar el puente de `agencias` con el commit nuevo.
+
 ### Barra de avance (29/11/2026, pedido de la persona)
 
 Solo en «Cotizar» de las agencias (no en «Nuevo crédito» del panel): cinco pasos fijos, Cliente → Crédito → Ingresos → Documentos → Datos

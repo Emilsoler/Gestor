@@ -6,7 +6,7 @@ import { esLogo, iniciales } from '../perfil.js?v=20261218a';
 import { icono, rotuloMenu } from '../iconos.js?v=20261218a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
-import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit, evaluarControl, verificacionVieja } from '../solicitud.js?v=20261218a';
+import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit, evaluarControl, verificacionVieja } from '../solicitud.js?v=20261221a';
 import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261218a';
 import { faltanAsentimiento } from './asentimiento.js?v=20261218a';
 import { faltanRecibo } from './recibo.js?v=20261218a';
@@ -236,7 +236,7 @@ function solicitud(x, A, est, notas) {
       <div>${x.cuotas} cuotas de <b>${plata(x.cuota)}</b></div>
       <div class="hint">${esc(x.vehiculo)} (${esc(anioTxt(x.anio))})</div></div>
     <div class="ag-bloque"><span class="ag-rotulo">Trabajo e ingresos</span>
-      ${trabajo.length ? `<div>${esc(trabajo.join(' · '))}</div>` : ''}
+      ${trabajo.length ? `<div>${esc(trabajo.join(' · '))}${d.monotributo_categoria ? ` · <b>Categoría ${esc(d.monotributo_categoria)}</b>` : ''}</div>` : ''}
       ${x.ingreso ? `<div>Declara <b>${plata(x.ingreso)}</b> por mes · la cuota es el ${pct(x.relacion)}</div>` : `<div class="hint">${x.agencia_id === MOSTRADOR ? 'Venta en la Mutual: no se cargan ingresos' : 'No declaró ingresos'}</div>`}</div>
     ${d.notas ? `<div class="ag-bloque"><span class="ag-rotulo">Notas y aclaraciones de la agencia</span><div class="ag-notas">${esc(d.notas)}</div></div>` : ''}
     <details class="ag-mas"><summary>Más datos del cliente y del crédito</summary>

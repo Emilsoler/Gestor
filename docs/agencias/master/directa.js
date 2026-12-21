@@ -7,7 +7,7 @@
 // (public.mostrador_aprobar, sin cambios): si el BCRA no responde, se pueden sacar los PDF sin guardar, y se avisa.
 import { simularCredito } from '../../cobranzas/vehiculos.js';
 import { esc, plata, hoy } from '../../cobranzas/textos.js';
-import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261218a';
+import { MAX_BYTES, tipoArchivo, cuitValido, dniDelCuit, esJuridica, revisarDatos } from '../solicitud.js?v=20261221a';
 import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=20261218a';
 import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261218a';
 import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261218a';

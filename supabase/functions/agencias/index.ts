@@ -41,7 +41,7 @@ import { MAX_FOTO, base64, logoValido, tipoImagen, urlDeFoto } from './foto.js';
 // Chat de las agencias (botón «M»): el asistente, su hoja de respuestas y los avisos a la Mutual (migración 0038).
 import { MAX_AUDIO_BYTES, RESPUESTA_SEGURA, SIN_ASISTENTE, TEXTO_AUDIO, armarMensajes, instrucciones, limpiarRespuesta, segundosDeAudio, textoDeAgencia, tipoAudio } from './chat.js';
 import { enviarPush, nuevasClaves } from './push.js';
-import { CATEGORIAS, DOCS, MAX_BYTES, docsRequeridos, esJuridica, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js';
+import { CATEGORIAS, DOCS, MAX_BYTES, docsRequeridos, esJuridica, monotributoValido, relacionCuota, revisarDatos, tipoArchivo } from './solicitud.js';
 
 const URL_BASE = Deno.env.get('SUPABASE_URL') || '';
 const CLAVE_SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -1003,6 +1003,9 @@ export async function manejar(req: Request): Promise<Response> {
       if (juridica && categoria !== 'inscripto') throw new Falla('Una persona jurídica se presenta como responsable inscripto.', 400, 'categoria');
       const rd = revisarDatos(pedido.datos, hoyCordoba(), juridica);
       if (rd.errores) throw new Falla(rd.errores.join(' '), 400, 'datos');
+      // Monotributista: tiene que venir su categoría (A a K); en cualquier otro caso no se guarda.
+      const monotributoCat = categoria === 'monotributo' ? String(pedido.datos?.monotributo_categoria ?? '') : '';
+      if (categoria === 'monotributo' && !monotributoValido(monotributoCat)) throw new Falla('Elegí la categoría del monotributo del cliente (de la A a la K).', 400, 'monotributo');
       const c = await calcular(pedido, a);
       if (!c.financiable) throw new Falla('Este vehículo no alcanza el monto mínimo de financiación.', 400, 'monto');
       const tope = Number(a.relacion_max) || 45, rel = relacionCuota(c.sim.cuota, ingreso) as number;
@@ -1012,7 +1015,7 @@ export async function manejar(req: Request): Promise<Response> {
         p_user: uid, p_consulta: consulta,
         p_datos: {
           cliente: rd.datos.celular, vehiculo: texto(pedido.vehiculo).slice(0, 200), anio: c.anio, monto: c.monto, cuotas: c.cuotas,
-          cuota: c.sim.cuota, total: c.sim.totalCredito, tasa: c.tasa, cft: t.cft, ingreso, categoria, datos: { ...rd.datos, pct_valor: c.pct },
+          cuota: c.sim.cuota, total: c.sim.totalCredito, tasa: c.tasa, cft: t.cft, ingreso, categoria, datos: { ...rd.datos, ...(monotributoCat ? { monotributo_categoria: monotributoCat } : {}), pct_valor: c.pct },
         },
       });
       if (g?.error === 'consulta') throw new Falla('La consulta al BCRA de este cliente venció: consultá el CUIT de nuevo.', 400, 'consulta');

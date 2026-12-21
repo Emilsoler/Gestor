@@ -4,7 +4,7 @@
 //
 // Lo arma el navegador con pdf-lib (docs/vendor/pdf-lib.js, copiada por dev/vendor.mjs; MIT), que se carga recién al
 // tocar el botón. Nada sale de la app: los archivos se bajan con los mismos enlaces de 15 minutos de «Ver documentos».
-import { DOCS, docsSinAdjuntar } from '../solicitud.js?v=20261218a';
+import { DOCS, docsSinAdjuntar } from '../solicitud.js?v=20261221a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -34,6 +34,82 @@ function renglones(fuente, t, tam, ancho) {
   return out;
 }
 
+const fecha = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f ?? '')) ? String(f).split('-').reverse().join('/') : String(f ?? ''));
+const num = (n) => { const v = String(n ?? '').replace(/\D/g, ''); return v ? Number(v).toLocaleString('es-AR') : ''; };
+const plata = (n) => `$ ${Number(n || 0).toLocaleString('es-AR')}`;
+const CATEGORIAS = { dependencia: 'Relación de dependencia', monotributo: 'Monotributista', inscripto: 'Responsable inscripto' };
+const SEMAFORO = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo', sin_datos: 'Sin antecedentes' };
+const cuit = (c) => { const v = String(c ?? '').replace(/\D/g, ''); return v.length === 11 ? `${v.slice(0, 2)}-${v.slice(2, 10)}-${v.slice(10)}` : String(c ?? ''); };
+
+/**
+ * Todo lo que quedó registrado del cliente en la solicitud (pedido de la persona del 21/12/2026: son los datos que hacen
+ * falta para armar la ficha del cliente). Solo se escribe lo que tiene valor; nada se inventa ni se completa.
+ */
+function escribirDatosCliente(sol, escribir, aire, negrita) {
+  const d = sol.datos || {};
+  const juridica = d.persona === 'juridica';
+  const campo = (rotulo, valor) => { if (valor !== undefined && valor !== null && String(valor).trim() !== '') escribir(`${rotulo}: ${valor}`, { sangria: 8 }); };
+  const domicilio = d.dom_calle !== undefined
+    ? [[d.dom_calle, d.dom_numero].filter(Boolean).join(' '), d.dom_piso && `Piso ${d.dom_piso}`, d.dom_depto && `Depto. ${d.dom_depto}`, d.dom_cp && `CP ${d.dom_cp}`,
+      d.dom_localidad, d.dom_departamento && `Dpto. ${d.dom_departamento}`, d.dom_provincia].filter(Boolean).join(', ')
+    : d.domicilio;
+
+  escribir('Datos del cliente', { tam: 12, f: negrita });
+  campo(juridica ? 'Razón social' : 'Apellido y nombre', sol.denominacion);
+  campo('CUIT / CUIL', cuit(sol.cuit));
+  if (sol.semaforo) campo('Situación en el BCRA', SEMAFORO[sol.semaforo] || sol.semaforo);
+  if (juridica) {
+    campo('Representante', d.representante_nombre);
+    campo('DNI del representante', num(d.representante_dni));
+    campo('Cargo del representante', d.representante_cargo);
+  } else {
+    campo('DNI', num(d.dni));
+    campo('Nacionalidad', d.nacionalidad);
+    campo('Fecha de nacimiento', fecha(d.nacimiento));
+    if (d.estado_civil) campo('Estado civil', { casado: 'Casado/a', soltero: 'Soltero/a', viudo: 'Viudo/a', divorciado: 'Divorciado/a' }[d.estado_civil] || d.estado_civil);
+    if (d.estado_civil === 'casado') {
+      campo('Matrimonio', [d.matrimonio_lugar, fecha(d.matrimonio_fecha)].filter(Boolean).join(', '));
+      campo('Cónyuge', d.conyuge_nombre);
+      campo('DNI del cónyuge', num(d.conyuge_dni));
+      campo('Nacionalidad del cónyuge', d.conyuge_nacionalidad);
+      campo('Nacimiento del cónyuge', fecha(d.conyuge_nacimiento));
+      campo('Domicilio del cónyuge', d.conyuge_domicilio);
+    }
+  }
+  campo(juridica ? 'Sede social' : 'Domicilio real', domicilio);
+  campo('Celular', sol.cliente);
+  if (d.asociado === true || d.asociado === false) campo('Asociado a la Mutual', d.asociado ? 'Sí' : 'No');
+
+  aire();
+  escribir('Trabajo e ingresos', { tam: 12, f: negrita });
+  campo('Categoría', CATEGORIAS[sol.categoria] || sol.categoria);
+  campo('Categoría del monotributo', d.monotributo_categoria);
+  campo('Empleo, profesión o actividad', d.actividad);
+  if (Number(sol.ingreso) > 0) {
+    campo('Ingreso mensual declarado', plata(sol.ingreso));
+    if (Number(sol.relacion) > 0) campo('La cuota representa', `${Number(sol.relacion).toLocaleString('es-AR', { maximumFractionDigits: 1 })} % del ingreso`);
+  }
+
+  if (d.cbu || d.alias || d.cuenta) {
+    aire();
+    escribir('Cuenta para el desembolso', { tam: 12, f: negrita });
+    campo('CBU o CVU', d.cbu);
+    campo('Alias', d.alias);
+    if (d.cuenta === 'propia') campo('Titular', 'Propia del cliente');
+    if (d.cuenta === 'terceros') {
+      campo('Titular', 'Cuenta de un tercero');
+      campo('Nombre del titular', d.cuenta_titular);
+      campo('CUIT / CUIL del titular', cuit(d.cuenta_cuit));
+      campo('Relación con el cliente', d.cuenta_relacion);
+    }
+  }
+  if (d.notas) {
+    aire();
+    escribir('Notas y aclaraciones de la agencia', { tam: 12, f: negrita });
+    escribir(d.notas, { sangria: 8 });
+  }
+}
+
 /**
  * El PDF de una solicitud. `sol`: la fila de solicitudes_credito; `archivos`: lo que devuelve documentosSolicitud
  * ([{slot, nombre, tipo, url}]); `bajar(url)`: Uint8Array del archivo. Devuelve { bytes, problemas: [nombre…] }.
@@ -47,12 +123,13 @@ export async function pdfSolicitud(sol, archivos, bajar, { hoy = '' } = {}) {
   const orden = Object.keys(DOCS);
   const lista = [...archivos].sort((a, b) => orden.indexOf(a.slot) - orden.indexOf(b.slot));
 
-  // Carátula: quién, qué crédito, qué documentos vienen y cuáles faltan.
-  const caratula = doc.addPage(A4);
+  // Carátula: quién, qué crédito, los datos registrados del cliente, qué documentos vienen y cuáles faltan.
+  // Si los datos no entran en una hoja, sigue en otra (la carátula puede ocupar más de una página).
+  let caratula = doc.addPage(A4);
   let y = A4[1] - MARGEN - 10;
   const escribir = (t, { tam = 10, f = normal, gris = false, sangria = 0 } = {}) => {
     for (const r of renglones(f, t, tam, A4[0] - 2 * MARGEN - sangria)) {
-      if (y < MARGEN) return;
+      if (y < MARGEN) { caratula = doc.addPage(A4); y = A4[1] - MARGEN - 10; }
       caratula.drawText(r, { x: MARGEN + sangria, y, size: tam, font: f, color: gris ? rgb(0.35, 0.35, 0.35) : rgb(0, 0, 0) });
       y -= tam * 1.45;
     }
@@ -62,6 +139,8 @@ export async function pdfSolicitud(sol, archivos, bajar, { hoy = '' } = {}) {
   escribir(`Agencia: ${sol.agencia || ''} · Vehículo: ${sol.vehiculo || ''} (${sol.anio || ''})`);
   escribir(`Crédito: $ ${Number(sol.monto || 0).toLocaleString('es-AR')} en ${sol.cuotas} cuotas de $ ${Number(sol.cuota || 0).toLocaleString('es-AR')}`);
   if (hoy) escribir(`Armado el ${hoy.split('-').reverse().join('/')} desde el panel de la Mutual.`, { gris: true });
+  y -= 10;
+  escribirDatosCliente(sol, escribir, () => { y -= 10; }, negrita);
   y -= 10;
   escribir('Documentos', { tam: 12, f: negrita });
   const vacios = docsSinAdjuntar({ categoria: sol.categoria, anio: sol.anio, archivos: lista });
