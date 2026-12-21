@@ -14,6 +14,7 @@
 import { deptoDe } from '../cp.js?v=20261218a';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 import { depositoDeSolicitud } from './recibo.js?v=20261218a';
+import { sellar } from './sellos.js?v=20261218a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -217,7 +218,7 @@ export const domicilioPartido = (s) => partirDomicilio(s);
  * edades), `fondos` (solo para controlar: { f03: [jpg, jpg], a: [jpg, jpg], b: [jpg, jpg] } con el escaneo debajo de los
  * datos) y `cuales` (cuáles hojas: 'f03', 'a', 'b'; por defecto las tres).
  */
-export async function armarFormularios(p, { dx = 0, dy = 0, hoy = '', fondos = null, cuales = ['f03', 'a', 'b'] } = {}) {
+export async function armarFormularios(p, { dx = 0, dy = 0, hoy = '', fondos = null, cuales = ['f03', 'a', 'b'], firmantes = null } = {}) {
   const { PDFDocument, StandardFonts, rgb } = await cargarLib();
   const doc = await PDFDocument.create();
   doc.setTitle(`Prenda - ${p.deudor?.nombre || ''}`);
@@ -327,6 +328,7 @@ export async function armarFormularios(p, { dx = 0, dy = 0, hoy = '', fondos = n
     if (CAJA_CLAUSULA[p.clausula]) X(pg, CAJA_CLAUSULA[p.clausula]);
     T(pg, CAJA_GRADO, p.grado);
     // El dorso del 03 (Registro Seccional y autorizado a diligenciar) no se imprime: sale en blanco a propósito (pedido de la persona, 24/11/2026).
+    await sellar(doc, pg, 'f03', firmantes, { dx, dy, tinta });
   }
 
   // ---- Contratos de prenda (A y B) ----------------------------------------------------------------------------
@@ -357,7 +359,10 @@ export async function armarFormularios(p, { dx = 0, dy = 0, hoy = '', fondos = n
     const ecTxt = de.estadoCivil ? de.estadoCivil.charAt(0).toUpperCase() + de.estadoCivil.slice(1) : '';
     T(pg, C.deu.ec, ecTxt); T(pg, C.deu.prof, de.profesion); T(pg, C.deu.nac, de.nacionalidad); T(pg, C.deu.edad, edad);
     T(pg, C.deu.dom, dom(dDe) + (dDe.localidad ? `, ${dDe.localidad}` : '')); T(pg, C.deu.doc, de.dni ? `DNI ${dniOficio(de.dni)}` : '');
-    return pagina(clave, 1);
+    await sellar(doc, pg, 'contrato', firmantes, { dx, dy, tinta });
+    const dorso = await pagina(clave, 1);
+    await sellar(doc, dorso, 'dorso', firmantes, { dx, dy, tinta });
+    return dorso;
   };
   const domLegal = [p.domicilioLegal?.calle, p.domicilioLegal?.numero, p.domicilioLegal?.ciudad].filter(Boolean).join(' ');
   if (cuales.includes('a')) {

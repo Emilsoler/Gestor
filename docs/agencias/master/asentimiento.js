@@ -3,6 +3,7 @@
 // (texto y datos) que se imprime en papel común. Lo que no se sabe queda como una línea en blanco: no se inventa nada.
 // Las firmas (cónyuge y quienes certifican) quedan vacías.
 import { fechaLarga, montoDelContrato } from './prendaforms.js?v=20261218a';
+import { sellar } from './sellos.js?v=20261218a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -52,7 +53,7 @@ export function textoAsentimiento(x) {
 }
 
 /** Una sola hoja A4 (entra igual en carta si se imprime «ajustada»). */
-export async function armarAsentimiento(p) {
+export async function armarAsentimiento(p, firmantes = null) {
   const { PDFDocument, StandardFonts, rgb } = await cargarLib();
   const doc = await PDFDocument.create();
   const x = datosAsentimiento(p), t = textoAsentimiento(x);
@@ -120,5 +121,6 @@ export async function armarAsentimiento(p) {
   centrado(t.certifica, y);
   y -= 80;
   raya(IZQ + 4 * MM, IZQ + 70 * MM, y); raya(W - IZQ - 70 * MM, W - IZQ - 4 * MM, y);
+  await sellar(doc, pg, 'asentimiento', firmantes, { y0: (H - y) / MM - 13 }); // sobre cada raya de firma
   return doc.save();
 }

@@ -505,7 +505,7 @@ async function generarFormularios() {
     localStorage.setItem(AJUSTE_PRENDA, JSON.stringify({ dx: g.dx, dy: g.dy }));
   } catch { /* sin almacenamiento */ }
   try {
-    let { bytes } = await armarFormularios(datosListos(g), { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), cuales });
+    let { bytes } = await armarFormularios(datosListos(g), { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), cuales, firmantes: S.ag.datos?.ajustes?.firmantes });
     // Los CONTRATOS llevan al final, en el mismo PDF, la hoja a continuación y el anexo para salvar correcciones (09/12/2026).
     if (g.tipo !== 'prenda') bytes = await agregarHojaInterna(await agregarHojas(bytes, datosListos(g), S.ag.datos?.ajustes?.firmantes), datosListos(g));
     if (g.tipo !== 'prenda') {
@@ -518,7 +518,7 @@ async function generarFormularios() {
     const otro = (bytes2, titulo) => ({ blob: new Blob([bytes2], { type: 'application/pdf' }), archivo: `${dia} - ${titulo} - ${nombre}.pdf` });
     // Deudor casado/a: con la PRENDA sale también el asentimiento conyugal, en un PDF aparte porque va en papel común.
     // Con los CONTRATOS, la solicitud de ayuda económica y el recibo (09/12/2026), también en papel común.
-    const otros = g.tipo === 'prenda' ? (g.p.deudor?.estadoCivil === 'casado' ? [otro(await armarAsentimiento(datosListos(g)), 'Asentimiento conyugal')] : [])
+    const otros = g.tipo === 'prenda' ? (g.p.deudor?.estadoCivil === 'casado' ? [otro(await armarAsentimiento(datosListos(g), S.ag.datos?.ajustes?.firmantes), 'Asentimiento conyugal')] : [])
       : [otro(await armarRecibo(datosListos(g)), 'Solicitud y recibo')];
     if (!(await entregar(new Blob([bytes], { type: 'application/pdf' }), archivo, otros))) return;
     toast(g.tipo !== 'prenda' ? `Listos dos PDF: ${cuales.length === 2 ? 'los contratos (van' : 'el contrato (va'} sobre los formularios oficiales en blanco, y las tres últimas hojas en papel común) y la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).`

@@ -290,13 +290,13 @@ export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy(), 
   const nombre = String(p.deudor.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
   const pdf = (bytes, etiqueta) => ({ etiqueta, blob: new Blob([bytes], { type: 'application/pdf' }), archivo: `${dia.slice(2).replace(/-/g, '')} - ${etiqueta} - ${nombre}.pdf` });
   const xs = [
-    pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['f03'] })).bytes, 'Formulario 03'),
+    pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['f03'], firmantes: ajustes?.firmantes })).bytes, 'Formulario 03'),
     // Al final, en el mismo PDF: la hoja a continuación, el anexo para salvar correcciones y la hoja interna (09/12/2026).
-    pdf(await agregarConstancia(await agregarHojaInterna(await agregarHojas((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'] })).bytes, p, ajustes?.firmantes), p), await cargarConstancia()), 'Contratos de prenda'),
+    pdf(await agregarConstancia(await agregarHojaInterna(await agregarHojas((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'], firmantes: ajustes?.firmantes })).bytes, p, ajustes?.firmantes), p), await cargarConstancia()), 'Contratos de prenda'),
     // Con los contratos, la solicitud de ayuda económica y el recibo (09/12/2026); acá no se carga la cuenta: queda en blanco.
     pdf(await armarRecibo(p), 'Solicitud y recibo'),
   ];
-  if (p.deudor.estadoCivil === 'casado') xs.push(pdf(await armarAsentimiento(p), 'Asentimiento conyugal'));
+  if (p.deudor.estadoCivil === 'casado') xs.push(pdf(await armarAsentimiento(p, ajustes?.firmantes), 'Asentimiento conyugal'));
   return xs;
 }
 
