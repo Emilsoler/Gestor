@@ -18,7 +18,7 @@ import { imprimir } from '../hoja.js?v=20261218a';
 import { datosDeSolicitud, textoVencimientos, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261218a';
 import { armarAsentimiento } from './asentimiento.js?v=20261218a';
 import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261218a';
-import { agregarHojas } from './anexos.js?v=20261218a';
+import { agregarHojas, agregarConstancia, cargarConstancia, VIGENCIA_CONSTANCIA } from './anexos.js?v=20261218a';
 import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261218a';
 import { calcularTablero } from './tablero.js?v=20261218a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
@@ -508,6 +508,10 @@ async function generarFormularios() {
     let { bytes } = await armarFormularios(datosListos(g), { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), cuales });
     // Los CONTRATOS llevan al final, en el mismo PDF, la hoja a continuación y el anexo para salvar correcciones (09/12/2026).
     if (g.tipo !== 'prenda') bytes = await agregarHojaInterna(await agregarHojas(bytes, datosListos(g), S.ag.datos?.ajustes?.firmantes), datosListos(g));
+    if (g.tipo !== 'prenda') {
+      bytes = await agregarConstancia(bytes, await cargarConstancia());
+      if (hoy() > VIGENCIA_CONSTANCIA) toast('Ojo: la constancia de ARCA que va en el PDF venció el ' + VIGENCIA_CONSTANCIA.split('-').reverse().join('/') + '. Pedime que la cambie por la nueva.');
+    }
     const nombre = String(g.p.deudor?.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const etiqueta = g.tipo === 'prenda' ? 'Formulario 03' : cuales.length === 2 ? 'Contratos de prenda' : cuales[0] === 'a' ? 'Contrato de prenda' : 'Contrato de prenda copia no negociable';
     const dia = hoy().slice(2).replace(/-/g, ''), archivo = `${dia} - ${etiqueta} - ${nombre}.pdf`;

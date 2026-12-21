@@ -13,7 +13,7 @@ import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261218
 import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261218a';
 import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261218a';
 import { armarRecibo } from './recibo.js?v=20261218a';
-import { agregarHojas } from './anexos.js?v=20261218a';
+import { agregarHojas, agregarConstancia, cargarConstancia } from './anexos.js?v=20261218a';
 import { agregarHojaInterna, liquidacionDe, desgloseGastos } from './interna.js?v=20261218a';
 
 export const MAX_POR_GRUPO = 4; // archivos del título y del DNI
@@ -292,7 +292,7 @@ export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy(), 
   const xs = [
     pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['f03'] })).bytes, 'Formulario 03'),
     // Al final, en el mismo PDF: la hoja a continuación, el anexo para salvar correcciones y la hoja interna (09/12/2026).
-    pdf(await agregarHojaInterna(await agregarHojas((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'] })).bytes, p, ajustes?.firmantes), p), 'Contratos de prenda'),
+    pdf(await agregarConstancia(await agregarHojaInterna(await agregarHojas((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'] })).bytes, p, ajustes?.firmantes), p), await cargarConstancia()), 'Contratos de prenda'),
     // Con los contratos, la solicitud de ayuda económica y el recibo (09/12/2026); acá no se carga la cuenta: queda en blanco.
     pdf(await armarRecibo(p), 'Solicitud y recibo'),
   ];

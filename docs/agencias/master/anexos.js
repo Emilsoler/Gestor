@@ -151,3 +151,22 @@ export async function agregarHojas(bytes, p, firmantes) {
   }
   return doc.save();
 }
+
+/**
+ * Constancia de inscripción de la Mutual en ARCA (pedido de la persona del 21/12/2026: se imprime con cada contrato de prenda).
+ * Es un documento institucional (sin datos de personas) que ARCA renueva cada mes: el archivo `constancia-arca.pdf` se reemplaza
+ * por el nuevo y se actualiza `VIGENCIA_CONSTANCIA` (la fecha «Vigencia … a» que figura en la constancia).
+ */
+export const VIGENCIA_CONSTANCIA = '2027-01-20';
+export async function cargarConstancia() {
+  const r = await fetch(new URL('./constancia-arca.pdf', import.meta.url), { cache: 'no-cache' });
+  if (!r.ok) throw new Error('constancia');
+  return new Uint8Array(await r.arrayBuffer());
+}
+/** Agrega la constancia como última(s) hoja(s) del PDF de los contratos. */
+export async function agregarConstancia(bytes, constancia) {
+  const { PDFDocument } = await cargarLib();
+  const doc = await PDFDocument.load(bytes), cons = await PDFDocument.load(constancia);
+  for (const pg of await doc.copyPages(cons, cons.getPageIndices())) doc.addPage(pg);
+  return doc.save();
+}
