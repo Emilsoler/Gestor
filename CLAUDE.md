@@ -1567,7 +1567,6 @@ panel máster → Solicitudes hay un renglón por solicitud, como un mail (`band
   `agregados_avisados` evita repetirlo). «Agregado» = `subido` posterior a `enviada`: no se guarda aparte.
 - **Tocar un aviso** de solicitud abre la bandeja (`master/sw.js`); antes abría siempre los Chats.
 - Propuesto y no pedido todavía: copia por mail.
-- Publicado el 22/12/2026: puente de `agencias` en `a8cd3e96a7aead00b130d3bb94a8f2127470010e` (para volver atrás, `3668d09e5e41a22fb82c7da25c8b0e6e998483d4`; la migración puede quedar).
 - Publicar: migración 0069, subir la app y el puente de `agencias` con el commit nuevo. Prueba: `agencias-bandeja.test.mjs` (stack y `serve.mjs`).
 
 ### «Pedir documentación» y recordatorio diario (migración 0070, pedido de la persona del 22/12/2026)
@@ -1584,3 +1583,4 @@ panel máster → Solicitudes hay un renglón por solicitud, como un mail (`band
   Apagarlo: `select cron.unschedule('recordatorio-solicitudes');`. Cambiar la hora: `cron.schedule` con el mismo nombre (hora UTC).
 - **Publicar**: migración 0070, puentes de `agencias` y `recordatorio` (los dos importan de GitHub un commit fijo) y subir la app.
   Pruebas: las tres últimas de `agencias-bandeja.test.mjs`.
+- **Publicado** el 22/12/2026: `agencias` (versión 50) y `recordatorio` en `bb01b9458a2e78344bb855ccecf72279dc7850c2`. Para volver atrás `agencias`: `a8cd3e96a7aead00b130d3bb94a8f2127470010e` (versión 49); las migraciones 0069 y 0070 pueden quedar.
