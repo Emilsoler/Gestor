@@ -565,6 +565,14 @@ export async function contarSolicitudes() {
   } catch { return 0; }
 }
 
+/** La bandeja de solicitudes (migración 0069): {sin_leer: [ids], entrada, ultima}, de quien está usando el panel. null si no se pudo leer. */
+export async function leerBandeja() {
+  if (!sb) return null;
+  try { const r = await sb.rpc('panel_bandeja'); return r.error ? null : r.data; } catch { return null; }
+}
+/** Marca una solicitud como leída hasta `hasta` (la novedad que se vio en pantalla) o como no leída. */
+export const marcarSolicitudLeida = (id, leida, hasta = null) => pedir(sb.rpc('panel_solicitud_leida', { p_id: id, p_leida: leida, p_hasta: hasta }));
+
 export const guardarAjustesAgencias = (fila) => pedir(sb.from('ajustes_agencias').update(fila).eq('id', 1));
 // Sin fecha de aviso a InfoAuto: desde el 18/11/2026 no hace falta (migración 0034).
 export const altaAgencia = (email, nombre, notas) =>

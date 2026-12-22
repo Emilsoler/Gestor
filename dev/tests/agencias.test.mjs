@@ -546,7 +546,7 @@ test('solicitud completa: ingresos, 45 %, datos, documentos a la carpeta privada
   // 2024 → 40 % de 25.000.000 = 10.000.000; tasa 5 %; 24 cuotas.
   const g = { ...gastosDe(GASTOS_DEFECTO), envio: 0, gestoria: 0 };
   const cuota = simInterno({ capital: 10_000_000, cuotas: 24, g, tasa: 5 }).cuota;
-  const base = { accion: 'solicitar', consulta: verde, ref, anio: '2024', cuotas: 24, vehiculo: 'MARCA UNO SEDAN 1.6', ingresos: true, categoria: 'monotributo', datos: DATOS, consentimiento: true };
+  const base = { accion: 'solicitar', consulta: verde, ref, anio: '2024', cuotas: 24, vehiculo: 'MARCA UNO SEDAN 1.6', ingresos: true, categoria: 'monotributo', datos: { ...DATOS, monotributo_categoria: 'C' }, consentimiento: true };
   const justo = Math.ceil(cuota / 0.45);
 
   // Sin ingresos demostrables, con la cuota por encima del 45 %, con datos malos o sin conformidad: no.
@@ -585,7 +585,7 @@ test('solicitud completa: ingresos, 45 %, datos, documentos a la carpeta privada
   assert.equal(+s.relacion, SOL.relacionCuota(cuota, justo + 1000));
   assert.equal(s.categoria, 'monotributo');
   assert.equal(s.cliente, '3534123456');
-  assert.deepEqual(s.datos, { ...DATOS, celular: '3534123456', pct_valor: 40 });
+  assert.deepEqual(s.datos, { ...DATOS, monotributo_categoria: 'C', celular: '3534123456', pct_valor: 40 });
   assert.equal(+s.cuota, cuota);
 
   // Mientras se carga no la ve nadie: ni la agencia en «Mis solicitudes» ni la Mutual puede resolverla.

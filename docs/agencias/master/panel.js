@@ -200,7 +200,8 @@ function documentos(x, docs) {
   const vacios = docsSinAdjuntar(x);
   const sin = vacios.length ? `<p class="aviso-chico" role="status"><b>Sin adjuntar:</b> ${esc(vacios.map((k) => DOCS[k]?.titulo || k).join('; '))}.</p>` : '';
   if (!n) return sin;
-  const D = docs.get(x.id);
+  let D = docs.get(x.id);
+  if (D?.lista && D.lista.length !== n) D = null; // la agencia sumó otros: hay que pedirlos de nuevo
   const pdf = `<button class="btn" data-a="ag-pdf" data-id="${esc(x.id)}">Descargar todo en un PDF</button>`;
   if (!D || D.error) {
     return `${sin}${D?.error ? `<p class="aviso-chico" role="alert">${esc(D.error)}</p>` : ''}
@@ -209,9 +210,71 @@ function documentos(x, docs) {
   if (D.cargando) return '<p class="hint m0">Buscando los documentos…</p>';
   const grupos = Object.keys(DOCS).map((k) => [k, D.lista.filter((a) => a.slot === k)]).filter(([, xs]) => xs.length);
   return `${sin}<div class="ag-docs"><b>Documentos</b>${grupos.map(([k, xs]) => `<div><span class="hint">${esc(DOCS[k].titulo)}</span><ul>${xs.map((a) =>
-    `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.nombre)}</a>` : esc(a.nombre)} <span class="hint">${tamano(a.tamano)}</span></li>`).join('')}</ul></div>`).join('')}
+    `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.nombre)}</a>` : esc(a.nombre)} <span class="hint">${tamano(a.tamano)}${x.enviada && x.agencia_id !== MOSTRADOR && new Date(a.subido) > new Date(x.enviada) ? ' · agregado después' : ''}</span></li>`).join('')}</ul></div>`).join('')}
     <p class="hint m0">Los enlaces vencen a los 15 minutos. Si uno vence, <button class="btn small" data-a="ag-docs" data-id="${esc(x.id)}">pedilos de nuevo</button>.</p>
     <div class="actions">${pdf}</div></div>`;
+}
+
+// ---- Bandeja de entrada (22/12/2026, pedido de la persona: las solicitudes se le perdían) ----------------------------------
+// Un renglón por solicitud, como un mail. Entrada: las recibidas y todo lo que tenga algo sin leer, en cualquier estado.
+const DIAS_AVISO = 2; // desde cuándo se marca que una abierta espera respuesta
+export const CARPETAS = [
+  ['entrada', 'Entrada', (x, nueva) => nueva || x.estado === 'pendiente'], ['analisis', 'En análisis', (x) => x.estado === 'en_analisis'],
+  ['aprobadas', 'Aprobadas', (x) => x.estado === 'aprobada'], ['rechazadas', 'Rechazadas', (x) => x.estado === 'rechazada'], ['todas', 'Todas', () => true],
+];
+/** Los archivos que la agencia sumó después de enviarla. */
+export const agregados = (x) => (x.agencia_id === MOSTRADOR || !x.enviada || !Array.isArray(x.archivos) ? []
+  : x.archivos.filter((a) => a?.subido && new Date(a.subido) > new Date(x.enviada)));
+const llego = (x) => x.novedad || x.enviada || x.momento;
+/** Las solicitudes de una carpeta, la última que se movió primero. */
+export function deCarpeta(solicitudes, carpeta, sinLeer = []) {
+  const va = (CARPETAS.find(([k]) => k === carpeta) || CARPETAS[0])[2];
+  return solicitudes.filter((x) => va(x, sinLeer.includes(x.id))).sort((a, b) => new Date(llego(b)) - new Date(llego(a)));
+}
+/** Hoy, la hora; antes, el día (como en el mail). */
+function cuando(s, ahora = new Date()) {
+  const d = new Date(s);
+  if (isNaN(d)) return '';
+  if (d.toDateString() === ahora.toDateString()) return d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', ...(d.getFullYear() === ahora.getFullYear() ? {} : { year: '2-digit' }) });
+}
+function filaBandeja(x, A, est, nueva) {
+  const n = agregados(x).length, dias = Math.floor((Date.now() - new Date(x.enviada || x.momento)) / 86400000);
+  const marcas = [
+    x.estado === 'pendiente' && nueva && !n ? etiqueta(['Nueva', 't-plan']) : etiqueta(ESTADO[x.estado] || [x.estado, '']),
+    n ? `<span class="tag ${nueva ? 't-sumo' : ''}">Agregó ${esc(cuantos(n, 'documento', 'documentos'))}</span>` : '',
+    solicitudAbierta(x) && dias >= DIAS_AVISO ? `<span class="tag t-mal">Hace ${dias} días sin resolver</span>` : '',
+  ].join('');
+  return `<li><button class="bj-fila${nueva ? ' nueva' : ''}" type="button" data-a="ag-sol-abrir" data-id="${esc(x.id)}">
+    <span class="bj-punto">${nueva ? '<span class="solo-lector">Sin leer. </span>' : ''}</span>${logoSolicitud(x, est.logos)}
+    <span class="bj-cuerpo"><span class="bj-quien">${esc(x.agencia)}${quienEs(A, x) ? ` · ${esc(quienEs(A, x))}` : ''}</span>
+      <span class="bj-cliente">${esc(x.denominacion || cuitLindo(x.cuit))}</span>
+      <span class="bj-credito">${esc(x.vehiculo)} ${esc(anioTxt(x.anio))} · ${plata(x.monto)} en ${esc(x.cuotas)} cuotas</span>
+      <span class="bj-marcas">${marcas}</span></span>
+    <span class="bj-hora">${esc(cuando(llego(x)))}</span></button></li>`;
+}
+function bandeja(A, est) {
+  const sinLeer = est.bandeja?.sin_leer || [];
+  const abierta = est.abierta && A.solicitudes.find((x) => x.id === est.abierta);
+  if (abierta) {
+    return `<div class="actions bj-barra"><button class="btn" id="solVolver" data-a="ag-sol-volver">← Volver a la bandeja</button>
+      ${est.bandeja ? '<button class="btn" data-a="ag-sol-noleida">Marcar como no leída</button>' : ''}</div>${solicitud(abierta, A, est, est.notas)}`;
+  }
+  const carpeta = est.carpeta || 'entrada', xs = deCarpeta(A.solicitudes, carpeta, sinLeer);
+  const teclas = CARPETAS.map(([k, t]) => {
+    const n = k === 'entrada' || k === 'analisis' ? deCarpeta(A.solicitudes, k, sinLeer).length : 0;
+    return `<button class="bj-carpeta" type="button" data-a="ag-carpeta" data-carpeta="${k}" aria-pressed="${k === carpeta}">${t}${n ? ` (${n})` : ''}</button>`;
+  }).join('');
+  const nada = carpeta === 'entrada' ? '<div class="empty"><b>La bandeja está al día</b>Cuando una agencia mande una solicitud o le agregue documentos, aparece acá.</div>'
+    : '<div class="empty"><b>No hay solicitudes en esta carpeta</b></div>';
+  return `<div class="bj-carpetas" role="group" aria-label="Carpetas">${teclas}</div>
+    ${xs.length ? `<ul class="bj-lista">${xs.map((x) => filaBandeja(x, A, est, sinLeer.includes(x.id))).join('')}</ul>` : nada}`;
+}
+/** En la solicitud abierta: qué documentos llegaron después de enviarla. */
+function avisoAgregados(x) {
+  const xs = agregados(x);
+  return xs.length ? `<div class="bj-agregados"><b>La agencia agregó ${esc(cuantos(xs.length, 'documento', 'documentos'))} después de enviarla</b>
+    <ul>${xs.map((a) => `<li>${esc(a.nombre || 'Archivo')} <span class="hint">${esc(fechaHora(a.subido))}</span></li>`).join('')}</ul></div>` : '';
 }
 
 /**
@@ -257,6 +320,7 @@ function solicitud(x, A, est, notas) {
         ${d.cuenta === 'terceros' ? fila('Cuenta', `<span class="tag t-prom">De un tercero</span> ${esc(d.cuenta_titular || '')} · ${esc(cuitLindo(d.cuenta_cuit || ''))}${d.cuenta_relacion ? ` · ${esc(d.cuenta_relacion)}` : ''}`) : ''}
       </tbody></table></div></details>
     ${dniCuit && d.dni && dniCuit !== d.dni ? '<p class="aviso-chico m0">El DNI que cargó la agencia no coincide con el CUIL.</p>' : ''}
+    ${avisoAgregados(x)}
     ${checklist(x, est)}
     ${documentos(x, est.docs)}
     ${pend ? `<label class="f">Nota para la agencia (opcional)<input data-k="ag.notas.${esc(x.id)}" value="${esc(notas[x.id] || '')}" maxlength="500" autocomplete="off"></label>
@@ -423,7 +487,7 @@ function htmlLogoNuevo(L) {
 export function htmlPestanas(A, est) {
   return `<nav class="tabs menu" role="tablist" aria-label="Panel máster">${TABS_AGENCIAS.map(([k, l]) => {
     if (!A) return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${icono(k)}${rotuloMenu(esc(l))}</button>`;
-    const n = k === 'solicitudes' ? pendientes(A.solicitudes).length : k === 'agencias' ? A.agencias.filter((x) => x.activa).length : k === 'chats' ? est.chat?.atencion || 0 : 0;
+    const n = k === 'solicitudes' ? (est.bandeja ? est.pend : pendientes(A.solicitudes).length) : k === 'agencias' ? A.agencias.filter((x) => x.activa).length : k === 'chats' ? est.chat?.atencion || 0 : 0;
     const extra = (k === 'solicitudes' || k === 'chats') && n ? ` (${n})` : k === 'agencias' ? ` (${n}/30)` : '';
     return `<button role="tab" data-a="ag-tab" data-tab="${k}" aria-selected="${est.tab === k}">${icono(k)}${rotuloMenu(esc(l + extra))}</button>`;
   }).join('')}</nav>`;
@@ -546,11 +610,7 @@ export function htmlAgencias(A, est) {
   } else if (est.tab === 'estadisticas') {
     cuerpo = htmlEstadisticas(est.est, { logos: est.logos });
   } else {
-    const pend = pendientes(A.solicitudes), resto = A.solicitudes.filter((x) => !solicitudAbierta(x));
-    cuerpo = `${msg}
-      ${pend.length ? pend.map((x) => solicitud(x, A, est, est.notas)).join('')
-        : `<div class="empty"><b>No hay solicitudes pendientes</b>Cuando una agencia mande una, aparece acá con el informe del BCRA, el crédito y los documentos.</div>`}
-      ${resto.length ? `<div class="card-cab ag-resueltas"><h3>Resueltas</h3><span class="hint">${cuantos(resto.length, 'solicitud', 'solicitudes')}</span></div>${resto.map((x) => solicitud(x, A, est, est.notas)).join('')}` : ''}`;
+    cuerpo = `${msg}${bandeja(A, est)}`;
   }
   return `<div class="ag">${cuerpo}</div>`;
 }

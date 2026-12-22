@@ -16,7 +16,7 @@ import { esLogo, iniciales } from './perfil.js?v=20261218a';
 import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261218a';
 import { htmlHoja, imprimir } from './hoja.js?v=20261218a';
 import { iniciarChat, apagarChat } from './chat.js?v=20261218a';
-import { CATEGORIAS, DOCS, MONOTRIBUTO_CATEGORIAS, monotributoValido, DOCS_NO_ASOCIADA, MAX_BYTES, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo, evaluarControl } from './solicitud.js?v=20261221a';
+import { CATEGORIAS, DOCS, MONOTRIBUTO_CATEGORIAS, monotributoValido, DOCS_NO_ASOCIADA, MAX_BYTES, MAX_ARCHIVOS, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo, evaluarControl } from './solicitud.js?v=20261221a';
 import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261218a';
 import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261218a';
 import { clicAvisos, htmlAvisos, iniciarAvisos, prepararAvisos, soltarAvisos } from './avisos.js?v=20261218a';
@@ -1320,9 +1320,71 @@ const tamanoLindo = (b) => { const n = Number(b) || 0; return n >= 1048576 ? `${
 
 async function verSolicitud(id) {
   S.det = { id, cargando: true }; render();
-  try { S.det = { id, sol: (await fn({ accion: 'solicitud', id })).solicitud }; } catch (e) { S.det = null; falla(e); render(); return; }
+  try { S.det = { id, sol: (await fn({ accion: 'solicitud', id })).solicitud, mas: nuevoAgregado() }; } catch (e) { S.det = null; falla(e); render(); return; }
   render();
   window.scrollTo({ top: 0 });
+}
+
+// ── Agregar documentos a una solicitud ya enviada (migración 0069, pedido de la persona del 22/12/2026) ──
+// Solo suma: lo que ya se mandó no se puede borrar ni reemplazar, por eso hay un paso de revisión antes de enviar.
+const ADMITE_MAS = ['pendiente', 'en_analisis', 'aprobada'];
+const nuevoAgregado = () => ({ xs: [], error: '', ok: '', preparando: 0, enviando: false, progreso: '' });
+const lugarParaMas = (D) => MAX_ARCHIVOS - (D.sol.archivos?.length || 0) - D.mas.xs.length;
+
+async function sumarAgregados(files) {
+  const D = S.det, M = D?.mas;
+  if (!M || M.enviando) return;
+  M.error = ''; M.ok = '';
+  for (const f of files) {
+    if (lugarParaMas(D) <= 0) { M.error = `Una solicitud admite hasta ${MAX_ARCHIVOS} archivos en total.`; break; }
+    M.preparando++; render();
+    try { const listo = await prepararArchivo(f); M.xs.push({ file: listo, nombre: listo.name }); } catch (e) { M.error = e.message; }
+    M.preparando--;
+  }
+  render();
+}
+
+async function enviarAgregados() {
+  const D = S.det, M = D?.mas;
+  if (!M || M.enviando || M.preparando || !M.xs.length) return;
+  M.enviando = true; M.error = ''; M.ok = '';
+  const total = M.xs.length;
+  let n = 0, fallo = null;
+  try {
+    while (M.xs.length) {
+      M.progreso = `Subiendo archivo ${n + 1} de ${total}…`; render();
+      const fd = new FormData();
+      fd.append('accion', 'agregar'); fd.append('id', D.id); fd.append('archivo', M.xs[0].file, M.xs[0].nombre);
+      await fn(fd);
+      M.xs.shift(); n++; // lo subido sale de la lista: un reintento no lo manda dos veces
+    }
+  } catch (e) { fallo = e; }
+  // Aunque uno falle, se avisa de los que llegaron. Sin el aviso igual quedan: la Mutual los ve en su bandeja.
+  if (n) {
+    try { await fn({ accion: 'agregar_listo', id: D.id }); } catch { /* ya están subidos */ }
+    try { D.sol = (await fn({ accion: 'solicitud', id: D.id })).solicitud || D.sol; } catch { /* queda la lista anterior */ }
+  }
+  M.enviando = false; M.progreso = '';
+  if (n) M.ok = n === 1 ? 'Documento enviado a la Mutual.' : `${n} documentos enviados a la Mutual.`;
+  if (fallo) {
+    if (fallo.status === 401 || ['sin_sesion', 'sin_acceso'].includes(fallo.codigo)) { falla(fallo); return; }
+    M.error = `${fallo.message}${n ? ' Los que faltan siguen en la lista: probá de nuevo.' : ''}`;
+  }
+  render();
+}
+
+function htmlAgregar(D) {
+  const M = D.mas;
+  if (!M || S.yo?.solo_cotiza || !ADMITE_MAS.includes(D.sol.estado)) return '';
+  const lleno = lugarParaMas(D) <= 0;
+  return `<div class="sol-bloque no-imprimir" id="agregarDocs"><h3>Agregar documentos</h3>
+    <p class="hint m0">Sumá lo que faltaba: la Mutual recibe un aviso. Lo que ya enviaste no se borra ni se reemplaza.</p>
+    ${M.ok ? `<p class="aviso ok m0" role="status">${esc(M.ok)}</p>` : ''}${M.error ? `<p class="aviso m0" role="alert">${esc(M.error)}</p>` : ''}
+    ${lleno ? (M.xs.length ? '' : `<p class="hint m0">Esta solicitud ya tiene el máximo de ${MAX_ARCHIVOS} archivos.</p>`) : M.enviando ? '' : `<label class="canasta" data-canasta="agregar"><span class="canasta-t">Arrastrá los archivos acá</span><span class="canasta-btn" aria-hidden="true">+ Elegir archivos</span><input class="oculto" type="file" accept="application/pdf,image/*" multiple data-agregar aria-label="Elegir archivos para agregar"></label>
+    <label class="camara-btn"><span class="camara-ico" aria-hidden="true">📷</span><span>Sacar una foto</span><input class="oculto" type="file" accept="image/*" capture="environment" data-agregar aria-label="Sacar una foto para agregar"></label>`}
+    ${M.preparando ? '<p class="hint m0" role="status">Preparando los archivos…</p>' : ''}
+    ${M.xs.length ? `<ul class="doc-lista">${M.xs.map((x, i) => `<li><span class="doc-nombre">${esc(x.nombre)}</span><span class="hint">${tamanoLindo(x.file.size)}</span><button class="btn chico" type="button" data-quitaragregado="${i}" ${M.enviando ? 'disabled' : ''}>Quitar</button></li>`).join('')}</ul>
+    <button class="btn primario" type="button" id="btnAgregar" ${M.enviando || M.preparando ? 'disabled' : ''}>${M.enviando ? esc(M.progreso) : `Enviar ${M.xs.length === 1 ? 'el documento' : `los ${M.xs.length} documentos`} a la Mutual`}</button>` : ''}</div>`;
 }
 
 function vistaDetalle() {
@@ -1350,8 +1412,9 @@ function vistaDetalle() {
     ${bloque('Ingresos', [fila('Cómo los obtiene', CATEGORIAS[x.categoria] || x.categoria), ...(d.monotributo_categoria ? [fila('Categoría del monotributo', d.monotributo_categoria)] : []), fila('Ingreso mensual declarado', x.ingreso ? plata(x.ingreso) : ''), fila('La cuota es el', x.relacion ? pct(x.relacion) + ' del ingreso' : '')])}
     ${bloque('Cuenta para el desembolso', [fila('CBU o CVU', d.cbu), fila('Alias', d.alias), fila('La cuenta es', cuenta), fila('Titular', d.cuenta_titular), fila('CUIT o CUIL del titular', d.cuenta_cuit ? cuitLindo(String(d.cuenta_cuit)) : ''), fila('Relación con el cliente', d.cuenta_relacion)])}
     <div class="sol-bloque"><h3>Documentación enviada</h3>${archivos.length
-    ? `<ul class="m0">${archivos.map((a) => `<li>${esc(a.nombre || 'Archivo')} <span class="hint">${esc(tamanoLindo(a.tamano))}</span></li>`).join('')}</ul>`
+    ? `<ul class="m0">${archivos.map((a) => `<li>${esc(a.nombre || 'Archivo')} <span class="hint">${esc(tamanoLindo(a.tamano))}${a.agregado ? ` · agregado el ${esc(fechaHora(a.agregado))}` : ''}</span></li>`).join('')}</ul>`
     : '<p class="hint m0">No se adjuntaron archivos con esta solicitud.</p>'}</div>
+    ${htmlAgregar(D)}
   </section>`;
 }
 
@@ -1367,7 +1430,7 @@ function vistaSolicitudes() {
       <div>${esc(x.vehiculo)} <span class="hint">${esc(etiquetaAnio(x.anio))}</span></div>
       <div class="mono">${plata(x.monto)} · ${x.cuotas} × ${plata(x.cuota)}</div>
       ${x.nota ? `<p class="m0">Respuesta de la Mutual: ${esc(x.nota)}</p>` : ''}
-      <div class="acciones no-imprimir"><button class="btn chico ver-sol" type="button" data-versol="${esc(x.id)}">Ver mi solicitud</button></div>
+      <div class="acciones no-imprimir"><button class="btn chico ver-sol" type="button" data-versol="${esc(x.id)}">${!S.yo?.solo_cotiza && ADMITE_MAS.includes(x.estado) ? 'Ver o agregar documentos' : 'Ver mi solicitud'}</button></div>
     </div>`).join('')}</section>`;
 }
 
@@ -1468,7 +1531,8 @@ document.addEventListener('drop', (e) => {
   const c = canastaDe(e);
   if (!c) return;
   e.preventDefault(); c.classList.remove('encima');
-  if (e.dataTransfer?.files?.length) agregarArchivos(c.dataset.canasta, [...e.dataTransfer.files]);
+  if (e.dataTransfer?.files?.length && c.dataset.canasta === 'agregar') sumarAgregados([...e.dataTransfer.files]);
+  else if (e.dataTransfer?.files?.length) agregarArchivos(c.dataset.canasta, [...e.dataTransfer.files]);
 });
 // Soltar un archivo fuera del recuadro no tiene que abrirlo en la pantalla y perder lo cargado.
 for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if (e.dataTransfer?.types?.includes('Files') && !canastaDe(e)) e.preventDefault(); });
@@ -1482,6 +1546,7 @@ document.addEventListener('change', (e) => {
   else if (t.id === 'selAnio') elegirAnio(t.value);
   else if (t.id === 'selPlazo') { S.plazo = Number(t.value); if (S.res) cotizar(); }
   else if (t.dataset.camara && t.files?.length) { const xs = [...t.files]; t.value = ''; agregarFoto(t.dataset.camara, xs); }
+  else if (t.hasAttribute('data-agregar') && t.files?.length) { const xs = [...t.files]; t.value = ''; sumarAgregados(xs); }
   else if (t.dataset.slot && t.files?.length) { const xs = [...t.files]; t.value = ''; agregarArchivos(t.dataset.slot, xs); }
   else if (t.id === 'chkConformidad') S.sol.conformidad = t.checked;
 });
@@ -1639,6 +1704,8 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'btnWhatsappRapida' && S.rap?.res) window.open(`https://wa.me/?text=${encodeURIComponent(textoRapida(S.rap.res))}`, '_blank', 'noopener');
 
   else if (t.dataset.versol) verSolicitud(t.dataset.versol);
+  else if (t.id === 'btnAgregar') enviarAgregados();
+  else if (t.dataset.quitaragregado && S.det?.mas && !S.det.mas.enviando) { S.det.mas.xs.splice(Number(t.dataset.quitaragregado), 1); render(); }
   else if (t.id === 'btnVolverSol') { S.det = null; render(); }
   else if (t.dataset.vista) { S.vista = t.dataset.vista; S.det = null; if (S.vista === 'solicitudes') cargarSolicitudes(); else if (S.vista === 'historial') cargarCotizaciones(); else render(); }
 });

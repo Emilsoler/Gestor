@@ -105,7 +105,7 @@ for (const [nombre, viewport] of [['pc', { width: 1280, height: 900 }], ['celula
       assert.equal(bajadas.length, 4, bajadas.join(' | '));
     }
     // Desde Solicitudes la prenda sale con el vehículo, sin nada guardado en el dispositivo.
-    await p.click('[data-tab="solicitudes"]'); await p.waitForSelector('.ag-sol');
+    await p.click('[data-tab="solicitudes"]'); await p.click('[data-carpeta="aprobadas"]'); await p.click('.bj-fila >> nth=0'); await p.waitForSelector('.ag-sol');
     await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]'); await p.waitForSelector('.ag-gen-panel');
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.chasis"]'), '8AB12345678901234');
     // Con el BCRA caído: se puede sacar los PDF sin guardar.

@@ -9,7 +9,7 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261218a';
+import { MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261222a';
 import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261218a';
 import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261218a';
 import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
@@ -22,6 +22,10 @@ import { agregarHojas, agregarConstancia, cargarConstancia, VIGENCIA_CONSTANCIA 
 import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261218a';
 import { calcularTablero } from './tablero.js?v=20261218a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
+// Aparte, para que un navegador con la copia anterior de datos.js (no lleva versión) abra igual el panel, sin la bandeja.
+import * as BASE from '../../cobranzas/datos.js';
+const leerBandeja = async () => (BASE.leerBandeja ? BASE.leerBandeja() : null);
+const marcarSolicitudLeida = (...xs) => BASE.marcarSolicitudLeida(...xs);
 
 const CLAVE_MIN = 10;
 const agVacio = () => ({
@@ -29,7 +33,7 @@ const agVacio = () => ({
   veh: nuevoVehiculos(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), verif: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), verif: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, bandeja: null, carpeta: 'entrada', abierta: '', conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
@@ -91,15 +95,20 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261218a');
+    nuevo ||= import('../app.js?v=20261222a');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
 /** El crédito aprobado ya está en Solicitudes, para sacar la prenda y los contratos. */
 function alAprobar(fallaron) {
-  S.ag.tab = 'solicitudes'; recordar('solicitudes');
+  S.ag.tab = 'solicitudes'; S.ag.carpeta = 'aprobadas'; S.ag.abierta = ''; recordar('solicitudes');
   toast(fallaron.length ? `Crédito aprobado, pero no se pudo guardar: ${fallaron.join(', ')}` : 'Crédito aprobado. Ya podés generar la prenda y los contratos.');
-  render(); window.scrollTo({ top: 0 }); cargarAgencias();
+  render(); window.scrollTo({ top: 0 });
+  // Se abre sola la que se acaba de aprobar: lo que sigue es sacar la prenda y los contratos.
+  cargarAgencias().then(() => {
+    const G = S.ag, ultima = (G.datos?.solicitudes || []).filter((x) => x.agencia_id === MOSTRADOR).sort((x, y) => new Date(y.momento) - new Date(x.momento))[0];
+    if (ultima && G.tab === 'solicitudes' && !G.abierta) { G.abierta = ultima.id; render(); }
+  });
 }
 
 // `main` no se imprime: la hoja de «Cotización rápida» y de «Vehículos» va aparte, y solo la de la solapa a la vista.
@@ -191,9 +200,9 @@ function vistaAgencias() {
     return G.error ? `${vacio('No se pudo abrir', G.error)}<div class="actions"><button class="btn" data-a="ag-recargar">Probar de nuevo</button></div>`
       : vacio('Cargando…', 'Las solicitudes, las agencias y los parámetros.');
   }
-  const pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
+  const pend = G.datos.solicitudes.filter(solicitudAbierta).length, sinLeer = G.bandeja?.sin_leer.length || 0;
   // El estado va debajo de las solapas, para que las solapas no se muevan de lugar.
-  const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${esc(pend ? cuantos(pend, 'solicitud pendiente', 'solicitudes pendientes') : 'Sin solicitudes pendientes')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
+  const estado = G.tab === 'solicitudes' ? `<p class="hint m0" id="sub">${sinLeer ? `<b>${sinLeer} sin leer</b> · ` : ''}${esc(pend ? cuantos(pend, 'solicitud espera respuesta', 'solicitudes esperan respuesta') : 'Ninguna espera respuesta')} · el cotizador está ${G.datos.ajustes?.habilitado ? 'habilitado' : 'apagado'}</p>` : '';
   return estado + htmlAgencias(G.datos, { ...G, vistas: { vehiculos: htmlVehiculos, rapida: htmlRapida, directa: (D, ag) => htmlDirecta(D, ag, circulo) } });
 }
 
@@ -202,9 +211,13 @@ async function cargarAgencias() {
   if (G.cargando) return;
   G.cargando = true; G.error = '';
   try {
+    // La bandeja se lee antes: si justo entra algo, en la próxima mirada figura como novedad y no se pierde.
+    const bandeja = await leerBandeja();
     G.datos = await leerAgencias();
+    G.bandeja = bandeja;
     G.p = parametrosEnTexto(G.datos.ajustes || {});
-    G.pend = G.datos.solicitudes.filter((x) => x.estado === 'pendiente' || x.estado === 'en_analisis').length;
+    G.pend = bandeja ? bandeja.entrada : G.datos.solicitudes.filter(solicitudAbierta).length;
+    if (G.abierta && !G.datos.solicitudes.some((x) => x.id === G.abierta)) G.abierta = ''; // la eliminó otra persona
     await cargarChats(false);
   } catch (e) {
     G.error = /PGRST205|42P01|does not exist/i.test(`${e.code} ${e.message}`) ? 'Falta activar el cotizador de agencias en la base. Avisale a Claude.' : mensaje(e, 'no se pudo leer');
@@ -248,13 +261,37 @@ async function cargarEstadisticas() {
   render();
 }
 
-/** Cuántas solicitudes esperan respuesta: el aviso de la solapa y de Inicio. Si cambió, se redibuja. */
+/** Abre una solicitud de la bandeja y la da por leída, hasta la novedad que se está viendo (solo para quien la abre). */
+async function abrirSolicitud(id) {
+  const G = S.ag, x = G.datos?.solicitudes.find((y) => y.id === id);
+  if (!x) return;
+  G.abierta = id; G.borrar = '';
+  if (G.gen?.id !== id) G.gen = null;
+  await marcarLeida(x, true);
+  render(); window.scrollTo({ top: 0 });
+  $('#solVolver')?.focus({ preventScroll: true });
+}
+async function marcarLeida(x, leida) {
+  const G = S.ag, B = G.bandeja;
+  if (!B || B.sin_leer.includes(x.id) !== leida) return;
+  const antes = B.sin_leer;
+  const poner = (xs) => { B.sin_leer = xs; G.pend = B.entrada = G.datos.solicitudes.filter((y) => y.estado === 'pendiente' || xs.includes(y.id)).length; };
+  poner(leida ? antes.filter((i) => i !== x.id) : [...antes, x.id]);
+  try { await marcarSolicitudLeida(x.id, leida, leida ? x.novedad : null); }
+  catch (e) { poner(antes); toast(mensaje(e, 'no se pudo guardar')); }
+}
+
+/** La bandeja de solicitudes y los chats sin atender: el aviso de la solapa. Si cambió algo, se redibuja. */
 async function contarPendientes() {
   if (S.pantalla !== 'listo') return;
-  const [n, r] = await Promise.all([contarSolicitudes(), chatResumen()]);
+  const [b, r] = await Promise.all([leerBandeja(), chatResumen()]);
+  const n = b ? b.entrada : await contarSolicitudes(), B = S.ag.bandeja;
+  // También cambia sin que cambie la cuenta: por ejemplo, documentos nuevos en una que ya estaba sin leer.
+  const firma = (y) => (y ? `${y.ultima}|${y.entrada}|${[...y.sin_leer].sort()}` : '');
+  const otra = !!b && firma(b) !== firma(B);
   const atencion = r ? r.atencion || 0 : S.ag.chat.atencion;
-  if (n === S.ag.pend && atencion === S.ag.chat.atencion) return;
-  const nuevoChat = atencion !== S.ag.chat.atencion, nuevasSol = n !== S.ag.pend;
+  if (!otra && n === S.ag.pend && atencion === S.ag.chat.atencion) return;
+  const nuevoChat = atencion !== S.ag.chat.atencion, nuevasSol = otra || n !== S.ag.pend;
   S.ag.pend = n; S.ag.chat.atencion = atencion;
   if (S.vista === 'agencias' && nuevasSol) cargarAgencias(); // solicitudes nuevas: se vuelve a leer todo
   else if (S.vista === 'agencias' && S.ag.tab === 'chats' && nuevoChat) { await cargarChats(true); render(); }
@@ -610,7 +647,7 @@ async function accionAgencias(act, b) {
     return;
   }
   if (act === 'ag-tab') {
-    G.agElegida = ''; G.logoBorrar = '';
+    G.agElegida = ''; G.logoBorrar = ''; G.abierta = '';
     G.tab = b.dataset.tab; G.msg = ''; G.nueva = null; G.borrarCot = ''; G.verCot = ''; G.selCot.clear(); G.chat.hilo = null; G.chat.error = '';
     recordar(G.tab);
     render(); window.scrollTo({ top: 0 }); if (G.tab === 'estadisticas') cargarEstadisticas(); if (G.tab === 'chats') entrarAChats(); return;
@@ -619,6 +656,15 @@ async function accionAgencias(act, b) {
   if (act === 'ag-est-sel-a') { G.est.selA = id; render(); $('.es-grupo.activo')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; }
   if (act === 'ag-est-sel-r') { G.est.selR = id; render(); return; }
   if (act === 'ag-est-dias') { G.est.dias = b.dataset.dias === '' ? null : Number(b.dataset.dias); cargarEstadisticas(); return; }
+  if (act === 'ag-sol-abrir') { await abrirSolicitud(id); return; }
+  if (act === 'ag-sol-volver' || act === 'ag-sol-noleida') {
+    const x = G.datos?.solicitudes.find((y) => y.id === G.abierta);
+    if (act === 'ag-sol-noleida' && x) await marcarLeida(x, false);
+    G.abierta = ''; G.gen = null; G.borrar = ''; render(); window.scrollTo({ top: 0 });
+    if (x) document.querySelector(`.bj-fila[data-id="${CSS.escape(x.id)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (act === 'ag-carpeta') { G.carpeta = b.dataset.carpeta; render(); document.querySelector(`[data-carpeta="${G.carpeta}"]`)?.focus({ preventScroll: true }); return; }
   if (act === 'ag-docs') {
     G.docs.set(id, { cargando: true }); render();
     try { G.docs.set(id, { lista: await documentosSolicitud(id) }); } catch (e) { G.docs.set(id, { error: mensaje(e, 'no se pudieron buscar los documentos') }); }
@@ -645,7 +691,7 @@ async function accionAgencias(act, b) {
   if (act === 'ag-borrar') {
     try { await eliminarSolicitud(id); } catch (e) { toast(mensaje(e, 'no se pudo eliminar la solicitud')); return; }
     olvidarCargados(id);
-    G.borrar = ''; G.docs.delete(id); delete G.notas[id];
+    G.borrar = ''; G.abierta = ''; G.docs.delete(id); delete G.notas[id];
     toast('Solicitud eliminada');
     await cargarAgencias(); return;
   }
@@ -877,14 +923,16 @@ alCambiar((que, detalle) => {
   if (que === 'sesion') { if (detalle !== S.pantalla) mostrar(detalle); }
 });
 
-// Avisos al celular propios del panel: tocar uno abre acá los chats.
+// Avisos al celular propios del panel: tocar uno abre los chats o la bandeja de solicitudes, según de qué avisa.
 const abrirChats = () => { S.ag.tab = 'chats'; S.ag.chat.hilo = null; render(); cargarAgencias(); };
+const abrirBandeja = () => { Object.assign(S.ag, { tab: 'solicitudes', carpeta: 'entrada', abierta: '', gen: null }); render(); window.scrollTo({ top: 0 }); cargarAgencias(); };
 function seguirEnlace() {
   const h = location.hash.slice(1), ver = h.startsWith('ver-') ? h.slice(4) : '';
   if ((h !== 'chats' && !esSolapa(ver)) || S.pantalla !== 'listo') return;
   history.replaceState(null, '', location.pathname + location.search);
   if (h === 'chats' || ver === 'chats') { abrirChats(); return; }
   S.ag.tab = ver;
+  if (ver === 'solicitudes') { abrirBandeja(); return; }
   render();
   if (S.ag.tab === 'estadisticas' && S.ag.datos) cargarEstadisticas();
 }
@@ -893,7 +941,10 @@ window.addEventListener('hashchange', seguirEnlace);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.pantalla === 'listo' && S.ag.tab === 'chats') revisarAvisos(); });
 if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* el panel funciona igual sin él */ });
-  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.abrir === 'chats' && S.pantalla === 'listo') abrirChats(); });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (S.pantalla !== 'listo') return;
+    if (e.data?.abrir === 'chats') abrirChats(); else if (e.data?.abrir === 'solicitudes') abrirBandeja();
+  });
 }
 
 // Con una conversación abierta, se mira cada 10 s si la agencia contestó (sin pisar lo que se está escribiendo).

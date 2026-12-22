@@ -16,7 +16,7 @@
 // Pedido: { accion, ... }. Acciones: yo, clave_definida, marcas, modelos {marca}, versiones {marca, grupo},
 // anios {ref}, cotizar {ref, anio, cuotas, monto?, vehiculo?}, bcra {cuit}, solicitar {consulta, ref, anio,
 // cuotas, monto?, vehiculo?, ingresos, ingreso, categoria, datos, consentimiento}, archivo (multipart: id, slot,
-// archivo), enviar {id}, solicitudes, solicitud {id}, rapida {capital, cuotas, tasa, gastos} (solo la agencia con simulacion_rapida); y para la Mutual, archivos {id}, eliminar {id}, logos, logo_guardar {agencia, logo}, logo_quitar {agencia} y crear_agencia {nombre, email, notas}.
+// archivo), enviar {id}, agregar (un archivo más para una ya enviada: id, archivo), agregar_listo {id} (avisa a la Mutual), solicitudes, solicitud {id}, rapida {capital, cuotas, tasa, gastos} (solo la agencia con simulacion_rapida); y para la Mutual, archivos {id}, eliminar {id}, logos, logo_guardar {agencia, logo}, logo_quitar {agencia} y crear_agencia {nombre, email, notas}.
 // Chat «M» (migración 0038): de la agencia, chat_leer {desde, leido}, chat_enviar {texto}, chat_audio (multipart: audio, seg; 0040),
 // chat_audio_ver {mensaje}, chat_representante y chat_cerrar;
 // de la Mutual, chats, chat_resumen, chat_ver, chat_responder, chat_audio_ver, chat_cerrar {chat}, chat_eliminar {chat}, chat_iniciar {vendedor, texto}, push_clave, push_suscribir, push_quitar y push_probar.
@@ -621,6 +621,11 @@ const controlarTope = async (agenciaId: string) => {
     throw new Falla('Llegaste al tope de mensajes de hoy. Probá mañana o consultá con la Mutual.', 429, 'tope');
 };
 const URL_CHATS = '/Gestor/cobranzas/#agencias-chats';
+/** «Gol Trend 2016 · $ 6.000.000 en 24 cuotas», para los avisos (sin datos del cliente). */
+function resumenCredito(s: any): string {
+  const peso = (n: unknown) => `$ ${Math.round(Number(n) || 0).toLocaleString('es-AR')}`;
+  return [s?.vehiculo ? `${s.vehiculo}${s.anio ? ` ${s.anio}` : ''}` : '', s?.monto ? `${peso(s.monto)}${s.cuotas ? ` en ${s.cuotas} cuotas` : ''}` : ''].filter(Boolean).join(' · ');
+}
 const URL_SOLICITUDES = '/Gestor/cobranzas/#agencias'; // redirige al panel máster (Solicitudes)
 const resumen = (t: string, n = 140) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
@@ -819,7 +824,7 @@ export async function manejar(req: Request): Promise<Response> {
     if (/multipart\/form-data/i.test(req.headers.get('content-type') || '')) {
       try { form = await req.formData(); } catch { throw new Falla('El archivo no se pudo leer. Probá de nuevo.', 400, 'pedido'); }
       pedido = { accion: String(form.get('accion') || ''), seg: form.get('seg') };
-      if (pedido.accion !== 'archivo' && pedido.accion !== 'chat_audio' && pedido.accion !== 'clasificar') throw new Falla('Pedido desconocido.', 400, 'accion');
+      if (!['archivo', 'agregar', 'chat_audio', 'clasificar'].includes(pedido.accion)) throw new Falla('Pedido desconocido.', 400, 'accion');
     } else {
       try { pedido = await req.json(); } catch { throw new Falla('El pedido no se pudo leer.', 400, 'pedido'); }
     }
@@ -1067,10 +1072,12 @@ export async function manejar(req: Request): Promise<Response> {
       console.log(JSON.stringify({ clasificar: 'ok', docs: fila.docs.length }));
       return responder({ docs: fila.docs, nota: fila.nota }, 200, cors);
     }
-    if (accion === 'archivo') {
+    // `agregar` (22/12/2026): un documento más para una solicitud que ya se envió. Mismos controles; lo decide la base.
+    if (accion === 'archivo' || accion === 'agregar') {
+      const despues = accion === 'agregar';
       if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');
       if (ag.miembro) throw new Falla('En la vista previa no se envían solicitudes.', 400, 'vista_previa');
-      const id = String(form?.get('id') || ''), slot = String(form?.get('slot') || ''), f = form?.get('archivo');
+      const id = String(form?.get('id') || ''), slot = despues ? 'documentacion' : String(form?.get('slot') || ''), f = form?.get('archivo');
       if (!esUuid(id) || !Object.hasOwn(DOCS, slot) || !(f instanceof File)) throw new Falla('Falta el archivo.', 400, 'pedido');
       const nombre = nombreArchivo(f.name);
       if (f.size > MAX_BYTES) throw new Falla(`«${nombre}» pesa más de 10 MB. Mandalo más liviano (por ejemplo, una foto en vez de un escaneo).`, 413, 'tamano');
@@ -1083,14 +1090,24 @@ export async function manejar(req: Request): Promise<Response> {
       await subirArchivo(path, bytes, tipo.tipo);
       let g;
       try {
-        g = await rpc('agencia_archivo', { p_user: uid, p_id: id, p_archivo: { slot, nombre, path, tipo: tipo.tipo, tamano: bytes.length, sha256 } });
+        g = await rpc(despues ? 'agencia_agregar' : 'agencia_archivo', { p_user: uid, p_id: id, p_archivo: { slot, nombre, path, tipo: tipo.tipo, tamano: bytes.length, sha256 } });
       } catch (e) { await borrarArchivos([path]); throw e; }
       if (!g?.ok) {
         await borrarArchivos([path]);
         if (g?.error === 'cantidad') throw new Falla(`Son demasiados archivos en «${DOCS[slot as keyof typeof DOCS].titulo}».`, 400, 'cantidad');
-        throw new Falla('Esa solicitud ya no admite archivos: armala de nuevo.', 400, 'solicitud');
+        if (g?.error === 'cerrada') throw new Falla('Esa solicitud está rechazada: ya no admite documentos.', 400, 'cerrada');
+        throw new Falla(despues ? 'No encontramos esa solicitud.' : 'Esa solicitud ya no admite archivos: armala de nuevo.', 400, 'solicitud');
       }
       return responder({ ok: true }, 200, cors);
+    }
+    if (accion === 'agregar_listo') {
+      // Un solo aviso por tanda, sin el nombre del cliente. Cuántos son lo cuenta la base: repetir el pedido no vuelve a avisar.
+      if (ag.miembro) throw new Falla('Pedido desconocido.', 400, 'accion');
+      if (!esUuid(pedido.id)) throw new Falla('Falta la solicitud.', 400, 'pedido');
+      const g = await rpc('agencia_agregados_avisar', { p_user: uid, p_id: pedido.id });
+      const n = Number(g?.n) || 0;
+      if (n) await avisarMutual(`${ag.nombre} agregó ${n === 1 ? 'un documento' : `${n} documentos`}`, resumenCredito(g) || 'Sumó documentos a una solicitud que ya había enviado.', URL_SOLICITUDES);
+      return responder({ ok: true, avisados: n }, 200, cors);
     }
     if (accion === 'enviar') {
       if (ag.solo_cotiza === true) throw new Falla('Esta cuenta solo cotiza: no envía solicitudes.', 403, 'solo_cotiza');
@@ -1117,9 +1134,7 @@ export async function manejar(req: Request): Promise<Response> {
       // notificación se ve con el celular bloqueado. Nunca corta el envío: si falla, la solicitud igual queda recibida.
       try {
         const [s] = await rest('GET', `solicitudes_credito?id=eq.${pedido.id}&select=vehiculo,anio,monto,cuotas`);
-        const peso = (n: unknown) => `$ ${Math.round(Number(n) || 0).toLocaleString('es-AR')}`;
-        const partes = [s?.vehiculo ? `${s.vehiculo}${s.anio ? ` ${s.anio}` : ''}` : '', s?.monto ? `${peso(s.monto)}${s.cuotas ? ` en ${s.cuotas} cuotas` : ''}` : ''].filter(Boolean);
-        await avisarMutual(`Nueva solicitud de ${ag.nombre}`, partes.join(' · ') || 'Entró una solicitud de crédito para revisar.', URL_SOLICITUDES);
+        await avisarMutual(`Nueva solicitud de ${ag.nombre}`, resumenCredito(s) || 'Entró una solicitud de crédito para revisar.', URL_SOLICITUDES);
       } catch { console.error(JSON.stringify({ agencias: 'aviso_solicitud', status: -1 })); }
       return responder({ ok: true }, 200, cors);
     }
@@ -1131,7 +1146,7 @@ export async function manejar(req: Request): Promise<Response> {
       if (!r.ok) throw new Falla('No se pudo leer la solicitud.', 502, 'base');
       const [fila] = await r.json();
       const archivos = await Promise.all((Array.isArray(fila?.archivos) ? fila.archivos : []).map(async (x: any) => ({
-        slot: String(x.slot || ''), nombre: String(x.nombre || ''), tipo: String(x.tipo || ''), tamano: Number(x.tamano) || 0, url: await enlace(String(x.path || '')),
+        slot: String(x.slot || ''), nombre: String(x.nombre || ''), tipo: String(x.tipo || ''), tamano: Number(x.tamano) || 0, subido: String(x.subido || ''), url: await enlace(String(x.path || '')),
       })));
       return responder({ archivos }, 200, cors);
     }

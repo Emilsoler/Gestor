@@ -1548,3 +1548,23 @@ panel: `INSTRUCCIONES_CLASIFICAR` de `leer-documentos/leer.js`). El checklist se
 con `evaluarControl`; la agencia puede corregir a mano (`S.sol.chkMan`) y no impide enviar. **No se guarda nada**; los archivos viajan a la API de
 Claude antes de enviar la solicitud. Sin clave o con error, el ítem queda para tildar a mano. Para otra cuenta: `update public.agencias set
 clasificar_docs = true where email = '…'`. Publicar: migración 0068, puente de `agencias` con el commit nuevo y subir la app.
+
+### Bandeja de entrada de Solicitudes y documentos agregados (migración 0069, pedido de la persona del 22/12/2026)
+
+**Reemplaza lo que digan las notas anteriores sobre cómo se listan las solicitudes** («pendientes primero», «Resueltas»): se le perdían. En el
+panel máster → Solicitudes hay un renglón por solicitud, como un mail (`bandeja`, `filaBandeja`, `CARPETAS` en `master/panel.js`, `.bj-*` en
+`master/styles.css`); al tocarlo se abre la ficha de siempre, sola, con «Volver a la bandeja» y «Marcar como no leída».
+
+- **Carpetas**: Entrada (las recibidas y **todo lo que tenga algo sin leer, en cualquier estado**), En análisis, Aprobadas, Rechazadas y Todas.
+  Ordena por la última novedad de la agencia. Una abierta de 2 días o más dice «Hace N días sin resolver». La insignia de la solapa cuenta Entrada.
+- **Leído por persona**: `solicitudes_leidas` (sin permisos para la API) con `public.panel_bandeja()` y `public.panel_solicitud_leida(id, leida, hasta)`,
+  para miembros y cuentas máster (sumadas a la lista de `gestor_puerta`). Se marca hasta la novedad que se vio: lo que entra en el medio queda sin leer.
+  `solicitudes_credito.novedad` la pone la base (`gestor.tg_solicitud_novedad`): al enviarse y cuando suman archivos, también los del link del cliente.
+  Las ventas de la Mutual no generan novedad.
+- **Agregar documentos** (la agencia, en «Mis solicitudes» → «Ver o agregar documentos»; `htmlAgregar`, `enviarAgregados` en `docs/agencias/app.js`):
+  recibida, en análisis o aprobada; rechazada, no; tampoco las cuentas «solo cotiza». Solo suma: no borra ni reemplaza. PDF o JPG, 10 MB, 40 en total.
+  Acciones `agregar` (multipart, uno por pedido) y `agregar_listo {id}` (un solo aviso al celular de la Mutual por tanda, sin el nombre del cliente;
+  `agregados_avisados` evita repetirlo). «Agregado» = `subido` posterior a `enviada`: no se guarda aparte.
+- **Tocar un aviso** de solicitud abre la bandeja (`master/sw.js`); antes abría siempre los Chats.
+- Pendiente, propuesto y no pedido todavía: botón «Pedir documentación», recordatorio diario y copia por mail.
+- Publicar: migración 0069, subir la app y el puente de `agencias` con el commit nuevo. Prueba: `agencias-bandeja.test.mjs` (stack y `serve.mjs`).

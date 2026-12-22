@@ -79,6 +79,7 @@ test('la agencia activa los avisos, la Mutual aprueba y le llega el aviso; al sa
   await q.fill('#i_email', 'emi@test.local'); await q.fill('#i_clave', 'Clave-de-prueba-2026'); await q.click('#fIngreso button[type=submit]');
   await q.waitForSelector('[data-tab="solicitudes"]');
   await q.click('[data-tab="solicitudes"]');
+  await q.click(`.bj-fila[data-id="${sol}"]`);
   const aprobar = q.locator(`[data-a="ag-resolver"][data-id="${sol}"][data-estado="aprobada"]`);
   await aprobar.waitFor();
   await aprobar.click();

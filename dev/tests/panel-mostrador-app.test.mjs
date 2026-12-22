@@ -165,13 +165,13 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     await p.waitForSelector('.ag-sol');
     await misma();
     const tarjeta = norm(await p.textContent('.ag-sol'));
-    assert.match(tarjeta, /Mutual Bell/); assert.doesNotMatch(tarjeta, /mostrador/i); assert.match(tarjeta, /Aprobada/); assert.match(tarjeta, /Maca App/); assert.match(tarjeta, /30\.000\.000/);
+    assert.match(tarjeta, /Mutual Bell/); assert.doesNotMatch(tarjeta, /mostrador/i); assert.equal(await p.getAttribute('.ag-sol .ag-sello', 'alt'), 'Aprobada'); assert.match(tarjeta, /Maca App/); assert.match(tarjeta, /30\.000\.000/);
     assert.match(tarjeta, /Venta en la Mutual: no se cargan ingresos/);
     assert.equal(sql(`select estado || ' ' || monto::bigint || ' ' || tasa::float || ' ' || jsonb_array_length(archivos) || ' ' || (datos->>'dni') from public.solicitudes_credito`), `aprobada 30000000 6.5 1 11111111`);
     await p.click('[data-tab="nuevo"]');
     assert.equal(await p.inputValue('#inCuit'), '');
     assert.equal(await p.locator('#pasoDatos').count(), 0);
-    await p.click('[data-tab="solicitudes"]');
+    await p.click('[data-tab="solicitudes"]'); await p.click('[data-carpeta="aprobadas"]'); await p.click('.bj-fila >> nth=0');
     // De ahí salen la prenda y los contratos.
     await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
     await p.waitForSelector('.ag-gen-panel');
@@ -187,11 +187,11 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.dominio"]'), 'AB123CD');
     await p.fill('[data-k="ag.gen.p.vehiculo.motor"]', 'MOTOR123');
     await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
-    await p.waitForFunction(() => !document.querySelector('[data-k="ag.gen.p.cuotas"]'));
+    await p.waitForFunction(() => !document.querySelector('[data-k="ag.gen.p.tna"]'));
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.motor"]'), 'MOTOR123');
     assert.doesNotMatch(await texto(), /Asociado a la Mutual|nupcias.*°|Nupcias \(/i);
     // Y sigue ahí después de volver a abrir el panel.
-    await p.reload(); await p.waitForSelector('.ag-sol');
+    await p.reload(); await p.click('[data-carpeta="aprobadas"]'); await p.click('.bj-fila >> nth=0'); await p.waitForSelector('.ag-sol');
     await p.click('[data-a="ag-gen-abrir"][data-tipo="contratos"]');
     await p.waitForSelector('.ag-gen-panel');
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.dominio"]'), 'AB123CD');
