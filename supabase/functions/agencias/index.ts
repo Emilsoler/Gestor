@@ -20,7 +20,7 @@
 // Chat «M» (migración 0038): de la agencia, chat_leer {desde, leido}, chat_enviar {texto}, chat_audio (multipart: audio, seg; 0040),
 // chat_audio_ver {mensaje}, chat_representante y chat_cerrar;
 // de la Mutual, chats, chat_resumen, chat_ver, chat_responder, chat_audio_ver, chat_cerrar {chat}, chat_eliminar {chat}, chat_iniciar {vendedor, texto}, push_clave, push_suscribir, push_quitar y push_probar.
-// Avisos de las solicitudes (migración 0063): de la agencia, aviso_clave, aviso_suscribir, aviso_quitar y aviso_probar; de la Mutual, avisar_estado {id}.
+// Avisos de las solicitudes (migración 0063): de la agencia, aviso_clave, aviso_suscribir, aviso_quitar y aviso_probar; de la Mutual, avisar_estado {id} y avisar_pedido {id} (documentación pedida, migración 0070).
 //
 // BCRA: la agencia consulta el CUIT de su cliente en la Central de Deudores (API pública). La consulta queda
 // guardada entera en consultas_bcra para la Mutual; a la agencia se le devuelven el color, el nombre y, del último
@@ -581,6 +581,16 @@ async function accionAvisos(accion: string, pedido: any, ag: any, cors: Cors): P
     return ok({ avisado: true, ...(await avisarVendedor(s.vendedor_id, titulo, [partes.join(' · '), cola].filter(Boolean).join('. '))) });
   }
 
+  if (accion === 'avisar_pedido') {
+    // Después de «Pedir documentación». Una vez por pedido (lo controla la base); qué se pide se lee adentro, no en el aviso.
+    if (!ag.miembro) throw new Falla('Pedido desconocido.', 400, 'accion');
+    if (!esUuid(pedido.id)) throw new Falla('Falta la solicitud.', 400, 'pedido');
+    const s = await rpc('agencia_pedido_avisar', { p_id: pedido.id });
+    if (!s || !esUuid(s.vendedor_id)) return ok({ avisado: false });
+    const partes = [resumen(String(s.denominacion || '').trim(), 60), s.vehiculo ? `${s.vehiculo}${s.anio ? ` ${s.anio}` : ''}` : ''].filter(Boolean);
+    return ok({ avisado: true, ...(await avisarVendedor(s.vendedor_id, 'La Mutual te pide documentación', [partes.join(' · '), 'Mirá qué falta y adjuntalo en «Mis solicitudes».'].filter(Boolean).join('. '))) });
+  }
+
   // ── La agencia: los avisos van al celular del vendedor que entró ──
   if (ag.miembro || !esUuid(ag.vendedor_id)) throw new Falla('Pedido desconocido.', 400, 'accion');
   if (accion === 'aviso_clave') return ok({ publica: (await clavesPush()).publica });
@@ -856,7 +866,7 @@ export async function manejar(req: Request): Promise<Response> {
     if (!a.habilitado && !ag.miembro) throw new Falla('El cotizador todavía no está habilitado. Consultá con la Mutual.', 403, 'deshabilitado');
 
     if (/^(chat|push_)/.test(accion) || accion === 'chats') return await accionChat(accion, pedido, { ag, a, uid, form }, cors);
-    if (/^aviso_/.test(accion) || accion === 'avisar_estado') return await accionAvisos(accion, pedido, ag, cors);
+    if (/^aviso_/.test(accion) || accion === 'avisar_estado' || accion === 'avisar_pedido') return await accionAvisos(accion, pedido, ag, cors);
 
     if (accion === 'latido') {
       // «Agencias conectadas» (migración 0051): el cotizador avisa cada minuto mientras está a la vista. Solo se anota la hora;

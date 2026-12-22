@@ -1223,12 +1223,14 @@ const DICE_ESTADO = { pendiente: 'La Mutual recibió la solicitud.', en_analisis
 const VISTAS = 'agencias.vistas';
 const leerVistas = () => { try { return JSON.parse(localStorage.getItem(VISTAS) || '{}') || {}; } catch { return {}; } };
 const guardarVistas = (m) => { try { localStorage.setItem(VISTAS, JSON.stringify(m)); } catch { /* sin almacenamiento: no hay avisos, nada más */ } };
-/** Las solicitudes que cambiaron de estado desde que se miraron (una recién enviada, en «Recibida», no cuenta). */
-const conNovedad = (xs, vistas = leerVistas()) => (xs || []).filter((x) => x.estado !== 'pendiente' && vistas[x.id] !== x.estado);
+/** Lo que se recuerda de una solicitud: el estado y, si la Mutual pidió documentación, ese pedido. Al responderlo no vuelve a ser novedad. */
+const huella = (x) => (x.pedido ? `${x.estado}|${x.pedido.momento}` : x.estado);
+/** Las que cambiaron de estado o tienen un pedido nuevo desde que se miraron (una recién enviada, en «Recibida», no cuenta). */
+const conNovedad = (xs, vistas = leerVistas()) => (xs || []).filter((x) => (x.pedido ? vistas[x.id] !== huella(x) : x.estado !== 'pendiente' && String(vistas[x.id] || '').split('|')[0] !== x.estado));
 const rotuloSolicitudes = () => { const n = conNovedad(S.sols).length; return `Mis solicitudes${n ? ` (${n})` : ''}`; };
 function marcarVistas() {
   const m = leerVistas();
-  for (const x of S.sols || []) m[x.id] = x.estado;
+  for (const x of S.sols || []) m[x.id] = huella(x);
   guardarVistas(m);
 }
 /** Mira en silencio si hay novedades y cambia solo el rótulo de la solapa, sin volver a dibujar lo que se está escribiendo. */
@@ -1373,6 +1375,9 @@ async function enviarAgregados() {
   render();
 }
 
+/** Lo que pidió la Mutual y todavía no se mandó. */
+const htmlPedido = (x) => (x.pedido ? `<div class="aviso suave pedido-docs"><b>La Mutual te pide documentación</b><div>${esc(x.pedido.texto)}</div></div>` : '');
+
 function htmlAgregar(D) {
   const M = D.mas;
   if (!M || S.yo?.solo_cotiza || !ADMITE_MAS.includes(D.sol.estado)) return '';
@@ -1401,6 +1406,7 @@ function vistaDetalle() {
     ${DICE_ESTADO[x.estado] ? `<div class="hint">${esc(DICE_ESTADO[x.estado])}</div>` : ''}
     ${x.nota ? `<p class="m0">Respuesta de la Mutual: ${esc(x.nota)}</p>` : ''}
     <div class="hint">Enviada el ${esc(fechaHora(x.momento))}</div>
+    ${x.pedido ? htmlPedido(x) + htmlAgregar(D) : ''}
     ${bloque('Cliente', [fila('Nombre', x.denominacion), fila('CUIT', cuitLindo(x.cuit)), fila('DNI', d.dni), fila('Celular', d.celular), fila('Empleo o actividad', d.actividad),
       fila('Nacionalidad', d.nacionalidad), fila('Fecha de nacimiento', fechaLinda(d.nacimiento)), fila(d.persona === 'juridica' ? 'Sede social' : 'Domicilio', d.domicilio), fila('Estado civil', ESTADO_CIVIL[d.estado_civil] || d.estado_civil),
       fila('Representante', d.representante_nombre), fila('DNI del representante', d.representante_dni), fila('Cargo', d.representante_cargo),
@@ -1414,7 +1420,7 @@ function vistaDetalle() {
     <div class="sol-bloque"><h3>Documentación enviada</h3>${archivos.length
     ? `<ul class="m0">${archivos.map((a) => `<li>${esc(a.nombre || 'Archivo')} <span class="hint">${esc(tamanoLindo(a.tamano))}${a.agregado ? ` · agregado el ${esc(fechaHora(a.agregado))}` : ''}</span></li>`).join('')}</ul>`
     : '<p class="hint m0">No se adjuntaron archivos con esta solicitud.</p>'}</div>
-    ${htmlAgregar(D)}
+    ${x.pedido ? '' : htmlAgregar(D)}
   </section>`;
 }
 
@@ -1430,7 +1436,8 @@ function vistaSolicitudes() {
       <div>${esc(x.vehiculo)} <span class="hint">${esc(etiquetaAnio(x.anio))}</span></div>
       <div class="mono">${plata(x.monto)} · ${x.cuotas} × ${plata(x.cuota)}</div>
       ${x.nota ? `<p class="m0">Respuesta de la Mutual: ${esc(x.nota)}</p>` : ''}
-      <div class="acciones no-imprimir"><button class="btn chico ver-sol" type="button" data-versol="${esc(x.id)}">${!S.yo?.solo_cotiza && ADMITE_MAS.includes(x.estado) ? 'Ver o agregar documentos' : 'Ver mi solicitud'}</button></div>
+      ${htmlPedido(x)}
+      <div class="acciones no-imprimir"><button class="btn chico ver-sol" type="button" data-versol="${esc(x.id)}">${!S.yo?.solo_cotiza && ADMITE_MAS.includes(x.estado) ? (x.pedido ? 'Adjuntar lo que falta' : 'Ver o agregar documentos') : 'Ver mi solicitud'}</button></div>
     </div>`).join('')}</section>`;
 }
 

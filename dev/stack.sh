@@ -42,7 +42,7 @@ stop_one() { # detiene el servicio y espera a que libere su puerto
 }
 
 down() {
-  stop_one gateway; stop_one postgrest; stop_one gotrue; stop_one chat; stop_one claude-falso; stop_one bcra; stop_one bcra-falso; stop_one ubicar; stop_one traccar-falso; stop_one agencias; stop_one infoauto-falso; stop_one storage-falso; stop_one mostrador; stop_one infoauto; stop_one docs-cliente
+  stop_one gateway; stop_one postgrest; stop_one gotrue; stop_one chat; stop_one claude-falso; stop_one bcra; stop_one bcra-falso; stop_one ubicar; stop_one traccar-falso; stop_one agencias; stop_one infoauto-falso; stop_one storage-falso; stop_one mostrador; stop_one infoauto; stop_one docs-cliente; stop_one recordatorio
   if [ -d "$PGDATA" ]; then as_pg "$PGBIN/pg_ctl" -D "$PGDATA" -m fast stop >/dev/null 2>&1 || true; fi
 }
 
@@ -180,6 +180,14 @@ SQL
     DENO_SERVE_ADDRESS=tcp:127.0.0.1:54337 \
       nohup setsid "$DENO" run --allow-net --allow-env "$REPO/supabase/functions/infoauto/index.ts" > "$LOGS/infoauto.log" 2>&1 &
     echo $! > "$STACK/infoauto.pid"
+  fi
+
+  # La función `recordatorio` (en Supabase la llama pg_cron; acá, las pruebas).
+  stop_one recordatorio
+  if [ -x "$DENO" ]; then
+    SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY" DENO_SERVE_ADDRESS=tcp:127.0.0.1:54349 \
+      nohup setsid "$DENO" run --allow-net --allow-env "$REPO/supabase/functions/recordatorio/index.ts" > "$LOGS/recordatorio.log" 2>&1 &
+    echo $! > "$STACK/recordatorio.pid"
   fi
 
   # La función `docs-cliente` («Link para el cliente»).

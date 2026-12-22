@@ -1566,6 +1566,21 @@ panel máster → Solicitudes hay un renglón por solicitud, como un mail (`band
   Acciones `agregar` (multipart, uno por pedido) y `agregar_listo {id}` (un solo aviso al celular de la Mutual por tanda, sin el nombre del cliente;
   `agregados_avisados` evita repetirlo). «Agregado» = `subido` posterior a `enviada`: no se guarda aparte.
 - **Tocar un aviso** de solicitud abre la bandeja (`master/sw.js`); antes abría siempre los Chats.
-- Pendiente, propuesto y no pedido todavía: botón «Pedir documentación», recordatorio diario y copia por mail.
+- Propuesto y no pedido todavía: copia por mail.
 - Publicado el 22/12/2026: puente de `agencias` en `a8cd3e96a7aead00b130d3bb94a8f2127470010e` (para volver atrás, `3668d09e5e41a22fb82c7da25c8b0e6e998483d4`; la migración puede quedar).
 - Publicar: migración 0069, subir la app y el puente de `agencias` con el commit nuevo. Prueba: `agencias-bandeja.test.mjs` (stack y `serve.mjs`).
+
+### «Pedir documentación» y recordatorio diario (migración 0070, pedido de la persona del 22/12/2026)
+
+- **Pedir documentación**: en la solicitud abierta (recibida, en análisis o aprobada), un texto de hasta 500 caracteres y el botón
+  (`pedirDocs` en `master/panel.js`). `public.panel_pedir_documentos(id, texto)` (miembros y cuentas máster; texto vacío = quitar) lo guarda en
+  `solicitudes_credito.pedido_docs`, y la acción `avisar_pedido {id}` avisa **una vez por pedido** al celular del vendedor, con el nombre del
+  cliente y sin el texto. La agencia lo ve en «Mis solicitudes» (número en la solapa, cartel y «Adjuntar lo que falta»). Se cierra solo cuando
+  llega cualquier archivo (`respondido`, lo pone `gestor.tg_solicitud_novedad`). No cambia el estado; en la bandeja dice «Esperando documentos».
+- **Recordatorio**: `pg_cron` (trabajo `recordatorio-solicitudes`, `30 11 * * *` UTC = 8:30 de Argentina, todos los días) corre
+  `gestor.recordatorio_disparar()`, que con alguna solicitud de agencia abierta llama por `pg_net` a la función `recordatorio`
+  (`verify_jwt: false`: se identifica con la clave al azar de `gestor.recordatorio`, que no sale de la base; no copiarla al repositorio ni al chat).
+  `recordatorio_tomar` controla la clave y deja uno por día. Sin nombres de clientes ni agencias. Llega a los celulares con «Activar avisos».
+  Apagarlo: `select cron.unschedule('recordatorio-solicitudes');`. Cambiar la hora: `cron.schedule` con el mismo nombre (hora UTC).
+- **Publicar**: migración 0070, puentes de `agencias` y `recordatorio` (los dos importan de GitHub un commit fijo) y subir la app.
+  Pruebas: las tres últimas de `agencias-bandeja.test.mjs`.

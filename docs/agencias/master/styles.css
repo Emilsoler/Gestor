@@ -394,3 +394,5 @@ label.f{min-width:0}
 .bj-agregados{padding:10px 14px;border:1px solid var(--ok);border-radius:var(--r-s);background:var(--ok-soft);font-size:14px}
 .bj-agregados ul{margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere}
 .bj-fila.nueva .tag.t-plan{background:#fff}
+
+.bj-pedido .ag-notas{font-weight:600}

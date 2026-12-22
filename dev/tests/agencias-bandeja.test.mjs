@@ -186,3 +186,93 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     assert.deepEqual(errores, []);
   });
 }
+
+// ── «Pedir documentación» y recordatorio diario (migración 0070) ──
+test('pedir documentación: un aviso por pedido, la agencia lo ve y se cierra solo al mandar algo', async () => {
+  sql('delete from public.solicitudes_credito; delete from public.avisos_push_agencia');
+  const t2 = await celular(); t2.sub.endpoint = 'http://127.0.0.1:54347/push/salon';
+  await pedir(salon, { accion: 'aviso_suscribir', suscripcion: { endpoint: t2.sub.endpoint, keys: { p256dh: t2.sub.p256dh, auth: t2.sub.auth } } });
+  const id = nueva('en_analisis'), texto = 'Falta el recibo\nde noviembre';
+  assert.ok((await rpc(salon, 'panel_pedir_documentos', { p_id: id, p_texto: 'x' })).status >= 400, 'una agencia no puede');
+  assert.ok((await rpc(coty, 'panel_pedir_documentos', { p_id: id, p_texto: 'x'.repeat(501) })).status >= 400);
+  assert.ok((await rpc(emi, 'panel_pedir_documentos', { p_id: nueva('rechazada'), p_texto: 'x' })).status >= 400);
+  assert.ok((await rpc(coty, 'panel_pedir_documentos', { p_id: id, p_texto: texto })).status < 300, 'la cuenta máster sí');
+  avisos = [];
+  assert.equal((await pedir(salon, { accion: 'avisar_pedido', id })).status, 400);
+  assert.equal((await pedir(coty, { accion: 'avisar_pedido', id })).datos.enviados, 1);
+  assert.equal((await pedir(emi, { accion: 'avisar_pedido', id })).datos.avisado, false, 'no se repite');
+  assert.equal(avisos.length, 1);
+  const a = JSON.parse(await descifrar(new Uint8Array(avisos[0]), t2.par, t2.auth));
+  assert.equal(a.t, 'La Mutual te pide documentación');
+  assert.ok(/PEREZ JUAN/.test(a.c) && !/recibo|20111111112/.test(a.c));
+  const de = async () => (await pedir(salon, { accion: 'solicitudes' })).datos.solicitudes.find((x) => x.id === id);
+  assert.equal((await de()).pedido.texto, texto);
+  assert.equal((await pedir(salon, { accion: 'solicitud', id })).datos.solicitud.pedido.texto, texto);
+  assert.equal((await pedir(otra, { accion: 'solicitudes' })).datos.solicitudes.length, 0);
+  await agregar(salon, id);
+  assert.equal((await de()).pedido, null);
+  assert.ok(sql(`select pedido_docs->>'respondido' from public.solicitudes_credito where id = '${id}'`));
+  await rpc(emi, 'panel_pedir_documentos', { p_id: id, p_texto: 'Y el DNI' });
+  assert.equal((await de()).pedido.texto, 'Y el DNI');
+  await rpc(emi, 'panel_pedir_documentos', { p_id: id, p_texto: '' });
+  assert.equal((await de()).pedido, null);
+});
+
+test('recordatorio: solo con la clave, una vez por día, solo si hay abiertas y sin nombres', async () => {
+  sql('delete from public.solicitudes_credito; update gestor.recordatorio set ultimo = null');
+  const clave = sql('select clave from gestor.recordatorio');
+  const llamar = async (c) => (await fetch(`${env.SUPABASE_URL}/functions/v1/recordatorio`, { method: 'POST', headers: { apikey: env.ANON_KEY, ...(c ? { 'x-recordatorio': c } : {}) } })).status;
+  avisos = [];
+  nueva('aprobada');
+  assert.equal(await llamar(clave), 204); assert.equal(avisos.length, 0, 'sin abiertas no molesta');
+  nueva('en_analisis', 'GOMEZ ANA', 4); nueva();
+  const pedida = nueva('en_analisis', 'DIAZ LUIS', 1);
+  await rpc(emi, 'panel_pedir_documentos', { p_id: pedida, p_texto: 'DNI' });
+  assert.equal(await llamar(''), 401);
+  await llamar('0'.repeat(64)); assert.equal(avisos.length, 0, 'con otra clave no sale');
+  await Promise.all([llamar(clave), llamar(clave)]);
+  assert.equal(await llamar(clave), 204);
+  assert.equal(avisos.length, 1, 'uno por día');
+  const a = JSON.parse(await descifrar(new Uint8Array(avisos[0]), tel.par, tel.auth));
+  assert.equal(a.t, 'Tenés 2 solicitudes esperando respuesta');
+  assert.equal(a.c, 'Además, 1 espera documentos de la agencia. La más vieja está abierta hace 4 días.');
+  assert.match(a.u, /#agencias$/);
+  for (const j of [emi, coty, salon]) assert.ok((await rpc(j, 'recordatorio_tomar', { p_clave: clave })).status >= 400);
+});
+
+test('pedir documentación de punta a punta (celular)', async () => {
+  sql('delete from public.solicitudes_credito; delete from public.avisos_push_agencia');
+  const id = nueva('pendiente'), errores = [];
+  const abrir = async (ruta) => {
+    const c = await browser.newContext({ locale: 'es-AR', viewport: { width: 390, height: 800 } });
+    const p = await c.newPage(); p.on('pageerror', (e) => errores.push(e.message)); await p.goto(BASE + ruta); return p;
+  };
+  const m = await abrir('agencias/master/');
+  await m.fill('#i_email', 'emi@test.local'); await m.fill('#i_clave', CLAVE); await m.click('#fIngreso button[type=submit]');
+  await m.click('[data-tab="solicitudes"]'); await m.click('.bj-fila');
+  await m.click('[data-a="ag-pedir"]');
+  assert.match(await m.innerText('#toast'), /Escribí qué/);
+  await m.fill(`[data-k="ag.pedidos.${id}"]`, 'Falta el recibo de <b>noviembre</b>');
+  await m.click('[data-a="ag-pedir"]');
+  await m.waitForSelector('.bj-pedido');
+  await m.screenshot({ path: '/tmp/pedido-panel.png', fullPage: true });
+  await m.click('#solVolver');
+  assert.match(norm(await m.innerText('.bj-fila')), /Esperando documentos/i);
+
+  const a = await abrir('agencias/');
+  await a.fill('input[name=email]', 'salon@test.local'); await a.fill('input[name=clave]', CLAVE); await a.click('#fIngreso button[type=submit]');
+  await a.waitForFunction(() => /\(1\)/.test(document.querySelector('[data-vista="solicitudes"]')?.textContent || ''));
+  await a.click('[data-vista="solicitudes"]');
+  assert.match(norm(await a.innerText('.pedido-docs')), /te pide documentación Falta el recibo de <b>noviembre<\/b>/i);
+  await a.click('[data-versol]');
+  await a.waitForSelector('#agregarDocs');
+  await a.screenshot({ path: '/tmp/pedido-agencia.png', fullPage: true });
+  await a.setInputFiles('#agregarDocs input[multiple]', [{ name: 'recibo.pdf', mimeType: 'application/pdf', buffer: Buffer.from(PDF) }]);
+  await a.click('#btnAgregar');
+  await a.waitForFunction(() => /enviado a la Mutual/.test(document.querySelector('#agregarDocs')?.textContent || ''));
+  assert.equal(await a.locator('.pedido-docs').count(), 0);
+  await a.click('#btnVolverSol'); await a.click('[data-vista="cotizar"]');
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await a.waitForTimeout(800);
+  assert.doesNotMatch(await a.innerText('[data-vista="solicitudes"]'), /\(/, 'responder no es una novedad');
+  assert.deepEqual(errores, []);
+});

@@ -9,7 +9,7 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261222a';
+import { MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261222b';
 import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261218a';
 import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261218a';
 import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
@@ -26,6 +26,7 @@ import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 import * as BASE from '../../cobranzas/datos.js';
 const leerBandeja = async () => (BASE.leerBandeja ? BASE.leerBandeja() : null);
 const marcarSolicitudLeida = (...xs) => BASE.marcarSolicitudLeida(...xs);
+const pedirDocumentos = (...xs) => BASE.pedirDocumentos(...xs);
 
 const CLAVE_MIN = 10;
 const agVacio = () => ({
@@ -33,7 +34,7 @@ const agVacio = () => ({
   veh: nuevoVehiculos(),
   dir: nuevaDirecta(),
   est: { dias: 30, filas: null, error: '' },
-  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), verif: new Map(), notas: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, bandeja: null, carpeta: 'entrada', abierta: '', conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
+  datos: null, cargando: false, error: '', tab: 'nuevo', msg: '', docs: new Map(), verif: new Map(), notas: {}, pedidos: {}, p: {}, alta: {}, vend: {}, logos: null, logosPidiendo: false, logo: null, logoBorrar: '', pend: 0, bandeja: null, carpeta: 'entrada', abierta: '', conx: { filas: null }, agElegida: '', borrar: '', borrarCot: '', selCot: new Set(), gen: null, nueva: null,
   chat: { lista: [], atencion: 0, espera: 0, error: '', hilo: null, mensajes: [], texto: '', enviando: false, push: 'cargando', pushMsg: '' },
 });
 modoPanel();
@@ -95,7 +96,7 @@ const recordar = (tab) => { try { localStorage.setItem('cb.agTab', tab); } catch
 let nuevo = null, nuevoAbierto = false;
 async function abrirNuevo() {
   try {
-    nuevo ||= import('../app.js?v=20261222a');
+    nuevo ||= import('../app.js?v=20261222b');
     (await nuevo).montarMostrador(S.ag.datos?.ajustes, alAprobar);
   } catch (e) { console.error(e); nuevo = null; nuevoAbierto = false; $('#nuevo').innerHTML = vacio('No se pudo abrir', 'Revisá la conexión y volvé a tocar la solapa.'); }
 }
@@ -714,11 +715,21 @@ async function accionAgencias(act, b) {
     toast(id === 'todas' ? 'Cotizaciones eliminadas' : id === 'sel' ? (elegidas.length === 1 ? 'Cotización eliminada' : `${elegidas.length} cotizaciones eliminadas`) : 'Cotización eliminada');
     await cargarAgencias(); return;
   }
+  if (act === 'ag-pedir' || act === 'ag-pedir-quitar') {
+    const texto = act === 'ag-pedir' ? String(G.pedidos[id] || '').trim() : '';
+    if (act === 'ag-pedir' && !texto) { toast('Escribí qué documentación falta'); document.querySelector(`[data-k="ag.pedidos.${CSS.escape(id)}"]`)?.focus(); return; }
+    b.disabled = true;
+    let aviso = null;
+    try { aviso = await pedirDocumentos(id, texto); } catch (e) { b.disabled = false; toast(mensaje(e)); return; }
+    delete G.pedidos[id];
+    toast(!texto ? 'Pedido quitado' : aviso?.enviados ? 'Pedido enviado: le llegó el aviso al celular de la agencia' : 'Pedido enviado: la agencia lo ve en «Mis solicitudes» (no tiene avisos en el celular)');
+    await cargarAgencias(); return;
+  }
   if (act === 'ag-resolver') {
     const estado = b.dataset.estado;
     let aviso = null;
     try { aviso = await resolverSolicitud(id, estado, String(G.notas[id] || '').trim()); } catch (e) { toast(mensaje(e)); return; }
-    delete G.notas[id];
+    delete G.notas[id]; delete G.pedidos[id];
     const avisada = aviso?.enviados ? ': le llegó el aviso al celular de la agencia' : '';
     toast(estado === 'aprobada' ? `Solicitud aprobada${avisada}` : estado === 'rechazada' ? `Solicitud rechazada${avisada}` : estado === 'en_analisis' ? (avisada ? `Solicitud en análisis${avisada}` : 'Solicitud en análisis: la agencia ya lo ve') : 'La solicitud volvió a recibida');
     await cargarAgencias(); return;

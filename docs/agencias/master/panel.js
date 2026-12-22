@@ -243,6 +243,7 @@ function filaBandeja(x, A, est, nueva) {
   const marcas = [
     x.estado === 'pendiente' && nueva && !n ? etiqueta(['Nueva', 't-plan']) : etiqueta(ESTADO[x.estado] || [x.estado, '']),
     n ? `<span class="tag ${nueva ? 't-sumo' : ''}">Agregó ${esc(cuantos(n, 'documento', 'documentos'))}</span>` : '',
+    pedidoVigente(x) ? '<span class="tag t-prom">Esperando documentos</span>' : '',
     solicitudAbierta(x) && dias >= DIAS_AVISO ? `<span class="tag t-mal">Hace ${dias} días sin resolver</span>` : '',
   ].join('');
   return `<li><button class="bj-fila${nueva ? ' nueva' : ''}" type="button" data-a="ag-sol-abrir" data-id="${esc(x.id)}">
@@ -269,6 +270,20 @@ function bandeja(A, est) {
     : '<div class="empty"><b>No hay solicitudes en esta carpeta</b></div>';
   return `<div class="bj-carpetas" role="group" aria-label="Carpetas">${teclas}</div>
     ${xs.length ? `<ul class="bj-lista">${xs.map((x) => filaBandeja(x, A, est, sinLeer.includes(x.id))).join('')}</ul>` : nada}`;
+}
+/** Lo que se le pidió a la agencia y todavía no mandó. */
+const pedidoVigente = (x) => (x.pedido_docs && !x.pedido_docs.respondido && ['pendiente', 'en_analisis', 'aprobada'].includes(x.estado) ? x.pedido_docs : null);
+/** «Pedir documentación» (22/12/2026): la agencia recibe el aviso y lo adjunta en la misma solicitud. */
+function pedirDocs(x, est) {
+  if (x.agencia_id === MOSTRADOR || !('pedido_docs' in x) || !['pendiente', 'en_analisis', 'aprobada'].includes(x.estado)) return '';
+  const P = pedidoVigente(x), id = esc(x.id);
+  if (P) {
+    return `<div class="ag-bloque bj-pedido"><span class="ag-rotulo">Documentación pedida</span>
+      <div class="ag-notas">${esc(P.texto)}</div><div class="hint">Esperando a la agencia · pedida el ${esc(fechaHora(P.momento))}</div>
+      <div class="actions"><button class="btn small" data-a="ag-pedir-quitar" data-id="${id}">Quitar el pedido</button></div></div>`;
+  }
+  return `<div class="ag-bloque"><label class="f">Pedir documentación a la agencia<textarea data-k="ag.pedidos.${id}" rows="2" maxlength="500" placeholder="Ej.: falta el recibo de sueldo de noviembre">${esc(est.pedidos?.[x.id] || '')}</textarea></label>
+    <div class="actions"><button class="btn" data-a="ag-pedir" data-id="${id}">Pedir documentación</button></div></div>`;
 }
 /** En la solicitud abierta: qué documentos llegaron después de enviarla. */
 function avisoAgregados(x) {
@@ -323,6 +338,7 @@ function solicitud(x, A, est, notas) {
     ${avisoAgregados(x)}
     ${checklist(x, est)}
     ${documentos(x, est.docs)}
+    ${pedirDocs(x, est)}
     ${pend ? `<label class="f">Nota para la agencia (opcional)<input data-k="ag.notas.${esc(x.id)}" value="${esc(notas[x.id] || '')}" maxlength="500" autocomplete="off"></label>
       <div class="actions">${x.estado === 'pendiente' ? `<button class="btn" data-a="ag-resolver" data-id="${esc(x.id)}" data-estado="en_analisis">Pasar a en análisis</button>` : ''}
         <button class="btn primary" data-a="ag-resolver" data-id="${esc(x.id)}" data-estado="aprobada">Aprobar</button>

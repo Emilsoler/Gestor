@@ -573,6 +573,13 @@ export async function leerBandeja() {
 /** Marca una solicitud como leída hasta `hasta` (la novedad que se vio en pantalla) o como no leída. */
 export const marcarSolicitudLeida = (id, leida, hasta = null) => pedir(sb.rpc('panel_solicitud_leida', { p_id: id, p_leida: leida, p_hasta: hasta }));
 
+/** Le pide documentación a la agencia (con el texto vacío, quita el pedido) y manda el aviso a su celular: {avisado, enviados} o null. */
+export async function pedirDocumentos(id, texto) {
+  await pedir(sb.rpc('panel_pedir_documentos', { p_id: id, p_texto: texto }));
+  if (!texto) return null;
+  try { return await invocarBCRA({ accion: 'avisar_pedido', id }, 'agencias'); } catch { return null; }
+}
+
 export const guardarAjustesAgencias = (fila) => pedir(sb.from('ajustes_agencias').update(fila).eq('id', 1));
 // Sin fecha de aviso a InfoAuto: desde el 18/11/2026 no hace falta (migración 0034).
 export const altaAgencia = (email, nombre, notas) =>
