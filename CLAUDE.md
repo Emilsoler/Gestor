@@ -1567,4 +1567,5 @@ panel máster → Solicitudes hay un renglón por solicitud, como un mail (`band
   `agregados_avisados` evita repetirlo). «Agregado» = `subido` posterior a `enviada`: no se guarda aparte.
 - **Tocar un aviso** de solicitud abre la bandeja (`master/sw.js`); antes abría siempre los Chats.
 - Pendiente, propuesto y no pedido todavía: botón «Pedir documentación», recordatorio diario y copia por mail.
+- Publicado el 22/12/2026: puente de `agencias` en `a8cd3e96a7aead00b130d3bb94a8f2127470010e` (para volver atrás, `3668d09e5e41a22fb82c7da25c8b0e6e998483d4`; la migración puede quedar).
 - Publicar: migración 0069, subir la app y el puente de `agencias` con el commit nuevo. Prueba: `agencias-bandeja.test.mjs` (stack y `serve.mjs`).
