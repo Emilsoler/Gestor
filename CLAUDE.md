@@ -1595,3 +1595,5 @@ Mutual si la agencia no los subió: adjuntar, arrastrar o sacar foto (`htmlPropi
   avisos y la agencia no lo ve. En «Ver documentos» dice «cargado por la Mutual». `elegirArchivos` (`leer.js`) los lee primero.
 - Publicar: migración 0071, función `mostrador` (`index.ts`, `verify_jwt: true`), puente de `leer-documentos` con el commit nuevo y subir la app.
   Volver atrás el puente: `cac7217455630ad207b4cb4e9a1700462c6ea63d`. Prueba: `panel-cargar-docs.test.mjs` (stack y `serve.mjs`).
+- **Publicado** el 23/12/2026 en `6f27a47a97a9558df7b8b3e60f918441b2ab4b92`: `mostrador` (versión 2, desde hoy también un puente de una línea) y
+  `leer-documentos` (versión 7). La migración 0071 puede quedar aunque se vuelva atrás.
