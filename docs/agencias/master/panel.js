@@ -356,44 +356,38 @@ function solicitud(x, A, est, notas) {
 // ---- Documentación del Registro del Automotor (Formulario 03 y contratos de prenda) --------------------------------------
 const OPC_EC = [['', '—'], ['soltero', 'Soltero/a'], ['casado', 'Casado/a'], ['viudo', 'Viudo/a'], ['divorciado', 'Divorciado/a']];
 // [ruta dentro de los datos, rótulo, tipo (t texto, d fecha, n número, s lista, c casilla)]
-const GEN_PRENDA = [
-  ['Datos del contrato', [['fecha', 'Fecha', 'd'], ['lugar', 'Lugar', 't'], ['cuotas', 'Cantidad de cuotas', 'n'], ['cuota', 'Valor de la cuota ($)', 'n']]],
-  ['Deudor', [['deudor.nombre', 'Apellido y nombre', 't'], ['deudor.dni', 'DNI', 't'], ['deudor.nacionalidad', 'Nacionalidad', 't'], ['deudor.nacimiento', 'Fecha de nacimiento', 'd'], ['deudor.estadoCivil', 'Estado civil', 's'], ['conyuge.nombre', 'Cónyuge (si es casado/a)', 't'],
-    ['deudor.calle', 'Calle', 't'], ['deudor.numero', 'Número', 't'], ['deudor.piso', 'Piso', 't'], ['deudor.dep', 'Depto.', 't'], ['deudor.cp', 'Código postal', 't'], ['deudor.localidad', 'Localidad', 't'], ['deudor.partido', 'Departamento', 't'], ['deudor.provincia', 'Provincia', 't']]],
-  ['Vehículo (del título del automotor)', [['vehiculo.dominio', 'Dominio', 't'], ['vehiculo.marca', 'Marca', 't'], ['vehiculo.tipo', 'Tipo', 't'], ['vehiculo.modelo', 'Modelo', 't'], ['vehiculo.marcaMotor', 'Marca del motor', 't'], ['vehiculo.motor', 'N° de motor', 't'], ['vehiculo.marcaChasis', 'Marca del chasis', 't'], ['vehiculo.chasis', 'N° de chasis', 't']]],
-];
-// Solo con la PRENDA de un deudor casado/a: lo que lleva el asentimiento conyugal y no está en los otros grupos.
-const GEN_ASENTIMIENTO = ['Asentimiento conyugal (sale junto con la PRENDA, en otro PDF)', [['asentimiento.lugar', 'Lugar del matrimonio', 't'], ['asentimiento.fecha', 'Fecha del matrimonio', 'd'], ['conyuge.dni', 'DNI del cónyuge', 't'], ['conyuge.domicilio', 'Domicilio del cónyuge', 't'], ['vehiculo.anio', 'Año del vehículo', 't']]];
+// Solo con un deudor casado/a: lo que lleva el asentimiento conyugal y no está en los otros grupos.
+const GEN_ASENTIMIENTO = ['Asentimiento conyugal (sale en otro PDF)', [['asentimiento.lugar', 'Lugar del matrimonio', 't'], ['asentimiento.fecha', 'Fecha del matrimonio', 'd']]];
 // El tercer elemento (true) deja el grupo plegado: son datos que casi siempre son los mismos y vienen ya cargados.
-const GEN_CONTRATOS = [
+const CONYUGE = 'Cónyuge: sin cónyuge sale con «-»; si el deudor es casado/a, completalo';
+const GEN = [
   ['Datos del contrato', [['fecha', 'Fecha', 'd'], ['lugar', 'Lugar', 't'], ['cuotas', 'Cantidad de cuotas', 'n'], ['cuota', 'Valor de la cuota ($)', 'n'], ['tna', 'Interés anual (TNA %)', 'n']]],
   ['Condiciones fijas (ya cargadas: tocá para cambiarlas)', [['primerVto', 'Vencimiento de la primera cuota (hoy + 37 días)', 'd'],
     ['clase', 'Prenda', 's:clase'], ['pagares', 'Pagarés', 's:pagares'], ['concepto', 'Concepto de la deuda', 't'], ['lugarPago', 'Lugar de pago', 't'], ['inspeccion', 'Derechos de inspección del acreedor', 't'], ['gravamenes', 'Gravámenes', 't'],
     ['punitorioAnual', 'Interés punitorio anual (original)', 'n'], ['punitorioMensual', 'Interés punitorio mensual (copia)', 'n'], ['basePct', '% de la deuda como base (copia)', 'n']], true],
   ['Deudor', [['deudor.nombre', 'Apellido y nombre', 't'], ['deudor.dni', 'DNI', 't'], ['deudor.nacionalidad', 'Nacionalidad', 't'], ['deudor.nacimiento', 'Fecha de nacimiento (para la edad)', 'd'], ['deudor.estadoCivil', 'Estado civil', 's'], ['deudor.profesion', 'Profesión', 't'],
-    ['deudor.calle', 'Calle', 't'], ['deudor.numero', 'Número', 't'], ['deudor.localidad', 'Localidad (ciudad)', 't']]],
+    ['deudor.calle', 'Calle', 't'], ['deudor.numero', 'Número', 't'], ['deudor.piso', 'Piso', 't'], ['deudor.dep', 'Depto.', 't'], ['deudor.cp', 'Código postal', 't'], ['deudor.localidad', 'Localidad (ciudad)', 't'], ['deudor.partido', 'Departamento', 't'], ['deudor.provincia', 'Provincia', 't']]],
   ['Domicilio constituido y dónde están los bienes (si queda vacío, se usa el domicilio del deudor)', [['domicilioLegal.calle', 'Domicilio constituido: calle', 't'], ['domicilioLegal.numero', 'Número', 't'],
     ['ubicacion.provincia', 'Bienes: provincia', 't'], ['ubicacion.departamento', 'Departamento', 't'], ['ubicacion.cuartel', 'Cuartel, distrito o pedanía', 't'], ['ubicacion.calle', 'Calle', 't'], ['ubicacion.numero', 'Número', 't']], true],
-  ['Cónyuge (copia no negociable): sin cónyuge sale con «-»; si el deudor es casado/a, completalo', [['conyuge.nombre', 'Apellido y nombre', 't'], ['conyuge.estadoCivil', 'Estado civil', 't'], ['conyuge.profesion', 'Profesión', 't'], ['conyuge.nacionalidad', 'Nacionalidad', 't'], ['conyuge.edad', 'Edad', 't'], ['conyuge.domicilio', 'Domicilio', 't'], ['conyuge.dni', 'DNI', 't']], true],
+  [CONYUGE, [['conyuge.nombre', 'Apellido y nombre', 't'], ['conyuge.estadoCivil', 'Estado civil', 't'], ['conyuge.profesion', 'Profesión', 't'], ['conyuge.nacionalidad', 'Nacionalidad', 't'], ['conyuge.edad', 'Edad', 't'], ['conyuge.domicilio', 'Domicilio', 't'], ['conyuge.dni', 'DNI', 't']], true],
   ['Vehículo (del título del automotor)', [['vehiculo.dominio', 'Dominio', 't'], ['vehiculo.marca', 'Marca', 't'], ['vehiculo.tipo', 'Tipo', 't'], ['vehiculo.modelo', 'Modelo', 't'], ['vehiculo.anio', 'Año', 't'], ['vehiculo.marcaMotor', 'Marca del motor', 't'], ['vehiculo.motor', 'N° de motor', 't'], ['vehiculo.marcaChasis', 'Marca del chasis', 't'], ['vehiculo.chasis', 'N° de chasis', 't']]],
   ['Seguro (ya cargado con «-»: tocá para cambiarlo)', [['seguro.suma', 'Suma asegurada', 't'], ['seguro.contra', 'Contra', 't'], ['seguro.compania', 'Compañía', 't'], ['seguro.calle', 'Calle', 't'], ['seguro.numero', 'Número', 't'], ['seguro.poliza', 'Póliza N°', 't'], ['seguro.venceDia', 'Vence (día y mes)', 't'], ['seguro.venceMes', 'Año', 't'], ['seguro.poder', 'Queda en poder de', 't']], true],
-  // Solicitud de ayuda económica y recibo (09/12/2026): salen con los CONTRATOS, en otro PDF. Asociado, fecha y cuotas son los de arriba.
-  ['Solicitud de ayuda económica y recibo (salen con los CONTRATOS, en otro PDF: dos hojas A4 comunes)', [['monto', 'Ayuda económica: capital ($)', 'n'],
+  // Solicitud de ayuda económica y recibo (09/12/2026): salen en otro PDF. Asociado, fecha y cuotas son los de arriba.
+  ['Solicitud de ayuda económica y recibo (salen en otro PDF, en papel común)', [['monto', 'Ayuda económica: capital ($)', 'n'],
     ['deposito.cbu', 'CBU o CVU', 't'], ['deposito.alias', 'Alias', 't'], ['deposito.banco', 'Banco', 't'], ['deposito.cta', 'N° de cuenta (CTA)', 't'], ['deposito.titular', 'Titular de la cuenta', 't']]],
-  // Hoja interna de la Mutual (09/12/2026): última hoja del PDF de los CONTRATOS. Los gastos salen del crédito; se pueden corregir.
-  ['Hoja interna de la Mutual (última hoja del PDF de los CONTRATOS): gastos de prenda', [['concesionario', 'Concesionario', 't'], ['liquidacion.sellado', 'Sellado ($)', 'n'],
+  // Hoja interna de la Mutual (09/12/2026): última hoja del PDF «Solicitud y recibo». Los gastos salen del crédito; se pueden corregir.
+  ['Hoja interna de la Mutual (última hoja del PDF «Solicitud y recibo»): gastos de prenda', [['concesionario', 'Concesionario', 't'], ['liquidacion.sellado', 'Sellado ($)', 'n'],
     ['liquidacion.arancel', 'Arancel ($)', 'n'], ['liquidacion.contratos', 'Contrato / F03 ($)', 'n'], ['liquidacion.tfb', 'TFB / Cancelación ($)', 'n'],
     ['liquidacion.envio', 'Envío ($)', 'n'], ['liquidacion.gestoria', 'Gestoría ($)', 'n'], ['liquidacion.redondeo', 'Redondeo ($)', 'n']]],
 ];
 const OPC_GEN = { clase: [['', '—'], ['fija', 'Fija'], ['flotante', 'Flotante']], pagares: [['', '—'], ['con', 'Con pagarés'], ['sin', 'Sin pagarés (el contrato)']] };
 
-/** Los dos botones de una solicitud aprobada, y debajo la pantalla de revisión del que se abrió. */
+/** El botón de una solicitud aprobada (uno solo desde el 23/12/2026, pedido de la persona) y debajo, la pantalla de revisión. */
 function htmlGenerarBloque(x, est) {
   const g = est.gen && est.gen.id === x.id ? est.gen : null;
   return `<div class="ag-gen"><b class="ag-rotulo">Documentación para el Registro del Automotor</b>
-    <div class="actions"><button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="prenda">Generar PRENDA</button>
-      <button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}" data-tipo="contratos">Generar CONTRATOS</button></div>
-    <p class="hint m0">PRENDA es el Formulario 03. CONTRATOS saca el contrato de prenda original y la copia no negociable: se imprime solo lo escrito, sobre los formularios oficiales en blanco. Al final del mismo PDF van la hoja a continuación, el anexo para salvar correcciones y la hoja interna de la Mutual (tres hojas A4 comunes), y en otro PDF la solicitud de ayuda económica con el recibo.</p>
+    <div class="actions"><button class="btn primary ag-gen-btn" data-a="ag-gen-abrir" data-id="${esc(x.id)}">Generar PRENDA</button></div>
+    <p class="hint m0">Baja todo junto, cada cosa en su PDF. Sobre los formularios oficiales en blanco: el Formulario 03 y los contratos (original y copia no negociable). En papel común (A4): la solicitud y el recibo, con la constancia de ARCA y la hoja interna (gastos, socio y CBU); la hoja a continuación con el anexo para salvar correcciones; y, si el deudor es casado/a, el asentimiento conyugal.</p>
     ${g ? htmlGenerar(g) : ''}</div>`;
 }
 
@@ -406,9 +400,9 @@ function campoGen(g, [ruta, rotulo, tipo]) {
 
 /** Pantalla de revisión: todo lo que va a salir impreso, editable, con la lista de lo que falta. */
 export function htmlGenerar(g) {
-  const casado = g.tipo === 'prenda' && g.p.deudor?.estadoCivil === 'casado';
-  const grupos = g.tipo !== 'prenda' ? GEN_CONTRATOS : casado ? [...GEN_PRENDA, GEN_ASENTIMIENTO] : GEN_PRENDA;
-  return `<div class="ag-gen-panel"><div class="card-cab"><h4>${g.tipo === 'prenda' ? 'Formulario 03 (PRENDA)' : 'Contrato de prenda y copia no negociable'}</h4><button class="btn small" data-a="ag-gen-cerrar">Cerrar</button></div>
+  // Casado/a: el cónyuge va desplegado y, al lado, lo del asentimiento.
+  const grupos = g.p.deudor?.estadoCivil !== 'casado' ? GEN : GEN.flatMap((x) => (x[0] === CONYUGE ? [[x[0], x[1]], GEN_ASENTIMIENTO] : [x]));
+  return `<div class="ag-gen-panel"><div class="card-cab"><h4>Prenda: Formulario 03, contratos y hojas que los acompañan</h4><button class="btn small" data-a="ag-gen-cerrar">Cerrar</button></div>
     <p class="hint">Revisá los datos. Lo que dejes vacío sale en blanco, para completar a mano. Lo que no está en la solicitud (dominio, motor, chasis…) se lee del título del automotor.</p>
     ${htmlLectura(g)}
     ${grupos.map(([t, cs, plegado]) => plegado
@@ -421,14 +415,15 @@ export function htmlGenerar(g) {
       <p class="hint m0">Sirve para corregir lo que tu impresora corre el papel. Se recuerda en este dispositivo.</p>
       <div class="actions"><button class="btn" data-a="ag-gen-prueba">Imprimir hoja de prueba</button></div>
       <p class="hint m0">Baja un PDF con tres hojas (Formulario 03, contrato y copia), cada una del tamaño del formulario, con cruces a 12 mm de los bordes y reglas de 100 y 200 mm. Imprimila al 100 %, sin «ajustar a la página», y medí con una regla.</p></fieldset>
-    <div class="actions"><button class="btn primary" data-a="ag-gen-pdf" data-id="${esc(g.id)}">${casado ? 'Descargar PRENDA y asentimiento' : g.tipo === 'prenda' ? 'Descargar PDF para imprimir' : 'Descargar CONTRATOS y recibo'}</button>
+    <div class="actions"><button class="btn primary" data-a="ag-gen-pdf" data-id="${esc(g.id)}">Descargar todos los PDF</button>
     </div></div>`;
 }
 
 /** Los archivos que carga la Mutual por si la agencia no los subió (23/12/2026): quedan elegidos hasta tocar «Leer», que los guarda. */
 export const GRUPOS_MUTUAL = [['titulo', 'Título del auto'], ['dni', 'DNI (frente y dorso)']];
+const propiosDe = (g) => g.propios || { titulo: [], dni: [], preparando: 0, error: '', guardados: 0 };
 function htmlPropios(g) {
-  const P = g.propios, fijo = g.leyendo ? ' disabled' : '';
+  const P = propiosDe(g), fijo = g.leyendo ? ' disabled' : '';
   const caja = ([k, t]) => `<div class="dir-canasta" data-gencanasta="${k}"><b>${esc(t)}</b>
     <p class="hint m0">Arrastrá acá el PDF o la foto JPG.</p>
     <div class="actions">
@@ -447,9 +442,9 @@ function htmlPropios(g) {
 export function htmlLectura(g) {
   const l = g.lectura;
   const lista = (xs) => `<ul class="m0">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  const nuevos = GRUPOS_MUTUAL.reduce((n, [k]) => n + g.propios[k].length, 0);
+  const nuevos = GRUPOS_MUTUAL.reduce((n, [k]) => n + propiosDe(g)[k].length, 0);
   return `<div class="ag-gen-leer">${htmlPropios(g)}
-    <div class="actions"><button class="btn${nuevos ? ' primary' : ''}" data-a="ag-gen-leer" data-id="${esc(g.id)}"${g.leyendo || g.propios.preparando ? ' disabled' : ''}>${g.leyendo ? esc(g.progreso || 'Leyendo los documentos…') : l && !nuevos ? 'Leer de nuevo los documentos' : 'Leer título y DNI de los documentos'}</button></div>
+    <div class="actions"><button class="btn${nuevos ? ' primary' : ''}" data-a="ag-gen-leer" data-id="${esc(g.id)}"${g.leyendo || propiosDe(g).preparando ? ' disabled' : ''}>${g.leyendo ? esc(g.progreso || 'Leyendo los documentos…') : l && !nuevos ? 'Leer de nuevo los documentos' : 'Leer título y DNI de los documentos'}</button></div>
     <p class="hint m0">Lee el título del automotor y el DNI, los que subió la agencia y los que cargues acá (que quedan guardados en la solicitud), y completa lo que esté vacío. Es una ayuda: revisá cada dato contra el original antes de imprimir.</p>
     ${g.lecturaError ? `<p class="aviso-chico" role="alert">${esc(g.lecturaError)}</p>` : ''}
     ${l ? `<div class="ag-gen-leido" role="status">
@@ -460,19 +455,20 @@ export function htmlLectura(g) {
 }
 
 export function htmlFaltanGen(g) {
-  const f = faltanFormularios({ ...conDomicilioDelDeudor(g.p), vencimientos: g.p.vencimientos || textoVencimientos(g.p) }, { soloF03: g.tipo === 'prenda' });
-  const a = g.tipo === 'prenda' && g.p.deudor?.estadoCivil === 'casado' ? faltanAsentimiento(g.p) : [];
-  const r = g.tipo === 'prenda' ? [] : faltanRecibo(g.p);
-  const fh = g.tipo === 'prenda' ? [] : faltanFirmantes(g.firmantes);
+  const p = { ...conDomicilioDelDeudor(g.p), vencimientos: g.p.vencimientos || textoVencimientos(g.p) };
+  const f = [...new Set([...faltanFormularios(p, { soloF03: true }), ...faltanFormularios(p)])];
+  const a = g.p.deudor?.estadoCivil === 'casado' ? faltanAsentimiento(g.p) : [];
+  const r = faltanRecibo(g.p);
+  const fh = faltanFirmantes(g.firmantes);
   const aviso = (t, xs) => (xs.length ? `<p class="aviso-chico" role="status"><b>${t}:</b> ${esc(xs.join(', '))}.</p>` : '');
   const total = montoDelContrato(g.p);
   const monto = total ? `<p class="m0" role="status">Monto que sale impreso (cuotas × valor de la cuota): <b>$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>` : '';
   // Hoja interna: total de gastos, sobre (sellado, arancel y gestoría) y caja (el resto); si recalculados no dan la cuota, se avisa.
   const li = g.p.liquidacion || {}, ci = cuentasInternas(li), $ = (n) => `$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const interna = g.tipo === 'prenda' ? '' : `<p class="m0" role="status">Hoja interna: gastos de prenda <b>${$(ci.total)}</b> · sobre <b>${$(ci.sobre)}</b> · caja Coty <b>${$(ci.caja)}</b></p>`
+  const interna = `<p class="m0" role="status">Hoja interna: gastos de prenda <b>${$(ci.total)}</b> · sobre <b>${$(ci.sobre)}</b> · caja Coty <b>${$(ci.caja)}</b></p>`
     + (li.coincide === false ? '<p class="aviso-chico" role="status"><b>Revisá los gastos de la hoja interna:</b> salen de los parámetros de hoy y así no dan la cuota aprobada (pudieron cambiar desde que se otorgó el crédito).</p>' : '');
   // El banco sale del CBU (lista de bancos del BCRA) cuando la agencia no lo escribió: se avisa para revisarlo.
-  const banco = g.tipo !== 'prenda' && g.bancoPuesto && g.p.deposito?.banco ? '<p class="hint m0">El banco del recibo salió de las tres primeras cifras del CBU (lista de bancos del BCRA). Revisalo.</p>' : '';
+  const banco = g.bancoPuesto && g.p.deposito?.banco ? '<p class="hint m0">El banco del recibo salió de las tres primeras cifras del CBU (lista de bancos del BCRA). Revisalo.</p>' : '';
   return monto + interna + banco + (f.length || a.length || r.length || fh.length ? aviso('Va a salir en blanco', f) + aviso('En el asentimiento va a salir en blanco', a) + aviso('En la solicitud y el recibo va a salir en blanco', r)
     + aviso('En las firmas de las dos hojas comunes del contrato va a salir en blanco (se cargan en Parámetros)', fh) : '<p class="hint m0">No falta ningún dato.</p>');
 }

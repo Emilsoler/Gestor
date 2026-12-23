@@ -61,15 +61,12 @@ test('el PDF tiene dos hojas A4, también con datos largos o vacíos', async () 
   assert.equal((await PDFDocument.load(await armarRecibo(datosDeSolicitud({}, '')))).getPageCount(), 2);
 });
 
-test('la revisión de los CONTRATOS muestra los datos del recibo; la de la PRENDA no', () => {
+test('la revisión muestra los datos del recibo y un solo botón de descarga', () => {
   const p = datosDeSolicitud(sol, '2026-12-09');
-  const contratos = htmlGenerar({ id: 'x', tipo: 'contratos', p });
+  const contratos = htmlGenerar({ id: 'x', p });
   assert.ok(!contratos.includes('nroSolicitud'));
   for (const k of ['monto', 'deposito.cbu', 'deposito.alias', 'deposito.banco', 'deposito.cta', 'deposito.titular']) assert.ok(contratos.includes(`data-k="ag.gen.p.${k}"`), k);
-  assert.match(contratos, /Descargar CONTRATOS y recibo/);
-  assert.match(htmlFaltanGen({ id: 'x', tipo: 'contratos', p }), /En la solicitud y el recibo va a salir en blanco:<\/b> banco/);
-  assert.match(htmlFaltanGen({ id: 'x', tipo: 'contratos', p: { ...p, deposito: { ...p.deposito, banco: 'BANCO' } }, bancoPuesto: true }), /tres primeras cifras del CBU/);
-  const prenda = htmlGenerar({ id: 'x', tipo: 'prenda', p });
-  assert.ok(!prenda.includes('ag.gen.p.deposito.'));
-  assert.doesNotMatch(htmlFaltanGen({ id: 'x', tipo: 'prenda', p }), /recibo/);
+  assert.match(contratos, /Descargar todos los PDF/);
+  assert.match(htmlFaltanGen({ id: 'x', p }), /En la solicitud y el recibo va a salir en blanco:<\/b> banco/);
+  assert.match(htmlFaltanGen({ id: 'x', p: { ...p, deposito: { ...p.deposito, banco: 'BANCO' } }, bancoPuesto: true }), /tres primeras cifras del CBU/);
 });

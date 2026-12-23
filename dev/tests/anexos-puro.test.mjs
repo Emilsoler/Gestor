@@ -53,9 +53,8 @@ test('Parámetros: las firmas se editan solo si la base ya tiene la columna', ()
     certifican: [{ nombre: 'Beto Uno', dni: '22.333.444' }, { nombre: 'Otra Persona', dni: '33.444.555' }] });
 });
 
-test('la revisión de los CONTRATOS avisa si faltan las firmas; la de la PRENDA no', () => {
+test('la revisión avisa si faltan las firmas', () => {
   const p = datos();
-  assert.match(htmlFaltanGen({ id: 'x', tipo: 'contratos', p }), /firmas de las dos hojas comunes/);
-  assert.doesNotMatch(htmlFaltanGen({ id: 'x', tipo: 'contratos', p, firmantes: FIRMANTES }), /firmas de las dos hojas comunes/);
-  assert.doesNotMatch(htmlFaltanGen({ id: 'x', tipo: 'prenda', p }), /firmas/);
+  assert.match(htmlFaltanGen({ id: 'x', p }), /firmas de las dos hojas comunes/);
+  assert.doesNotMatch(htmlFaltanGen({ id: 'x', p, firmantes: FIRMANTES }), /firmas de las dos hojas comunes/);
 });

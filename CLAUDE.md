@@ -1597,3 +1597,12 @@ Mutual si la agencia no los subió: adjuntar, arrastrar o sacar foto (`htmlPropi
   Volver atrás el puente: `cac7217455630ad207b4cb4e9a1700462c6ea63d`. Prueba: `panel-cargar-docs.test.mjs` (stack y `serve.mjs`).
 - **Publicado** el 23/12/2026 en `6f27a47a97a9558df7b8b3e60f918441b2ab4b92`: `mostrador` (versión 2, desde hoy también un puente de una línea) y
   `leer-documentos` (versión 7). La migración 0071 puede quedar aunque se vuelva atrás.
+
+### Un solo botón «Generar PRENDA», cada cosa en su PDF (23/12/2026, pedido de la persona)
+
+**Reemplaza lo que digan las notas anteriores sobre los dos botones (PRENDA y CONTRATOS), sus dos pantallas de revisión y qué hojas van «al final del
+PDF de los CONTRATOS».** Una solicitud aprobada tiene un solo botón, una sola pantalla de revisión (`GEN` en `master/panel.js`) y una sola descarga
+(`generarFormularios`), igual que Prenda directa: 1) «Formulario 03»; 2) «Contratos de prenda», solo los formularios oficiales; 3) «Solicitud y recibo»:
+solicitud, recibo, constancia de ARCA de la Mutual y hoja interna (gastos, socio y CBU); 4) «Hoja a continuacion y anexo»; 5) si el deudor es casado/a,
+«Asentimiento conyugal». Del 3 al 5, en papel común (3 y 4: `master/acompanan.js`). No volver a separar los botones sin que lo pida.
+Pruebas: `acompanan-puro.test.mjs` (sin stack) y `panel-cargar-docs.test.mjs`. Publicar: solo subir la app.

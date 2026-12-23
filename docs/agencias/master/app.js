@@ -9,17 +9,18 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { GRUPOS_MUTUAL, MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261223a';
+import { GRUPOS_MUTUAL, MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261223b';
 import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261218a';
-import { htmlDirecta, nuevaDirecta, controlDirecta, prepararArchivo, MAX_POR_GRUPO } from './directa.js?v=20261218a';
+import { htmlDirecta, nuevaDirecta, controlDirecta, prepararArchivo, MAX_POR_GRUPO } from './directa.js?v=20261223b';
 import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
 import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261218a';
 import { imprimir } from '../hoja.js?v=20261218a';
 import { datosDeSolicitud, textoVencimientos, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261218a';
 import { armarAsentimiento } from './asentimiento.js?v=20261218a';
-import { armarRecibo, bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261218a';
-import { agregarHojas, agregarConstancia, cargarConstancia, VIGENCIA_CONSTANCIA } from './anexos.js?v=20261218a';
-import { agregarHojaInterna, liquidacionDe } from './interna.js?v=20261218a';
+import { bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261218a';
+import { cargarConstancia, VIGENCIA_CONSTANCIA } from './anexos.js?v=20261223b';
+import { armarAcompanan } from './acompanan.js?v=20261223b';
+import { liquidacionDe } from './interna.js?v=20261218a';
 import { calcularTablero } from './tablero.js?v=20261218a';
 import { esc, hoy, cuantos } from '../../cobranzas/textos.js';
 // Aparte, para que un navegador con la copia anterior de datos.js (no lleva versión) abra igual el panel, sin la bandeja.
@@ -461,8 +462,7 @@ async function pdfDeSolicitud(id) {
 
 // ---- Documentación del Registro del Automotor: Formulario 03 y contratos de prenda (solo los datos, sobre papel oficial) ----
 const AJUSTE_PRENDA = 'cb.prendaAjuste';
-// PRENDA y CONTRATOS comparten los datos de cada solicitud (pedido de la persona, 28/11/2026): lo que se completa en una
-// pantalla ya está en la otra. Lo del vehículo queda además guardado en este dispositivo (se borra al cerrar sesión o al
+// Lo que se completa de cada solicitud se conserva al cerrar y volver a abrir la revisión. Lo del vehículo queda además guardado en este dispositivo (se borra al cerrar sesión o al
 // eliminar la solicitud); el resto, mientras el panel siga abierto.
 const cargados = new Map(); // id → { p, lectura, propios }
 const VEHICULO = 'cb.prendaVehiculo.';
@@ -472,10 +472,10 @@ function olvidarCargados(id) {
   if (id) cargados.delete(id); else cargados.clear();
   try { for (const k of Object.keys(localStorage)) if (k.startsWith(VEHICULO) && (!id || k === VEHICULO + id)) localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
 }
-function abrirGenerar(id, tipo) {
+function abrirGenerar(id) {
   const sol = S.ag.datos?.solicitudes.find((x) => x.id === id);
   if (!sol) return;
-  if (S.ag.gen && S.ag.gen.id === id && S.ag.gen.tipo === tipo) { S.ag.gen = null; render(); return; }
+  if (S.ag.gen && S.ag.gen.id === id) { S.ag.gen = null; render(); return; }
   let aj = {}; try { aj = JSON.parse(localStorage.getItem(AJUSTE_PRENDA) || '{}'); } catch { /* sin almacenamiento */ }
   let C = cargados.get(id);
   if (!C) {
@@ -485,10 +485,10 @@ function abrirGenerar(id, tipo) {
     C.p.liquidacion = liquidacionDe(sol, S.ag.datos?.ajustes);
     cargados.set(id, C);
   }
-  S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, propios: C.propios, bancoPuesto: C.bancoPuesto, firmantes: S.ag.datos?.ajustes?.firmantes, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
+  S.ag.gen = { id, p: C.p, lectura: C.lectura, propios: C.propios, bancoPuesto: C.bancoPuesto, firmantes: S.ag.datos?.ajustes?.firmantes, dx: aj.dx ?? '', dy: aj.dy ?? '' };
   render();
   document.querySelector('.ag-gen-panel')?.scrollIntoView({ block: 'nearest' });
-  if (tipo === 'contratos') completarBanco(id);
+  completarBanco(id);
 }
 /**
  * El banco del recibo, por el CBU: sus tres primeras cifras son el número del banco en el BCRA, y la lista de bancos es la
@@ -570,32 +570,27 @@ function datosListos(g) {
   if (p.fecha) p.fecha = String(p.fecha);
   return p;
 }
+/** Un solo botón baja todo, cada cosa en su PDF (pedido de la persona, 23/12/2026). */
 async function generarFormularios() {
   const g = S.ag.gen; if (!g) return;
-  const cuales = g.tipo === 'prenda' ? ['f03'] : g.sinOriginal && !g.sinCopia ? ['b'] : g.sinCopia && !g.sinOriginal ? ['a'] : ['a', 'b'];
   try {
     localStorage.setItem(AJUSTE_PRENDA, JSON.stringify({ dx: g.dx, dy: g.dy }));
   } catch { /* sin almacenamiento */ }
   try {
-    let { bytes } = await armarFormularios(datosListos(g), { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), cuales, firmantes: S.ag.datos?.ajustes?.firmantes });
-    // Los CONTRATOS llevan al final, en el mismo PDF, la hoja a continuación y el anexo para salvar correcciones (09/12/2026).
-    if (g.tipo !== 'prenda') bytes = await agregarHojaInterna(await agregarHojas(bytes, datosListos(g), S.ag.datos?.ajustes?.firmantes), datosListos(g));
-    if (g.tipo !== 'prenda') {
-      bytes = await agregarConstancia(bytes, await cargarConstancia());
-      if (hoy() > VIGENCIA_CONSTANCIA) toast('Ojo: la constancia de ARCA que va en el PDF venció el ' + VIGENCIA_CONSTANCIA.split('-').reverse().join('/') + '. Pedime que la cambie por la nueva.');
-    }
-    const nombre = String(g.p.deudor?.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim();
-    const etiqueta = g.tipo === 'prenda' ? 'Formulario 03' : cuales.length === 2 ? 'Contratos de prenda' : cuales[0] === 'a' ? 'Contrato de prenda' : 'Contrato de prenda copia no negociable';
-    const dia = hoy().slice(2).replace(/-/g, ''), archivo = `${dia} - ${etiqueta} - ${nombre}.pdf`;
-    const otro = (bytes2, titulo) => ({ blob: new Blob([bytes2], { type: 'application/pdf' }), archivo: `${dia} - ${titulo} - ${nombre}.pdf` });
-    // Deudor casado/a: con la PRENDA sale también el asentimiento conyugal, en un PDF aparte porque va en papel común.
-    // Con los CONTRATOS, la solicitud de ayuda económica y el recibo (09/12/2026), también en papel común.
-    const otros = g.tipo === 'prenda' ? (g.p.deudor?.estadoCivil === 'casado' ? [otro(await armarAsentimiento(datosListos(g), S.ag.datos?.ajustes?.firmantes), 'Asentimiento conyugal')] : [])
-      : [otro(await armarRecibo(datosListos(g)), 'Solicitud y recibo')];
-    if (!(await entregar(new Blob([bytes], { type: 'application/pdf' }), archivo, otros))) return;
-    toast(g.tipo !== 'prenda' ? `Listos dos PDF: ${cuales.length === 2 ? 'los contratos (van' : 'el contrato (va'} sobre los formularios oficiales en blanco, y las tres últimas hojas en papel común) y la solicitud de ayuda económica con el recibo (dos hojas A4 comunes).`
-      : otros.length ? `Listos dos PDF: el Formulario 03 (va sobre el formulario oficial en blanco) y el asentimiento conyugal (papel común).` : `PDF listo: ${archivo}. Imprimilo sobre los formularios oficiales en blanco.`);
-  } catch (e) { console.error(e); toast('No se pudo armar el PDF'); }
+    const firmantes = S.ag.datos?.ajustes?.firmantes, oficial = { dx: mm(g.dx), dy: mm(g.dy), hoy: hoy(), firmantes };
+    const nombre = String(g.p.deudor?.nombre || 'deudor').replace(/[\\/:*?"<>|]+/g, ' ').trim(), dia = hoy().slice(2).replace(/-/g, '');
+    const pdf = (bytes, etiqueta) => ({ blob: new Blob([bytes], { type: 'application/pdf' }), archivo: `${dia} - ${etiqueta} - ${nombre}.pdf` });
+    const casado = g.p.deudor?.estadoCivil === 'casado';
+    const [primero, ...otros] = [
+      pdf((await armarFormularios(datosListos(g), { ...oficial, cuales: ['f03'] })).bytes, 'Formulario 03'),
+      pdf((await armarFormularios(datosListos(g), { ...oficial, cuales: ['a', 'b'] })).bytes, 'Contratos de prenda'),
+      ...(await armarAcompanan(datosListos(g), firmantes, await cargarConstancia())).map((x) => pdf(x.bytes, x.etiqueta)),
+      ...(casado ? [pdf(await armarAsentimiento(datosListos(g), firmantes), 'Asentimiento conyugal')] : []),
+    ];
+    if (!(await entregar(primero.blob, primero.archivo, otros))) return;
+    const vencida = hoy() > VIGENCIA_CONSTANCIA ? ` Ojo: la constancia de ARCA venció el ${VIGENCIA_CONSTANCIA.split('-').reverse().join('/')}; pedime que la cambie por la nueva.` : '';
+    toast(`Listos ${casado ? 'cinco' : 'cuatro'} PDF. El Formulario 03 y los contratos van sobre los formularios oficiales en blanco; el resto, en papel común.${vencida}`);
+  } catch (e) { console.error(e); toast('No se pudieron armar los PDF'); }
 }
 
 // Hoja de prueba (21/12/2026): siempre sin corrimiento, para medir lo que corre la impresora y recién después cargar el ajuste.
@@ -717,7 +712,7 @@ async function accionAgencias(act, b) {
     render(); return;
   }
   if (act === 'ag-pdf') { await pdfDeSolicitud(id); return; }
-  if (act === 'ag-gen-abrir') { await abrirGenerar(id, b.dataset.tipo); return; }
+  if (act === 'ag-gen-abrir') { await abrirGenerar(id); return; }
   if (act === 'ag-gen-cerrar') { G.gen = null; render(); return; }
   if (act === 'ag-gen-quitar') { if (G.gen && !G.gen.leyendo) { G.gen.propios[b.dataset.g]?.splice(Number(b.dataset.i), 1); render(); } return; }
   if (act === 'ag-gen-leer') { await leerDocumentosGen(); return; }
@@ -856,7 +851,7 @@ const directa = controlDirecta({
   entregar, limpiar: () => { S.ag.dir = nuevaDirecta(); render(); window.scrollTo({ top: 0 }); },
   guardado: () => cargarAgencias(),
 });
-// Los recuadros de «Prenda directa» y los del título y el DNI al generar la PRENDA o los CONTRATOS.
+// Los recuadros de «Prenda directa» y los del título y el DNI al generar la PRENDA.
 const canastaDirecta = (e) => e.target.closest?.('[data-dircanasta], [data-gencanasta]');
 document.addEventListener('dragover', (e) => { const c = canastaDirecta(e); if (c) { e.preventDefault(); c.classList.add('encima'); } });
 document.addEventListener('dragleave', (e) => { canastaDirecta(e)?.classList.remove('encima'); });

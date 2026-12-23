@@ -61,11 +61,10 @@ test('la hoja va al final del PDF de los contratos, en A4, también con datos va
 
 test('la revisión de los CONTRATOS muestra los gastos, el sobre y la caja, y avisa si no dan la cuota', () => {
   const p = datosDeSolicitud(sol, '2026-12-09'); p.liquidacion = liquidacionDe(sol, AJ);
-  const h = htmlGenerar({ id: 'x', tipo: 'contratos', p });
+  const h = htmlGenerar({ id: 'x', p });
   for (const k of ['concesionario', 'liquidacion.sellado', 'liquidacion.tfb', 'liquidacion.gestoria', 'liquidacion.redondeo']) assert.ok(h.includes(`data-k="ag.gen.p.${k}"`), k);
-  assert.match(htmlFaltanGen({ id: 'x', tipo: 'contratos', p }), /sobre <b>\$ 70\.076,00<\/b> · caja Coty <b>\$ 20\.924,00<\/b>/);
-  assert.doesNotMatch(htmlFaltanGen({ id: 'x', tipo: 'contratos', p }), /Revisá los gastos/);
+  assert.match(htmlFaltanGen({ id: 'x', p }), /sobre <b>\$ 70\.076,00<\/b> · caja Coty <b>\$ 20\.924,00<\/b>/);
+  assert.doesNotMatch(htmlFaltanGen({ id: 'x', p }), /Revisá los gastos/);
   p.liquidacion = liquidacionDe({ ...sol, cuota: 400000 }, AJ);
-  assert.match(htmlFaltanGen({ id: 'x', tipo: 'contratos', p }), /Revisá los gastos de la hoja interna/);
-  assert.doesNotMatch(htmlFaltanGen({ id: 'x', tipo: 'prenda', p }), /Hoja interna/);
+  assert.match(htmlFaltanGen({ id: 'x', p }), /Revisá los gastos de la hoja interna/);
 });

@@ -70,12 +70,12 @@ for (const [nombre, viewport] of [['pc', { width: 1280, height: 900 }], ['celula
   test(`de punta a punta: cargar, leer y completar (${nombre})`, async () => {
     sql('delete from public.solicitudes_credito'); pedidos.length = 0;
     const id = nueva(); assert.equal(await agregar(id), 200);
-    const c = await browser.newContext({ locale: 'es-AR', timezoneId: 'America/Argentina/Cordoba', viewport });
-    const p = await c.newPage(), errores = []; p.on('pageerror', (e) => errores.push(e.message));
+    const c = await browser.newContext({ locale: 'es-AR', timezoneId: 'America/Argentina/Cordoba', viewport, acceptDownloads: true });
+    const p = await c.newPage(), errores = [], bajadas = []; p.on('download', (d) => bajadas.push(d)); p.on('pageerror', (e) => errores.push(e.message));
     await p.goto(BASE + 'agencias/master/');
     await p.fill('#i_email', 'emi@test.local'); await p.fill('#i_clave', CLAVE); await p.click('#fIngreso button[type=submit]');
     await p.click('[data-tab="solicitudes"]'); await p.click('[data-carpeta="aprobadas"]'); await p.click(`.bj-fila[data-id="${id}"]`);
-    await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
+    await p.click('[data-a="ag-gen-abrir"]');
     await p.waitForSelector('[data-gencanasta="titulo"]');
     const dt = await p.evaluateHandle((b) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), (x) => x.charCodeAt(0))], 'titulo.pdf', { type: 'application/pdf' })); return d; }, PDF.toString('base64'));
     await p.dispatchEvent('[data-gencanasta="titulo"]', 'drop', { dataTransfer: dt });
@@ -85,8 +85,8 @@ for (const [nombre, viewport] of [['pc', { width: 1280, height: 900 }], ['celula
     await p.waitForFunction(() => document.querySelectorAll('[data-gencanasta="dni"] li').length === 2);
     await p.click('[data-gencanasta="dni"] li:nth-child(2) button');
     await p.waitForFunction(() => document.querySelectorAll('[data-gencanasta="dni"] li').length === 1);
-    // Pasar a CONTRATOS no pierde lo elegido.
-    await p.click('[data-a="ag-gen-abrir"][data-tipo="contratos"]');
+    // Cerrar y volver a abrir no pierde lo elegido.
+    await p.click('[data-a="ag-gen-cerrar"]'); await p.click('[data-a="ag-gen-abrir"]');
     assert.equal(await p.locator('.dir-archivos li').count(), 2);
     assert.equal(sql(`select jsonb_array_length(archivos) from public.solicitudes_credito where id = '${id}'`), '1', 'hasta «Leer» no se guarda nada');
     await p.fill('[data-k="ag.gen.p.vehiculo.marca"]', 'ESCRITA A MANO');
@@ -108,6 +108,14 @@ for (const [nombre, viewport] of [['pc', { width: 1280, height: 900 }], ['celula
     await p.locator('.ag-gen-leer').screenshot({ path: `/tmp/leido-${nombre}.png` });
     await p.click('[data-a="ag-docs"]'); await p.waitForSelector('.ag-docs');
     assert.equal(((await p.innerText('.ag-docs')).match(/cargado por la Mutual/g) || []).length, 2);
+    // Un solo botón baja todo, cada cosa en su PDF; casado/a suma el asentimiento.
+    await p.selectOption('[data-k="ag.gen.p.deudor.estadoCivil"]', 'casado'); await p.waitForSelector('[data-k="ag.gen.p.asentimiento.lugar"]');
+    assert.equal(await p.locator('[data-k="ag.gen.p.conyuge.nombre"]').count(), 1);
+    await p.locator('.ag-gen').screenshot({ path: `/tmp/unboton-${nombre}.png` });
+    await p.click('[data-a="ag-gen-pdf"]');
+    for (let i = 0; i < 50 && bajadas.length < 5; i++) await p.waitForTimeout(200);
+    assert.deepEqual(bajadas.map((d) => d.suggestedFilename().replace(/^\d{6} - /, '')).sort(), ['Asentimiento conyugal - PEREZ JUAN.pdf', 'Contratos de prenda - PEREZ JUAN.pdf', 'Formulario 03 - PEREZ JUAN.pdf', 'Hoja a continuacion y anexo - PEREZ JUAN.pdf', 'Solicitud y recibo - PEREZ JUAN.pdf']);
+    if (process.env.GUARDAR_PDF && nombre === 'pc') for (const d of bajadas) await d.saveAs(`${process.env.GUARDAR_PDF}/${d.suggestedFilename()}`);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sin desborde lateral');
     assert.deepEqual(errores, []);
     await c.close();

@@ -173,26 +173,24 @@ for (const [nombre, viewport] of [['celular', { width: 390, height: 800 }], ['pc
     assert.equal(await p.locator('#pasoDatos').count(), 0);
     await p.click('[data-tab="solicitudes"]'); await p.click('[data-carpeta="aprobadas"]'); await p.click('.bj-fila >> nth=0');
     // De ahí salen la prenda y los contratos.
-    await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
+    await p.click('[data-a="ag-gen-abrir"]');
     await p.waitForSelector('.ag-gen-panel');
     const [bajada] = await Promise.all([
       viewport.width > 720 ? p.waitForEvent('download') : Promise.resolve(null),
       viewport.width > 720 ? p.click('[data-a="ag-gen-pdf"]') : Promise.resolve(),
     ]);
     if (bajada) assert.match(bajada.suggestedFilename(), /\.pdf$|download/);
-    // Lo cargado del vehículo en PRENDA aparece en CONTRATOS y al revés.
+    // Un solo botón; lo cargado se conserva al cerrar y volver a abrir.
+    assert.equal(await p.locator('.ag-gen-btn').count(), 1);
     await p.fill('[data-k="ag.gen.p.vehiculo.dominio"]', 'AB123CD');
-    await p.click('[data-a="ag-gen-abrir"][data-tipo="contratos"]');
+    await p.click('[data-a="ag-gen-cerrar"]'); await p.click('[data-a="ag-gen-abrir"]');
     await p.waitForSelector('[data-k="ag.gen.p.cuotas"]');
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.dominio"]'), 'AB123CD');
     await p.fill('[data-k="ag.gen.p.vehiculo.motor"]', 'MOTOR123');
-    await p.click('[data-a="ag-gen-abrir"][data-tipo="prenda"]');
-    await p.waitForFunction(() => !document.querySelector('[data-k="ag.gen.p.tna"]'));
-    assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.motor"]'), 'MOTOR123');
     assert.doesNotMatch(await texto(), /Asociado a la Mutual|nupcias.*°|Nupcias \(/i);
     // Y sigue ahí después de volver a abrir el panel.
     await p.reload(); await p.click('[data-carpeta="aprobadas"]'); await p.click('.bj-fila >> nth=0'); await p.waitForSelector('.ag-sol');
-    await p.click('[data-a="ag-gen-abrir"][data-tipo="contratos"]');
+    await p.click('[data-a="ag-gen-abrir"]');
     await p.waitForSelector('.ag-gen-panel');
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.dominio"]'), 'AB123CD');
     assert.equal(await p.inputValue('[data-k="ag.gen.p.vehiculo.motor"]'), 'MOTOR123');

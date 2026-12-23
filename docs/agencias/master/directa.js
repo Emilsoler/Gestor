@@ -12,9 +12,9 @@ import { completarCP, completarProvincia, completarDepto } from '../cp.js?v=2026
 import { GASTOS_MUTUAL, gastosDe, tasaHabitual } from './mostrador.js?v=20261218a';
 import { datosDeSolicitud, armarFormularios, conDomicilioDelDeudor, textoVencimientos, faltanFormularios, mismoNombre } from './prendaforms.js?v=20261218a';
 import { armarAsentimiento, faltanAsentimiento } from './asentimiento.js?v=20261218a';
-import { armarRecibo } from './recibo.js?v=20261218a';
-import { agregarHojas, agregarConstancia, cargarConstancia } from './anexos.js?v=20261218a';
-import { agregarHojaInterna, liquidacionDe, desgloseGastos } from './interna.js?v=20261218a';
+import { cargarConstancia } from './anexos.js?v=20261223b';
+import { armarAcompanan } from './acompanan.js?v=20261223b';
+import { liquidacionDe, desgloseGastos } from './interna.js?v=20261218a';
 
 export const MAX_POR_GRUPO = 4; // archivos del título y del DNI
 const MAX_JUNTOS = 14 * 1024 * 1024; // lo que acepta la lectura (leer.js)
@@ -275,14 +275,14 @@ function htmlListo(D) {
     ${D.error ? `<p class="aviso-chico" role="alert">${esc(D.error)}</p>` : ''}
     <div class="actions">${xs.map((x, i) => `<button class="btn" data-a="dr-bajar" data-i="${i}">⬇ ${esc(x.etiqueta)}</button>`).join('')}</div>
     ${xs.length ? '<div class="actions"><button class="btn primary" data-a="dr-bajar-todo">Descargar todos</button></div>' : D.guardado ? '<div class="actions"><button class="btn primary" data-a="dr-armar">Generar los PDF otra vez</button></div>' : ''}
-    <p class="hint m0">El Formulario 03 y los contratos van sobre los formularios oficiales en blanco, al 100 %. Las tres últimas hojas del PDF de los contratos, la solicitud con el recibo y el asentimiento van en papel común (A4).</p>
+    <p class="hint m0">El Formulario 03 y los contratos van sobre los formularios oficiales en blanco, al 100 %. La solicitud y el recibo (con la constancia de ARCA y la hoja interna), la hoja a continuación con el anexo y el asentimiento van en papel común (A4).</p>
     <div class="actions"><button class="btn" data-a="dr-limpiar">Cargar otro</button></div></section>`;
 }
 
 export const htmlDirecta = (D, ajustes, circulo) => (D.paso === 'previa' ? htmlPrevia(D, circulo) : D.paso === 'listo' ? htmlListo(D) : htmlCargar(D, ajustes || {}));
 
 // ───────────────────────── Acciones ─────────────────────────
-/** Los PDF del crédito: el Formulario 03, los dos contratos (con sus dos hojas comunes al final), la solicitud con el recibo y, si el deudor es casado/a, el asentimiento. */
+/** Los PDF del crédito: el Formulario 03, los dos contratos, los dos PDF en papel común que los acompañan (acompanan.js) y, si el deudor es casado/a, el asentimiento. */
 export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy(), ajustes = {}) {
   const p = datosImpresion(sol, tna, dia);
   // Venta de la Mutual: «Mutual Bell» como concesionario; los gastos son los de la simulación (van guardados en los datos).
@@ -291,10 +291,9 @@ export async function armarPdfs(sol, tna, { dx = 0, dy = 0 } = {}, dia = hoy(), 
   const pdf = (bytes, etiqueta) => ({ etiqueta, blob: new Blob([bytes], { type: 'application/pdf' }), archivo: `${dia.slice(2).replace(/-/g, '')} - ${etiqueta} - ${nombre}.pdf` });
   const xs = [
     pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['f03'], firmantes: ajustes?.firmantes })).bytes, 'Formulario 03'),
-    // Al final, en el mismo PDF: la hoja a continuación, el anexo para salvar correcciones y la hoja interna (09/12/2026).
-    pdf(await agregarConstancia(await agregarHojaInterna(await agregarHojas((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'], firmantes: ajustes?.firmantes })).bytes, p, ajustes?.firmantes), p), await cargarConstancia()), 'Contratos de prenda'),
-    // Con los contratos, la solicitud de ayuda económica y el recibo (09/12/2026); acá no se carga la cuenta: queda en blanco.
-    pdf(await armarRecibo(p), 'Solicitud y recibo'),
+    pdf((await armarFormularios(p, { dx, dy, hoy: dia, cuales: ['a', 'b'], firmantes: ajustes?.firmantes })).bytes, 'Contratos de prenda'),
+    // En papel común, cada uno en su PDF (23/12/2026). Acá no se carga la cuenta del depósito: queda en blanco.
+    ...(await armarAcompanan(p, ajustes?.firmantes, await cargarConstancia())).map((x) => pdf(x.bytes, x.etiqueta)),
   ];
   if (p.deudor.estadoCivil === 'casado') xs.push(pdf(await armarAsentimiento(p, ajustes?.firmantes), 'Asentimiento conyugal'));
   return xs;

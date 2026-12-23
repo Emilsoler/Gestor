@@ -1,5 +1,5 @@
 // Hoja interna de la Mutual (pedido de la persona, 09/12/2026): el papel que se usa adentro de la Mutual para cada crédito.
-// Va al final del mismo PDF de los CONTRATOS, en A4 y en papel común, copia del modelo (Excel, hoja carta), cada cosa en su lugar.
+// Va al final del PDF «Solicitud y recibo» (acompanan.js; hasta el 23/12/2026, en el de los CONTRATOS), en A4 y en papel común, copia del modelo (Excel, hoja carta), cada cosa en su lugar.
 // Arriba, el crédito y sus gastos de prenda; abajo, la ficha del asociado, el sobre y la caja, el sello y la cuenta para depositar.
 // «Sobre» = sellado + arancel + gestoría (redondeado para arriba al peso, como el modelo); «Caja Coty» = el resto de los gastos.
 // Los gastos son los del crédito aprobado: guardados con el crédito (ventas de la Mutual, desde el 09/12/2026) o recalculados

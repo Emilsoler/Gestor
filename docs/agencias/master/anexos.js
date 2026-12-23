@@ -1,5 +1,5 @@
-// Hojas que acompañan al contrato de prenda (pedido de la persona, 09/12/2026): van al final del mismo PDF de los CONTRATOS,
-// en A4 y en papel común. Hoja 1: «HOJA A CONTINUACION CONTRATO DE PRENDA CON REGISTRO», con la cláusula de prohibición de
+// Hojas que acompañan al contrato de prenda (pedido de la persona, 09/12/2026), en A4 y en papel común; desde el
+// 23/12/2026 van en un PDF propio (acompanan.js). Hoja 1: «HOJA A CONTINUACION CONTRATO DE PRENDA CON REGISTRO», con la cláusula de prohibición de
 // vender. Hoja 2: «ANEXO DE PRENDA CON REGISTRO PARA SALVAR CORRECCIONES», en blanco para escribir a mano.
 // El texto es el del modelo de la Mutual, al pie de la letra; cada cosa va en el mismo lugar de la hoja que en el modelo (Word,
 // hoja carta). Del crédito salen solo el deudor y el vehículo. Quién firma por la Mutual y quiénes certifican (nombre, cargo y
@@ -43,12 +43,12 @@ const CLAUSULA = [
 ];
 
 /**
- * Agrega las dos hojas al final del PDF de los contratos (`bytes`) y devuelve el PDF nuevo. `p`: los datos de la pantalla de
+ * Agrega las dos hojas al final de un PDF (`bytes`; null: arma uno nuevo, solo con ellas) y lo devuelve. `p`: los datos de la pantalla de
  * revisión; `firmantes`: ajustes_agencias.firmantes.
  */
 export async function agregarHojas(bytes, p, firmantes) {
   const { PDFDocument, StandardFonts, rgb } = await cargarLib();
-  const doc = await PDFDocument.load(bytes);
+  const doc = bytes ? await PDFDocument.load(bytes) : await PDFDocument.create();
   const [fn, fb, fi] = await Promise.all([StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique].map((f) => doc.embedFont(f)));
   const x = datosHojas(p), F = firmantesDe(firmantes), pr = F.presidente, [c1, c2] = F.certifican;
   const negro = rgb(0, 0, 0), [, H] = A4;
@@ -163,7 +163,7 @@ export async function cargarConstancia() {
   if (!r.ok) throw new Error('constancia');
   return new Uint8Array(await r.arrayBuffer());
 }
-/** Agrega la constancia como última(s) hoja(s) del PDF de los contratos. */
+/** Agrega la constancia al final de un PDF. */
 export async function agregarConstancia(bytes, constancia) {
   const { PDFDocument } = await cargarLib();
   const doc = await PDFDocument.load(bytes), cons = await PDFDocument.load(constancia);
