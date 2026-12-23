@@ -19,6 +19,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const hora = (s) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); };
 
 const C = { fn: null, activo: false, abierto: false, id: '', estado: 'bot', items: [], ultimo: 0, sinLeer: false, enviando: false, esperandoBot: false, error: '', derivar: false, borrador: '', timer: 0, cartelOculto: false };
+// El cartel «Pregúntame» se muestra una sola vez por dispositivo y se va solo (pedido de la persona, 23/12/2026).
+const CARTEL = 'agencias.cartelM', CARTEL_DURA = 12000;
+function prepararCartel() {
+  if (C.cartelOculto) return;
+  try { if (localStorage.getItem(CARTEL)) { C.cartelOculto = true; return; } localStorage.setItem(CARTEL, '1'); } catch { /* sin almacenamiento: se ve en cada visita */ }
+  const sacar = () => { document.removeEventListener('input', alTrabajar); C.cartelOculto = true; $('.cartel-m')?.remove(); };
+  const alTrabajar = (e) => { if (e.target.closest?.('#main')) sacar(); }; // apenas se escribe el CUIT, deja la pantalla libre
+  document.addEventListener('input', alTrabajar);
+  setTimeout(sacar, CARTEL_DURA);
+}
 const $ = (s) => document.querySelector(s);
 
 /** Se llama al entrar a la app: `fn` pide a la función `agencias`; `activo` es lo que dijo `yo` (chat habilitado). */
@@ -27,6 +37,7 @@ export function iniciarChat(fn, activo) {
   apagarChat();
   if (!activo) return;
   C.activo = true;
+  prepararCartel();
   dibujar();
   cargar(false);
   programar();

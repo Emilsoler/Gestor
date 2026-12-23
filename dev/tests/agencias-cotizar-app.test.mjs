@@ -52,6 +52,7 @@ test('cotizar por la cuota que quiere pagar y con precio y anticipo (celular)', 
   await p.click('[data-plazo="24"]');
 
   // 1) Cuota deseada: se escribe con puntos y cada botón de plazo muestra su monto.
+  await p.click('[data-modo="cuota"]');
   await p.fill('#inCuotaMax', '1000000');
   assert.equal(await p.inputValue('#inCuotaMax'), '1.000.000');
   await p.click('#btnCotizar');

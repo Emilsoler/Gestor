@@ -48,6 +48,34 @@
   /* Pantalla muy baja (celular acostado): portada y logo más chicos. */
   @media (max-height:500px){.perfil-portada{height:calc(92px + env(safe-area-inset-top,0px))}.perfil-foto{width:104px;height:104px;margin-top:-56px}.perfil-foto span{font-size:36px}}
 
+  /* En el celular, la primera pantalla deja ver el casillero del CUIT. */
+  @media (max-width:600px) and (min-height:501px){.cab:not(.perfil-bajo) .perfil-portada{height:calc(120px + env(safe-area-inset-top,0px))}.cab:not(.perfil-bajo) .perfil-foto{width:120px;height:120px;margin-top:-66px}.cab:not(.perfil-bajo) .perfil-foto span{font-size:42px}.cab:not(.perfil-bajo) .perfil-datos{padding:8px 16px 10px;gap:2px}}
+  /* Encabezado bajo: después de la primera pantalla (23/12/2026). */
+  .cab.perfil-bajo .perfil{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;max-width:760px;margin:0 auto;padding:0 12px 10px}
+  .cab.perfil-bajo .perfil[hidden]{display:none}
+  .perfil-bajo .perfil-portada{grid-column:1/-1;height:calc(16px + env(safe-area-inset-top,0px));margin:0 calc(50% - 50vw) 10px;background-size:auto;background-image:repeating-linear-gradient(90deg,#000 0 22px,#fff 22px 44px)}
+  .perfil-bajo .perfil-mutual,.perfil-bajo .largo{display:none}
+  .perfil-bajo .perfil-foto{width:54px;height:54px;margin:0 0 0 3px;padding:2px;box-shadow:0 0 0 2px #111}
+  .perfil-bajo .perfil-foto span{font-size:21px}
+  .perfil-bajo .perfil-datos{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;align-items:center;text-align:left;padding:0}
+  .perfil-bajo .perfil-datos b{font-size:22px}
+  .perfil-bajo .perfil-datos small{grid-column:1;font-size:12.5px}
+  .cab.perfil-bajo .perfil-datos .btn{grid-column:2;grid-row:1/span 3;margin:0;padding:8px 16px}
+
+  /* Pasos ya hechos, en un renglón. */
+  #main>.card.hecho-paso:first-of-type,.hecho-paso{border-top:0;padding-top:12px;padding-bottom:12px;gap:8px}
+  .hecho-fila{display:flex;align-items:center;gap:12px}
+  .hecho-dato{flex:1;min-width:0;display:grid;gap:1px;overflow-wrap:anywhere;line-height:1.25}
+  .hecho-paso .sem-luz,.hecho-ok{width:28px;height:28px;flex:none}
+  .hecho-ok{border-radius:50%;background:#000;color:#fff;display:grid;place-items:center;font-weight:700}
+  .hecho-paso .btn{flex:none}
+  .enlace{justify-self:start;border:0;background:none;padding:6px 0;margin:-4px 0 -4px 40px;font:600 13.5px/1.2 var(--f-body);color:#44474d;text-decoration:underline;cursor:pointer}
+  .enlace:focus-visible{outline:3px solid #000;outline-offset:2px;border-radius:6px}
+  .hecho-paso .bcra-res{border-left:0;padding-left:0}
+
+  /* Botones principales de la carga: todos del mismo ancho. */
+  #btnContinuar,#btnCotizar,#btnAvanzar,#btnEnviarSol{flex:1 1 100%}
+
   .mini:not([hidden]){display:flex;position:fixed;z-index:20;top:0;left:0;right:0;align-items:center;gap:10px;border:0;margin:0;cursor:pointer;
     background:#000;color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 10px;font-family:var(--f-body);text-align:left}
   .mini::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:repeating-linear-gradient(90deg,#000 0 22px,#fff 22px 44px);border-bottom:1px solid #000}

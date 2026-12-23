@@ -15,7 +15,7 @@
 import { esLogo, iniciales } from './perfil.js?v=20261218a';
 import { icono, iconoWa, rotuloMenu } from './iconos.js?v=20261218a';
 import { htmlHoja, imprimir } from './hoja.js?v=20261218a';
-import { iniciarChat, apagarChat } from './chat.js?v=20261218a';
+import { iniciarChat, apagarChat } from './chat.js?v=20261223e';
 import { CATEGORIAS, DOCS, MONOTRIBUTO_CATEGORIAS, monotributoValido, DOCS_NO_ASOCIADA, MAX_BYTES, MAX_ARCHIVOS, docsPermitidos, dniDelCuit, esJuridica, relacionCuota, revisarDatos, tipoArchivo, evaluarControl } from './solicitud.js?v=20261221a';
 import { adjuntarDelCliente, cambioLink, clicLink, htmlLink, iniciarLink } from './link.js?v=20261218a';
 import { completarCP, completarDepto, completarProvincia } from './cp.js?v=20261218a';
@@ -50,7 +50,8 @@ const S = {
   yo: null, // { agencia, miembro, clave_temporal, habilitado, plazos, leyenda, contacto }
   vista: 'cotizar', // cotizar | solicitudes (agencia) | admin (Mutual)
   marcas: null, marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '',
-  plazo: 0, monto: '', cuotaMax: '', cargando: '', res: null,
+  plazo: 0, monto: '', cuotaMax: '', modo: 'monto', cargando: '', res: null, // modo: monto | cuota (qué dato se escribe)
+  verBcra: false, verAuto: false, perfilBajo: false, // pasos ya hechos, en un renglón; encabezado bajo después de la primera pantalla
   foto: null, // { ref, src }: la foto de la versión elegida (src null si no hay); la pide `cargarFoto`
   cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, sols: null, cots: null, elimCot: '', elimTodas: false, novedades: null,
   sol: null, // la solicitud que se está armando (nuevaSol)
@@ -191,7 +192,7 @@ async function salir(explicito = false) {
   apagarChat();
   if (explicito) await soltarAvisos(); // al tocar «Salir», este celular deja de recibir los avisos de esta cuenta
   try { await sb?.auth.signOut(); } catch { /* igual se limpia */ }
-  Object.assign(S, { fase: 'ingreso', yo: null, error: '', marcas: null, marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', res: null, vista: 'cotizar', cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, sols: null, cots: null, sol: nuevaSol(), rap: null });
+  Object.assign(S, { fase: 'ingreso', yo: null, error: '', marcas: null, marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', res: null, vista: 'cotizar', cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, monto: '', cuotaMax: '', modo: 'monto', verBcra: false, verAuto: false, sols: null, cots: null, sol: nuevaSol(), rap: null });
   render();
 }
 
@@ -246,7 +247,7 @@ async function consultarCliente() {
   const cuit = soloDigitos(S.cuit);
   if (cuit.length !== 11) { S.bcraError = 'El CUIT o CUIL tiene que tener 11 números.'; render(); return; }
   if (!cuitValido(cuit)) { S.bcraError = 'Ese CUIT o CUIL no existe: revisá los números.'; render(); return; }
-  Object.assign(S, { cargando: 'bcra', bcraError: '', bcra: null, continuo: false, res: null, sol: nuevaSol() }); render();
+  Object.assign(S, { cargando: 'bcra', bcraError: '', bcra: null, continuo: false, verBcra: false, verAuto: false, res: null, sol: nuevaSol() }); render();
   try { S.bcra = await fn({ accion: 'bcra', cuit }); } catch (e) {
     S.cargando = '';
     if (e?.status === 401 || ['sin_sesion', 'sin_acceso', 'clave_temporal'].includes(e?.codigo)) { falla(e); return; }
@@ -259,7 +260,7 @@ async function consultarCliente() {
 function otroCliente() {
   // Si ya cargó datos o documentos de este cliente, pide que lo confirme con un segundo toque.
   if (S.sol.abierta && !S.sol.enviada && !S.confirmarOtro) { S.confirmarOtro = true; render(); return; }
-  Object.assign(S, { cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, res: null, monto: '', cuotaMax: '', sol: nuevaSol() });
+  Object.assign(S, { cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, res: null, monto: '', cuotaMax: '', modo: 'monto', verBcra: false, verAuto: false, sol: nuevaSol() });
   render();
 }
 
@@ -277,7 +278,7 @@ const LADO_FOTO = 2000; // px: se leen bien recibos y declaraciones, y cada foto
 
 function abrirSolicitud() {
   const L = S.sol;
-  L.abierta = true;
+  L.abierta = true; S.verAuto = false;
   if (juridica()) { L.ingresos = true; L.categoria = 'inscripto'; } // no hay que preguntarlo
   else if (!L.dni) L.dni = dniDelCuit(S.bcra?.cuit);
   render();
@@ -572,6 +573,7 @@ const etiquetaAnio = (a) => (a === '0km' ? '0 km' : a);
 
 async function cotizar() {
   if (!S.version || !S.anio || !S.plazo) { S.error = 'Elegí el vehículo, el año y el plazo.'; render(); return; }
+  if (S.modo === 'cuota' && !soloNumero(S.cuotaMax)) { S.error = 'Escribí la cuota que puede pagar el cliente.'; render(); $('#inCuotaMax')?.focus(); return; }
   S.cargando = 'cotizar'; S.error = ''; render();
   try {
     S.res = await fn({ accion: 'cotizar', ref: S.version, anio: S.anio, cuotas: S.plazo, monto: soloNumero(S.monto) || undefined, cuota_max: soloNumero(S.cuotaMax) || undefined, vehiculo: vehiculoElegido(), cuit: soloDigitos(S.cuit) });
@@ -580,7 +582,7 @@ async function cotizar() {
     S.res.pidio = soloNumero(S.monto) || 0;
     if (MOSTRADOR) { S.mut = { ...S.mut, monto: '', tasa: '', gastos: MUTUAL.gastosIniciales(), gastosAbierto: false, abierto: false, base: S.res }; S.sol.confirmar = false; aplicarMutual(); }
   } catch (e) { S.cargando = ''; S.res = null; falla(e); return; }
-  S.cargando = ''; render();
+  S.cargando = ''; S.verAuto = false; render();
   $('#resultado')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (S.res?.financiable) cargarFoto(S.version);
 }
@@ -719,7 +721,7 @@ async function aprobarCredito() {
     try { await PANEL.subirDocMostrador(id, x.file); } catch (e) { console.error(e); fallaron.push(x.nombre); }
   }
   // Queda listo para el próximo cliente y el panel muestra el crédito en Solicitudes.
-  Object.assign(S, { cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, res: null, foto: null, monto: '', cuotaMax: '', marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', error: '', sol: nuevaSol() });
+  Object.assign(S, { cuit: '', bcra: null, bcraError: '', continuo: false, confirmarOtro: false, res: null, foto: null, monto: '', cuotaMax: '', modo: 'monto', verBcra: false, verAuto: false, marca: '', modelos: null, modelo: '', versiones: null, version: '', anios: null, anio: '', buscaVer: '', error: '', sol: nuevaSol() });
   render();
   avisarAprobado(fallaron);
 }
@@ -891,6 +893,17 @@ function vistaCliente() {
     </section>`;
   }
   const sem = SEMAFORO[B.semaforo] || SEMAFORO.sin_datos;
+  if (S.continuo) {
+    // Paso ya hecho: un renglón (pedido de la persona, 23/12/2026). El detalle del BCRA queda a un toque.
+    return `<section class="card semaforo hecho-paso no-imprimir s-${esc(B.semaforo)}">
+      <div class="hecho-fila"><span class="sem-luz" aria-hidden="true"></span>
+        <div class="hecho-dato"><b>${esc(B.denominacion || 'Sin nombre informado')}</b><span class="hint"><span class="mono">${esc(cuitLindo(B.cuit))}</span> · BCRA: ${esc(sem.color.toLowerCase())}${['amarillo', 'rojo', 'sin_datos'].includes(B.semaforo) ? ' · sujeto a revisión' : ''}</span></div>
+        <button class="btn chico" type="button" id="btnOtroCliente">${S.confirmarOtro ? 'Sí, empezar con otro' : S.sol.enviada ? 'Otro cliente' : 'Cambiar'}</button></div>
+      ${S.confirmarOtro ? '<p class="aviso suave m0">Se borra todo lo que cargaste de este cliente (datos y documentos). Tocá de nuevo para confirmarlo.</p>' : ''}
+      <button class="enlace" type="button" id="btnVerBcra" aria-expanded="${S.verBcra}">${S.verBcra ? 'Ocultar la situación en el BCRA' : 'Ver la situación en el BCRA'}</button>
+      ${S.verBcra ? `<p class="hint m0">BCRA: ${esc(sem.color.toLowerCase())}, ${esc(sem.texto)}</p>${resumenBCRA(B)}` : ''}
+    </section>`;
+  }
   // «Otro cliente» va fuera del recuadro, para que el espacio de la derecha sea el resumen del BCRA.
   return `<div class="otro-cliente no-imprimir">
       ${S.confirmarOtro ? '<span class="aviso suave m0">Se borra todo lo que cargaste de este cliente (datos y documentos). Tocá de nuevo para confirmarlo.</span>' : ''}
@@ -902,7 +915,7 @@ function vistaCliente() {
         <h2>1 · El cliente</h2>
         <div class="sem-fila"><span class="sem-luz" aria-hidden="true"></span><div><b class="sem-nombre">${esc(sem.accion)}</b><div>${esc(B.denominacion || 'Sin nombre informado')}</div><div class="hint mono">${esc(cuitLindo(B.cuit))}</div></div></div>
         <p class="hint m0">BCRA: ${esc(sem.color.toLowerCase())}, ${esc(sem.texto)}</p>
-        ${sem.sigue && !S.continuo ? `<div class="acciones no-imprimir"><button class="btn primario" type="button" id="btnContinuar">${esc(sem.accion)}</button></div>` : ''}
+        ${sem.sigue ? `<div class="acciones no-imprimir"><button class="btn primario" type="button" id="btnContinuar">${esc(sem.accion)}</button></div>` : ''}
       </div>
       ${resumenBCRA(B)}
     </div>
@@ -954,14 +967,21 @@ function vistaCotizar() {
       ${S.anio && S.versiones && !versionesDelAnio().length ? '<p class="aviso suave ancho m0">No hay versiones para ese año.</p>' : ''}
       ${S.modelos && !S.modelos.length ? '<p class="aviso suave ancho m0">Esta marca no tiene modelos para financiar.</p>' : ''}
       ${plazo}
-      <label class="f">Monto solicitado<input id="inMonto" inputmode="numeric" autocomplete="off" value="${esc(S.monto)}"><small class="ayuda-monto">Si dejas este espacio vacío se hará la simulación por el máximo permitido</small></label>
-      <p class="ancho m0"><strong>También tenés la posibilidad de indicar simplemente la cuota que puede pagar el cliente y nosotros calculamos el resto</strong></p>
-      <label class="f">Cuota que quiere pagar (hasta)<input id="inCuotaMax" inputmode="numeric" autocomplete="off" value="${esc(S.cuotaMax)}"><small class="ayuda-monto">Opcional: te decimos hasta qué monto llega con esa cuota, en cada plazo</small></label>
+      <div class="f ancho">¿Qué querés indicar?<div class="opciones2" role="radiogroup" aria-label="Qué querés indicar">
+        <button type="button" role="radio" data-modo="monto" aria-checked="${S.modo === 'monto'}">Por monto</button>
+        <button type="button" role="radio" data-modo="cuota" aria-checked="${S.modo === 'cuota'}">Por cuota</button></div></div>
+      ${S.modo === 'monto' ? `<label class="f ancho">Monto solicitado<input id="inMonto" inputmode="numeric" autocomplete="off" value="${esc(S.monto)}"><small class="ayuda-monto">Si dejas este espacio vacío se hará la simulación por el máximo permitido</small></label>`
+    : `<label class="f ancho">Cuota que puede pagar el cliente (hasta)<input id="inCuotaMax" inputmode="numeric" autocomplete="off" value="${esc(S.cuotaMax)}"><small class="ayuda-monto">Te decimos hasta qué monto llega con esa cuota, en cada plazo</small></label>`}
     </div>
     ${S.error ? `<p class="aviso m0" role="alert">${esc(S.error)}</p>` : ''}
     <div class="acciones"><button class="btn primario" type="button" id="btnCotizar" ${!S.version || !S.anio || c ? 'disabled' : ''}>${c === 'cotizar' ? 'Calculando…' : 'Ver crédito'}</button></div>
   </section>`;
-  return vistaCliente() + form + (S.res ? vistaResultado(S.res) + htmlMutual() + htmlCalcRelacion() + vistaSolicitud() : '');
+  // Con la solicitud en marcha, el vehículo ya elegido queda en un renglón (en el panel, el formulario sigue siempre a la vista).
+  const elegido = `<section class="card hecho-paso no-imprimir"><div class="hecho-fila"><span class="hecho-ok" aria-hidden="true">✓</span>
+    <div class="hecho-dato"><b>${esc(S.res?.vehiculo || '')}</b><span class="hint">${esc(etiquetaAnio(S.res?.anio))}</span></div>
+    <button class="btn chico" type="button" id="btnCambiarAuto">Cambiar</button></div></section>`;
+  const plegado = !MOSTRADOR && S.sol.abierta && S.res?.financiable && !S.verAuto && !S.error && !c;
+  return vistaCliente() + (plegado ? elegido : form) + (S.res ? vistaResultado(S.res) + htmlMutual() + htmlCalcRelacion() + vistaSolicitud() : '');
 }
 
 /** De todos los plazos, los que se muestran en la tabla: el elegido, el más largo y los "redondos". */
@@ -1486,13 +1506,17 @@ function pintarEncabezado() {
   const yo = adentro && S.yo && !S.yo.miembro ? S.yo : null;
   const salirBtn = '<button class="btn chico" type="button" id="btnSalir">Salir</button>';
   $('.cab').classList.toggle('con-perfil', !!yo);
+  // El logo grande recibe al entrar; apenas se empieza a trabajar queda bajo por el resto de la visita (23/12/2026).
+  if (!yo) S.perfilBajo = false;
+  else if (S.vista !== 'cotizar' || S.bcra) S.perfilBajo = true;
+  $('.cab').classList.toggle('perfil-bajo', !!yo && S.perfilBajo);
   $('#cabDer').innerHTML = adentro && !yo ? salirBtn : '';
   const caja = $('#perfil');
   caja.hidden = !yo;
   const vendedor = yo?.vendedor && !yo.titular ? `<small>Vendedor: ${esc(yo.vendedor)}</small>` : '';
   const html = yo ? `<div class="perfil-portada"><span class="perfil-mutual"><img src="logo.svg" alt="" width="26" height="26">Mutual Bell</span></div>
     <div class="perfil-foto">${esLogo(yo.logo) ? `<img src="${yo.logo}" alt="Logo de ${esc(yo.agencia)}" width="132" height="132">` : `<span aria-hidden="true">${esc(iniciales(yo.agencia))}</span>`}</div>
-    <div class="perfil-datos"><b>${esc(yo.agencia)}</b><small>Cotizador de créditos prendarios · Mutual Bell</small>${vendedor}${salirBtn}</div>` : '';
+    <div class="perfil-datos"><b>${esc(yo.agencia)}</b><small>Cotizador <span class="largo">de créditos prendarios </span>· Mutual Bell</small>${vendedor}${salirBtn}</div>` : '';
   if (caja.dataset.html !== html) { caja.innerHTML = html; caja.dataset.html = html; }
 }
 
@@ -1681,6 +1705,12 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'btnImprimir') imprimir();
   else if (t.id === 'btnOtroCliente') otroCliente();
   else if (t.id === 'btnContinuar') { S.continuo = true; render(); }
+  else if (t.id === 'btnVerBcra') { S.verBcra = !S.verBcra; render(); $('#btnVerBcra')?.focus(); }
+  else if (t.id === 'btnCambiarAuto') { S.verAuto = true; render(); $('#selMarca')?.focus(); }
+  else if (t.dataset.modo) { // el otro dato se borra: lo que no se ve no puede cambiar la cuenta
+    if (S.modo !== t.dataset.modo) Object.assign(S, { modo: t.dataset.modo, monto: '', cuotaMax: '', error: '' });
+    render(); $(S.modo === 'cuota' ? '#inCuotaMax' : '#inMonto')?.focus();
+  }
   else if (t.id === 'btnAvanzar') abrirSolicitud();
   else if (t.dataset.ingresos) { S.sol.ingresos = t.dataset.ingresos === 'si'; render(); if (S.sol.ingresos) $('#inIngreso')?.focus(); }
   else if (t.dataset.categoria) { S.sol.categoria = t.dataset.categoria; render(); }

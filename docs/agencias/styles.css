@@ -233,16 +233,16 @@ tr.elegido td{background:#e9e9e9;color:#000;font-weight:600}
 
 /* Chat con la Mutual: el botón flotante «M» y su ventana (docs/agencias/chat.js). Blanco y negro, como el resto. */
 .chat-raiz{position:fixed;z-index:30;right:0;bottom:0}
-.btn-m{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:68px;height:70px;padding:0;display:grid;place-items:center;
+.btn-m{position:fixed;right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:48px;height:49px;padding:0;display:grid;place-items:center;
   background:none;border:0;cursor:pointer}
-.btn-m .m-marca{position:absolute;left:-26px;top:-16px;width:108px;height:100px;pointer-events:none}
+.btn-m .m-marca{position:absolute;left:-18px;top:-11px;width:76px;height:70px;pointer-events:none}
 .btn-m img{position:relative;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;filter:drop-shadow(0 5px 8px rgba(0,0,0,.4))}
 .btn-m[hidden]{display:none}
 .btn-m:hover{transform:scale(1.06)}
 .btn-m:focus-visible{outline:3px solid #000;outline-offset:4px;border-radius:12px}
 .btn-m .punto{position:absolute;top:-2px;right:-2px;width:16px;height:16px;border-radius:50%;background:var(--bad);border:2px solid #fff}
 /* Cartel sobre el botón: un óvalo chico dibujado a mano, justo arriba de la «M», para no tapar la pantalla. La cruz, roja y blanca, para que se vea. */
-.cartel-m{position:fixed;right:6px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:160px;height:96px;pointer-events:none}
+.cartel-m{position:fixed;right:4px;bottom:calc(60px + env(safe-area-inset-bottom,0px));width:160px;height:96px;pointer-events:none;transform:scale(.78);transform-origin:100% 100%}
 .cartel-dibujo{position:absolute;inset:0;width:160px;height:96px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
 .cartel-texto{position:absolute;left:11px;top:13px;width:134px;height:54px;display:grid;place-items:center;text-align:center;color:#111;font:700 18px/1.2 Georgia,"Times New Roman",serif}
 .cartel-texto p{margin:0}

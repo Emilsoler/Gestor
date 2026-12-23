@@ -1117,6 +1117,19 @@ fina al bajar (`cabecera.js`), ingreso con el escudo grande, el CUIT como «pate
 y el resultado como ticket. «Elegí el plazo» del crédito con vehículo hace lo mismo que el botón de plazo de siempre: vuelve a cotizar
 (se registra y cuenta para `tope_diario`); en la simulación rápida no registra nada. Sin globitos que titilen (la persona los descartó).
 
+### Pantalla más despejada (23/12/2026, pedido de la persona)
+
+**Reemplaza lo que digan las notas anteriores sobre estos puntos.** Sin cambios en la función ni en la base; las pruebas de siempre valen.
+
+- **«M» más chica** (48 px) y «Pregúntame» **una sola vez por dispositivo** (`agencias.cartelM`): se va a los 12 s o al empezar a escribir.
+- **Encabezado**: el logo grande solo en la primera pantalla; al consultar un cliente o cambiar de solapa queda bajo (`S.perfilBajo`,
+  `.perfil-bajo`) por el resto de la visita. El panel no tiene perfil.
+- **Pasos hechos en un renglón** (`.hecho-paso`): el cliente al tocar «Continuar» («Cambiar» = el viejo «Otro cliente»; el BCRA, a un toque)
+  y, solo en las agencias, el vehículo al seguir con la solicitud.
+- **«Por monto» o «Por cuota»** (`S.modo`): dos botones en vez del párrafo en negrita y los dos casilleros. Al cambiar se borra el otro dato;
+  «Por cuota» exige escribirla. Vale también en «Nuevo crédito».
+- **Botones principales** de la carga, a todo el ancho.
+
 ### Logo de cada agencia (migración 0058, pedido y aprobado por la persona el 29/11/2026)
 
 Con la agencia adentro, el encabezado del cotizador es un «perfil» (como Facebook): **de portada, las franjas de la Mutual**; montado
