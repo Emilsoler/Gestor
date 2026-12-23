@@ -129,7 +129,6 @@ const DORSO = {
   punit: mm5(113.5, 61.1, 10),
   juris: [mm5(140.5, 85.8, 35), mm5(11.5, 90.6, 49)],
   domicilio: [mm5(43.5, 92.8, 125), mm5(11.3, 97.8, 57)],
-  leyenda: [121.1, 125.3, 129.5, 133.8].map((y) => mm5(11, y, 165)),
 };
 const CA = {
   lugar: { x: 794, y: 322, w: 232 }, lugar2: { x: 1050, y: 322, w: 60 },
@@ -159,9 +158,6 @@ const CA = {
 // El dorso es propio.
 const CB = { ...CA };
 
-
-// Leyenda de sumisión a los tribunales (texto del estudio), para el espacio libre del contrato B.
-const LEYENDA_JURISDICCION = (ciudad) => `A todos los efectos del presente contrato y en especial a los fines de la ejecución de la prenda, las partes se someten voluntariamente a la jurisdicción de los Tribunales Ordinarios de la ciudad de ${ciudad || '[ciudad]'}, renunciando expresamente a cualquier otro que les pudiere corresponder, inclusive el Federal. DISTINTO TIPO DE TINTA Y LETRA "VALE".`;
 
 // Formulario 03, hoja 2.
 
@@ -372,8 +368,6 @@ export async function armarFormularios(p, { dx = 0, dy = 0, hoy = '', fondos = n
   if (cuales.includes('b')) {
     const pg2 = await contrato('b', CB);
     T(pg2, DORSO.punit, pct(p.punitorioMensual)); renglones(pg2, DORSO.juris, p.jurisdiccion); renglones(pg2, DORSO.domicilio, domLegal);
-    // salvedad que el estudio agrega en los renglones libres del final (el dorso de esta edición no tiene lugar para el cónyuge)
-    renglones(pg2, DORSO.leyenda, LEYENDA_JURISDICCION(p.jurisdiccion));
   }
   return { bytes: await doc.save(), faltan: faltanFormularios(p) };
 }
