@@ -9,14 +9,14 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { GRUPOS_MUTUAL, MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261223c';
+import { GRUPOS_MUTUAL, MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261223d';
 import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261218a';
-import { htmlDirecta, nuevaDirecta, controlDirecta, prepararArchivo, MAX_POR_GRUPO } from './directa.js?v=20261223c';
+import { htmlDirecta, nuevaDirecta, controlDirecta, prepararArchivo, MAX_POR_GRUPO } from './directa.js?v=20261223d';
 import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
 import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261218a';
 import { imprimir } from '../hoja.js?v=20261218a';
-import { datosDeSolicitud, textoVencimientos, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261223c';
-import { armarAsentimiento } from './asentimiento.js?v=20261223c';
+import { datosDeSolicitud, textoVencimientos, armarFormularios, hojaDePrueba, conDomicilioDelDeudor, aplicarLectura } from './prendaforms.js?v=20261223d';
+import { armarAsentimiento } from './asentimiento.js?v=20261223d';
 import { bancoDelCbu, codigoBancoCbu } from './recibo.js?v=20261218a';
 import { cargarConstancia, VIGENCIA_CONSTANCIA } from './anexos.js?v=20261223b';
 import { armarAcompanan } from './acompanan.js?v=20261223b';

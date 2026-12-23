@@ -14,9 +14,9 @@ let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
 const MM = 72 / 25.4, PUNTOS = '..............................';
 
-/** Dónde va cada sello: [cuál, giro en grados (90 = se lee de abajo hacia arriba, en el margen izquierdo), x, y en mm]. */
+/** Dónde va cada sello: [cuál, giro en grados (90 = se lee de abajo hacia arriba, en el margen izquierdo), x, y en mm, letra (opcional)]. */
 export const SELLOS = {
-  f03: [['constanza', 90, 19, 88], ['certifica', 90, 21, 150], ['malbran', 90, 21, 200]],
+  f03: [['constanza', 90, 19, 88], ['certifica', 90, 21, 150], ['malbran', 90, 21, 200], ['mutual', 0, 86, 211, 7.5]], // el de la Mutual, en la firma del acreedor
   contrato: [['constanza', 90, 14, 46], ['certifica', 90, 15, 98], ['malbran', 90, 15, 148]],
   dorso: [['mutual', 0, 57, 159], ['malbran', 0, 31, 309], ['certifica', 0, 85, 309], ['constanza', 0, 177, 309]],
   asentimiento: [['malbran', 0, 59, 0], ['constanza', 0, 151, 0]], // la altura la da la raya de firma (ver armarAsentimiento)
@@ -43,8 +43,8 @@ export async function sellar(doc, pg, lugar, firmantes, { dx = 0, dy = 0, y0 = 0
   const f = (doc.__sellos ||= { fn: await doc.embedFont(StandardFonts.Helvetica), fb: await doc.embedFont(StandardFonts.HelveticaBold) });
   const color = tinta || rgb(0, 0, 0), F = firmantesDe(firmantes), H = pg.getSize().height;
   const seguro = (t) => [...String(t)].map((c) => { try { f.fn.encodeText(c); return c; } catch { return '?'; } }).join('');
-  for (const [clave, giro, cx, cy0] of SELLOS[lugar] || []) {
-    const s = unSello(clave, F), tam = s.tam, lead = tam * 1.25, cy = cy0 || y0;
+  for (const [clave, giro, cx, cy0, letra] of SELLOS[lugar] || []) {
+    const s = unSello(clave, F), tam = letra || s.tam, lead = tam * 1.25, cy = cy0 || y0;
     let lineas = s.lineas;
     if (!lineas) { // texto corrido: se parte en renglones que entren en el ancho del sello (más largo si va de costado)
       const max = (giro ? 52 : 46) * MM, palabras = seguro(s.texto).split(' '); lineas = [''];

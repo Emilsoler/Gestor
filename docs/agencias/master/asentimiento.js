@@ -2,8 +2,8 @@
 // El texto es el del modelo que usa la Mutual. A diferencia de los formularios del Registro, es una hoja completa
 // (texto y datos) que se imprime en papel común. Lo que no se sabe queda como una línea en blanco: no se inventa nada.
 // Las firmas (cónyuge y quienes certifican) quedan vacías.
-import { fechaLarga, montoDelContrato } from './prendaforms.js?v=20261223c';
-import { sellar } from './sellos.js?v=20261218a';
+import { fechaLarga, montoDelContrato } from './prendaforms.js?v=20261223d';
+import { sellar } from './sellos.js?v=20261223d';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));

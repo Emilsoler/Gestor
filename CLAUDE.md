@@ -1607,3 +1607,8 @@ PDF de los CONTRATOS».** Una solicitud aprobada tiene un solo botón, una sola 
 solicitud, recibo, constancia de ARCA de la Mutual y hoja interna (gastos, socio y CBU); 4) «Hoja a continuacion y anexo»; 5) si el deudor es casado/a,
 «Asentimiento conyugal». Del 3 al 5, en papel común (3 y 4: `master/acompanan.js`). No volver a separar los botones sin que lo pida.
 Pruebas: `acompanan-puro.test.mjs` (sin stack) y `panel-cargar-docs.test.mjs`. Publicar: solo subir la app.
+
+**Sello de la Mutual en el Formulario 03** (23/12/2026, pedido de la persona): además de los tres del margen, el 03 lleva en la firma del acreedor
+el sello de la Mutual con el presidente (`mutual` en `SELLOS.f03`, `master/sellos.js`), el mismo que ya iba en el dorso de los contratos, con letra
+7,5. Los datos del presidente salen de `ajustes_agencias.firmantes`, nunca del código. La posición (centro en 86 × 211 mm) se calculó con los
+renglones vecinos, sin el formulario en blanco: puede necesitar un ajuste de milímetros.
