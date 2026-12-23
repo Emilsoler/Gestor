@@ -210,7 +210,7 @@ function documentos(x, docs) {
   if (D.cargando) return '<p class="hint m0">Buscando los documentos…</p>';
   const grupos = Object.keys(DOCS).map((k) => [k, D.lista.filter((a) => a.slot === k)]).filter(([, xs]) => xs.length);
   return `${sin}<div class="ag-docs"><b>Documentos</b>${grupos.map(([k, xs]) => `<div><span class="hint">${esc(DOCS[k].titulo)}</span><ul>${xs.map((a) =>
-    `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.nombre)}</a>` : esc(a.nombre)} <span class="hint">${tamano(a.tamano)}${x.enviada && x.agencia_id !== MOSTRADOR && new Date(a.subido) > new Date(x.enviada) ? ' · agregado después' : ''}</span></li>`).join('')}</ul></div>`).join('')}
+    `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.nombre)}</a>` : esc(a.nombre)} <span class="hint">${tamano(a.tamano)}${(x.archivos || []).some((o) => o?.mutual && o.nombre === a.nombre && o.subido === a.subido) ? ' · cargado por la Mutual' : x.enviada && x.agencia_id !== MOSTRADOR && new Date(a.subido) > new Date(x.enviada) ? ' · agregado después' : ''}</span></li>`).join('')}</ul></div>`).join('')}
     <p class="hint m0">Los enlaces vencen a los 15 minutos. Si uno vence, <button class="btn small" data-a="ag-docs" data-id="${esc(x.id)}">pedilos de nuevo</button>.</p>
     <div class="actions">${pdf}</div></div>`;
 }
@@ -224,7 +224,7 @@ export const CARPETAS = [
 ];
 /** Los archivos que la agencia sumó después de enviarla. */
 export const agregados = (x) => (x.agencia_id === MOSTRADOR || !x.enviada || !Array.isArray(x.archivos) ? []
-  : x.archivos.filter((a) => a?.subido && new Date(a.subido) > new Date(x.enviada)));
+  : x.archivos.filter((a) => a?.subido && !a.mutual && new Date(a.subido) > new Date(x.enviada)));
 const llego = (x) => x.novedad || x.enviada || x.momento;
 /** Las solicitudes de una carpeta, la última que se movió primero. */
 export function deCarpeta(solicitudes, carpeta, sinLeer = []) {
@@ -425,12 +425,32 @@ export function htmlGenerar(g) {
     </div></div>`;
 }
 
+/** Los archivos que carga la Mutual por si la agencia no los subió (23/12/2026): quedan elegidos hasta tocar «Leer», que los guarda. */
+export const GRUPOS_MUTUAL = [['titulo', 'Título del auto'], ['dni', 'DNI (frente y dorso)']];
+function htmlPropios(g) {
+  const P = g.propios, fijo = g.leyendo ? ' disabled' : '';
+  const caja = ([k, t]) => `<div class="dir-canasta" data-gencanasta="${k}"><b>${esc(t)}</b>
+    <p class="hint m0">Arrastrá acá el PDF o la foto JPG.</p>
+    <div class="actions">
+      <label class="btn small dir-elegir">📎 Adjuntar archivo<input class="dir-oculto" type="file" accept="application/pdf,image/jpeg,.pdf,.jpg,.jpeg" multiple data-genfile="${k}" aria-label="Adjuntar ${esc(t)}"${fijo}></label>
+      <label class="btn small dir-elegir">📷 Tomar foto<input class="dir-oculto" type="file" accept="image/*" capture="environment" data-genfile="${k}" aria-label="Tomar foto: ${esc(t)}"${fijo}></label>
+    </div>
+    ${P[k].length ? `<ul class="dir-archivos">${P[k].map((f, i) => `<li><span>${esc(f.name)}</span><button class="btn small" data-a="ag-gen-quitar" data-g="${k}" data-i="${i}"${fijo}>Quitar</button></li>`).join('')}</ul>` : ''}</div>`;
+  return `<b>¿La agencia no subió el título o el DNI? Cargalos vos</b>
+    <div class="dir-canastas">${GRUPOS_MUTUAL.map(caja).join('')}</div>
+    ${P.preparando ? '<p class="hint m0" role="status">Preparando los archivos…</p>' : ''}
+    ${P.error ? `<p class="aviso-chico" role="alert">${esc(P.error)}</p>` : ''}
+    ${P.guardados ? `<p class="hint m0" role="status">${P.guardados === 1 ? 'Se guardó 1 archivo tuyo' : `Se guardaron ${P.guardados} archivos tuyos`} en la solicitud.</p>` : ''}`;
+}
+
 /** El botón «Leer documentos» y lo que dejó la última lectura, para revisar contra los originales. */
 export function htmlLectura(g) {
   const l = g.lectura;
   const lista = (xs) => `<ul class="m0">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return `<div class="ag-gen-leer"><div class="actions"><button class="btn" data-a="ag-gen-leer" data-id="${esc(g.id)}"${g.leyendo ? ' disabled' : ''}>${g.leyendo ? 'Leyendo los documentos…' : l ? 'Leer de nuevo los documentos' : 'Leer título y DNI de los documentos'}</button></div>
-    <p class="hint m0">Lee el título del automotor y el DNI que subió la agencia y completa lo que esté vacío. Es una ayuda: revisá cada dato contra el original antes de imprimir.</p>
+  const nuevos = GRUPOS_MUTUAL.reduce((n, [k]) => n + g.propios[k].length, 0);
+  return `<div class="ag-gen-leer">${htmlPropios(g)}
+    <div class="actions"><button class="btn${nuevos ? ' primary' : ''}" data-a="ag-gen-leer" data-id="${esc(g.id)}"${g.leyendo || g.propios.preparando ? ' disabled' : ''}>${g.leyendo ? esc(g.progreso || 'Leyendo los documentos…') : l && !nuevos ? 'Leer de nuevo los documentos' : 'Leer título y DNI de los documentos'}</button></div>
+    <p class="hint m0">Lee el título del automotor y el DNI, los que subió la agencia y los que cargues acá (que quedan guardados en la solicitud), y completa lo que esté vacío. Es una ayuda: revisá cada dato contra el original antes de imprimir.</p>
     ${g.lecturaError ? `<p class="aviso-chico" role="alert">${esc(g.lecturaError)}</p>` : ''}
     ${l ? `<div class="ag-gen-leido" role="status">
       ${l.puestos.length ? `<p class="m0"><b>Se completó, leído del título (revisalo):</b></p>${lista(l.puestos)}` : '<p class="hint m0">No hubo nada nuevo para completar.</p>'}

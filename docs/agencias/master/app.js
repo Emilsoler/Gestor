@@ -9,9 +9,9 @@ import {
   consultarInfoAuto, consultarInfoAutoTodo, entidadesCheques,
   chatsAgencias, chatResumen, verChat, responderChat, cerrarChat, eliminarChat, iniciarChat, claveAvisos, registrarAvisos, quitarAvisos, probarAvisos,
 } from '../../cobranzas/datos.js';
-import { MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261222b';
+import { GRUPOS_MUTUAL, MOSTRADOR, solicitudAbierta, htmlAgencias, htmlPestanas, htmlConectadas, htmlFaltanGen, circulo, parametrosEnTexto, leerParametros, destinatariosChat, TABS_AGENCIAS } from './panel.js?v=20261223a';
 import { abrirImagen, modoSugerido, armarLogo } from './logo.js?v=20261218a';
-import { htmlDirecta, nuevaDirecta, controlDirecta } from './directa.js?v=20261218a';
+import { htmlDirecta, nuevaDirecta, controlDirecta, prepararArchivo, MAX_POR_GRUPO } from './directa.js?v=20261218a';
 import { htmlVehiculos, nuevoVehiculos, controlVehiculos, hojaVehiculo } from './vehiculos.js?v=20261218a';
 import { htmlRapida, nuevaRapida, calcularRapida, textoRapida, hojaRapida } from './mostrador.js?v=20261218a';
 import { imprimir } from '../hoja.js?v=20261218a';
@@ -464,7 +464,7 @@ const AJUSTE_PRENDA = 'cb.prendaAjuste';
 // PRENDA y CONTRATOS comparten los datos de cada solicitud (pedido de la persona, 28/11/2026): lo que se completa en una
 // pantalla ya está en la otra. Lo del vehículo queda además guardado en este dispositivo (se borra al cerrar sesión o al
 // eliminar la solicitud); el resto, mientras el panel siga abierto.
-const cargados = new Map(); // id → { p, lectura }
+const cargados = new Map(); // id → { p, lectura, propios }
 const VEHICULO = 'cb.prendaVehiculo.';
 const leerVehiculo = (id) => { try { return JSON.parse(localStorage.getItem(VEHICULO + id) || 'null'); } catch { return null; } };
 function guardarVehiculo(g) { try { localStorage.setItem(VEHICULO + g.id, JSON.stringify(g.p.vehiculo)); } catch { /* sin almacenamiento */ } }
@@ -479,13 +479,13 @@ function abrirGenerar(id, tipo) {
   let aj = {}; try { aj = JSON.parse(localStorage.getItem(AJUSTE_PRENDA) || '{}'); } catch { /* sin almacenamiento */ }
   let C = cargados.get(id);
   if (!C) {
-    C = { p: datosDeSolicitud(sol, hoy()), lectura: undefined };
+    C = { p: datosDeSolicitud(sol, hoy()), lectura: undefined, propios: { titulo: [], dni: [], preparando: 0, error: '', guardados: 0 } };
     Object.assign(C.p.vehiculo, leerVehiculo(id) || {});
     // Los gastos de prenda de la hoja interna: los guardados con el crédito o recalculados con los parámetros (interna.js).
     C.p.liquidacion = liquidacionDe(sol, S.ag.datos?.ajustes);
     cargados.set(id, C);
   }
-  S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, bancoPuesto: C.bancoPuesto, firmantes: S.ag.datos?.ajustes?.firmantes, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
+  S.ag.gen = { id, tipo, p: C.p, lectura: C.lectura, propios: C.propios, bancoPuesto: C.bancoPuesto, firmantes: S.ag.datos?.ajustes?.firmantes, dx: aj.dx ?? '', dy: aj.dy ?? '', sinOriginal: false, sinCopia: false };
   render();
   document.querySelector('.ag-gen-panel')?.scrollIntoView({ block: 'nearest' });
   if (tipo === 'contratos') completarBanco(id);
@@ -509,12 +509,46 @@ async function completarBanco(id) {
   if (el && !el.value) el.value = nombre;
   const f = $('#genFaltan'); if (f) f.innerHTML = htmlFaltanGen(g);
 }
-/** «Leer documentos»: la función lee el título y el DNI de la solicitud; lo leído completa los campos vacíos y queda para revisar. */
+/** El título y el DNI que carga la Mutual por si la agencia no los subió: quedan elegidos hasta tocar «Leer». */
+async function agregarPropios(grupo, files) {
+  const g = S.ag.gen, P = g?.propios;
+  if (!P?.[grupo] || g.leyendo) return;
+  P.error = ''; P.guardados = 0;
+  for (const f of files) {
+    if (P[grupo].length >= MAX_POR_GRUPO) { P.error = `Van hasta ${MAX_POR_GRUPO} archivos en cada recuadro.`; break; }
+    P.preparando++; render();
+    try { P[grupo].push(await prepararArchivo(f)); } catch (e) { P.error = e.message; }
+    P.preparando--;
+  }
+  render();
+}
+/** Los guarda en la solicitud, de a uno. El que se guardó sale de la lista: si uno falla, «Leer» sigue desde ese y no repite. */
+async function guardarPropios(g) {
+  const P = g.propios, total = GRUPOS_MUTUAL.reduce((n, [k]) => n + P[k].length, 0);
+  if (!total) return;
+  P.guardados = 0;
+  try {
+    for (const [k, titulo] of GRUPOS_MUTUAL) {
+      while (P[k].length) {
+        g.progreso = `Guardando archivo ${P.guardados + 1} de ${total}…`; render();
+        const f = P[k][0];
+        await subirDocMostrador(g.id, new File([f], `${titulo} - ${f.name}`.slice(0, 120), { type: f.type }));
+        P[k].shift(); P.guardados++;
+      }
+    }
+  } finally {
+    g.progreso = '';
+    if (P.guardados) { S.ag.docs.delete(g.id); await cargarAgencias(); } // la lista de documentos de la ficha, al día
+  }
+}
+/** «Leer documentos»: guarda lo que cargó la Mutual; después la función lee el título y el DNI de la solicitud, y lo leído completa los campos vacíos y queda para revisar. */
 async function leerDocumentosGen() {
-  const g = S.ag.gen; if (!g || g.leyendo) return;
+  const g = S.ag.gen; if (!g || g.leyendo || g.propios.preparando) return;
   const sol = S.ag.datos?.solicitudes.find((x) => x.id === g.id);
   g.leyendo = true; g.lecturaError = ''; render();
   try {
+    await guardarPropios(g);
+    render();
     const l = await leerDocumentos(g.id);
     const lectura = aplicarLectura(g.p, l, sol); // completa los datos compartidos, aunque se haya cambiado de pantalla
     guardarVehiculo(g);
@@ -685,6 +719,7 @@ async function accionAgencias(act, b) {
   if (act === 'ag-pdf') { await pdfDeSolicitud(id); return; }
   if (act === 'ag-gen-abrir') { await abrirGenerar(id, b.dataset.tipo); return; }
   if (act === 'ag-gen-cerrar') { G.gen = null; render(); return; }
+  if (act === 'ag-gen-quitar') { if (G.gen && !G.gen.leyendo) { G.gen.propios[b.dataset.g]?.splice(Number(b.dataset.i), 1); render(); } return; }
   if (act === 'ag-gen-leer') { await leerDocumentosGen(); return; }
   if (act === 'ag-gen-pdf') { await generarFormularios(); return; }
   if (act === 'ag-gen-prueba') { await descargarHojaDePrueba(); return; }
@@ -821,20 +856,24 @@ const directa = controlDirecta({
   entregar, limpiar: () => { S.ag.dir = nuevaDirecta(); render(); window.scrollTo({ top: 0 }); },
   guardado: () => cargarAgencias(),
 });
-const canastaDirecta = (e) => e.target.closest?.('[data-dircanasta]');
+// Los recuadros de «Prenda directa» y los del título y el DNI al generar la PRENDA o los CONTRATOS.
+const canastaDirecta = (e) => e.target.closest?.('[data-dircanasta], [data-gencanasta]');
 document.addEventListener('dragover', (e) => { const c = canastaDirecta(e); if (c) { e.preventDefault(); c.classList.add('encima'); } });
 document.addEventListener('dragleave', (e) => { canastaDirecta(e)?.classList.remove('encima'); });
 document.addEventListener('drop', (e) => {
   const c = canastaDirecta(e);
   if (!c) return;
   e.preventDefault(); c.classList.remove('encima');
-  if (e.dataTransfer?.files?.length) directa.agregar(c.dataset.dircanasta, [...e.dataTransfer.files]);
+  if (!e.dataTransfer?.files?.length) return;
+  if (c.dataset.gencanasta) agregarPropios(c.dataset.gencanasta, [...e.dataTransfer.files]);
+  else directa.agregar(c.dataset.dircanasta, [...e.dataTransfer.files]);
 });
 // Soltar un archivo fuera de un recuadro no tiene que abrirlo en la pantalla y perder lo cargado.
-for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if (S.ag.tab === 'directo' && e.dataTransfer?.types?.includes('Files') && !canastaDirecta(e)) e.preventDefault(); });
+for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => { if ((S.ag.tab === 'directo' || S.ag.gen) && e.dataTransfer?.types?.includes('Files') && !canastaDirecta(e)) e.preventDefault(); });
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset?.dirfile && t.files?.length) { const xs = [...t.files]; t.value = ''; directa.agregar(t.dataset.dirfile, xs); }
+  if (t.dataset?.genfile && t.files?.length) { const xs = [...t.files]; t.value = ''; agregarPropios(t.dataset.genfile, xs); }
 });
 document.addEventListener('change', (e) => {
   const t = e.target;

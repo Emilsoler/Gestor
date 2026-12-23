@@ -1,5 +1,6 @@
-// Venta de mostrador del panel máster (docs/agencias/master/): guarda en la carpeta privada `solicitudes` los documentos
-// (opcionales) de un crédito que la Mutual aprobó sin agencia (public.mostrador_aprobar). Un archivo por pedido, en un
+// Documentos que carga la Mutual desde el panel máster (docs/agencias/master/): los guarda en la carpeta privada `solicitudes`.
+// Sirve para un crédito aprobado sin agencia (public.mostrador_aprobar) y, desde el 23/12/2026, para sumar el título o el DNI a
+// la solicitud de una agencia (public.mostrador_archivo los marca como `mutual`, migración 0071). Un archivo por pedido, en un
 // formulario (multipart) con `id` y `archivo`. Solo PDF o JPEG de hasta 10 MB, mirando los primeros bytes.
 //
 // Permisos: la sesión de la persona (`panel_acceso`: miembro o cuenta máster) y la solicitud se lee con esa sesión. La
@@ -8,7 +9,6 @@
 const URL_BASE = Deno.env.get('SUPABASE_URL') || '';
 const CLAVE_SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const ORIGENES = (Deno.env.get('GESTOR_ORIGENES') || 'https://emilsoler.github.io,http://127.0.0.1:8080').split(',').map((s) => s.trim());
-const MOSTRADOR = '00000000-0000-0000-0000-000000000000';
 const MAX_BYTES = 10 * 1024 * 1024;
 
 function clavePublica() {
@@ -69,10 +69,11 @@ export async function manejar(req: Request): Promise<Response> {
     const t = tipoDe(bytes);
     if (!t) return falla('tipo', `«${nombre}» no es un PDF ni una foto JPG.`, 415, cors);
 
-    const s = await fetch(`${URL_BASE}/rest/v1/solicitudes_credito?id=eq.${id}&agencia_id=eq.${MOSTRADOR}&select=id`, { headers: sesion });
+    const s = await fetch(`${URL_BASE}/rest/v1/solicitudes_credito?id=eq.${id}&estado=neq.cargando&select=archivos`, { headers: sesion });
     const filas = s.ok ? await s.json().catch(() => []) : null;
     if (!filas) return falla('base', 'No se pudo leer la solicitud.', 502, cors);
-    if (!filas.length) return falla('solicitud', 'No se encontró ese crédito de mostrador.', 404, cors);
+    if (!filas.length) return falla('solicitud', 'No se encontró la solicitud.', 404, cors);
+    if (Array.isArray(filas[0].archivos) && filas[0].archivos.length >= 40) return falla('cantidad', 'La solicitud ya tiene 40 archivos, que es el tope.', 400, cors);
     const u = await fetch(`${URL_BASE}/auth/v1/user`, { headers: sesion });
     const uid = u.ok ? String((await u.json())?.id || '') : '';
     if (!uid) return falla('sin_sesion', 'La sesión venció: volvé a ingresar.', 401, cors);

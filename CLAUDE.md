@@ -1584,3 +1584,14 @@ panel máster → Solicitudes hay un renglón por solicitud, como un mail (`band
 - **Publicar**: migración 0070, puentes de `agencias` y `recordatorio` (los dos importan de GitHub un commit fijo) y subir la app.
   Pruebas: las tres últimas de `agencias-bandeja.test.mjs`.
 - **Publicado** el 22/12/2026: `agencias` (versión 50) y `recordatorio` en `bb01b9458a2e78344bb855ccecf72279dc7850c2`. Para volver atrás `agencias`: `a8cd3e96a7aead00b130d3bb94a8f2127470010e` (versión 49); las migraciones 0069 y 0070 pueden quedar.
+
+### Título y DNI cargados por la Mutual (migración 0071, pedido de la persona del 23/12/2026)
+
+En «Generar PRENDA» y «Generar CONTRATOS», arriba de «Leer título y DNI…», dos recuadros (Título del auto y DNI) para que los cargue la
+Mutual si la agencia no los subió: adjuntar, arrastrar o sacar foto (`htmlPropios` en `master/panel.js`; `agregarPropios`, `guardarPropios` en
+`master/app.js`). Quedan elegidos, con «Quitar», hasta tocar «Leer»: ahí se guardan en la solicitud (función `mostrador`) y se leen.
+
+- En una solicitud de agencia el archivo lleva `mutual: true`: no es novedad en la bandeja, no cierra un pedido de documentación, no suma en los
+  avisos y la agencia no lo ve. En «Ver documentos» dice «cargado por la Mutual». `elegirArchivos` (`leer.js`) los lee primero.
+- Publicar: migración 0071, función `mostrador` (`index.ts`, `verify_jwt: true`), puente de `leer-documentos` con el commit nuevo y subir la app.
+  Volver atrás el puente: `cac7217455630ad207b4cb4e9a1700462c6ea63d`. Prueba: `panel-cargar-docs.test.mjs` (stack y `serve.mjs`).

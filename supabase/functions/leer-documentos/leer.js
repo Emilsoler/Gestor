@@ -27,11 +27,11 @@ Respondé SOLO con un objeto JSON, sin texto antes ni después y sin formato de 
 
 /**
  * Elige, de los archivos de la solicitud, los que se le mandan a Claude: solo PDF y JPEG, hasta MAX_ARCHIVOS y
- * MAX_BYTES_TOTAL, en el orden en que están. Devuelve {usar, omitidos} (omitidos: cuántos se dejaron afuera).
+ * MAX_BYTES_TOTAL, en el orden en que están pero primero los que cargó la Mutual (`mutual`, migración 0071). Devuelve {usar, omitidos} (omitidos: cuántos se dejaron afuera).
  */
 export function elegirArchivos(archivos) {
   const validos = (Array.isArray(archivos) ? archivos : []).filter((x) => x && typeof x.path === 'string' && x.path
-    && (x.tipo === 'application/pdf' || x.tipo === 'image/jpeg'));
+    && (x.tipo === 'application/pdf' || x.tipo === 'image/jpeg')).sort((a, b) => Number(!!b.mutual) - Number(!!a.mutual));
   const usar = [];
   let total = 0;
   for (const x of validos) {
