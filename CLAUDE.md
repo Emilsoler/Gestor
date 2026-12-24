@@ -1625,3 +1625,5 @@ Pruebas: `acompanan-puro.test.mjs` (sin stack) y `panel-cargar-docs.test.mjs`. P
 el sello de la Mutual con el presidente (`mutual` en `SELLOS.f03`, `master/sellos.js`), el mismo que ya iba en el dorso de los contratos, con letra
 7,5. Los datos del presidente salen de `ajustes_agencias.firmantes`, nunca del código. La posición (centro en 86 × 211 mm) se calculó con los
 renglones vecinos, sin el formulario en blanco: puede necesitar un ajuste de milímetros.
+**Los tres sellos del margen del 03** (24/12/2026, pedido de la persona): corridos 1 cm hacia adentro (a la derecha), porque quedaban muy cerca del
+borde izquierdo. Los de los contratos no cambiaron.

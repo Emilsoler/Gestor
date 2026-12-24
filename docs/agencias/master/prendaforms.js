@@ -14,7 +14,7 @@
 import { deptoDe } from '../cp.js?v=20261218a';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 import { depositoDeSolicitud } from './recibo.js?v=20261218a';
-import { sellar } from './sellos.js?v=20261223d';
+import { sellar } from './sellos.js?v=20261224a';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));

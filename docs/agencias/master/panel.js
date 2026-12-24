@@ -7,8 +7,8 @@ import { icono, rotuloMenu } from '../iconos.js?v=20261218a';
 import { esc, plata, cuantos } from '../../cobranzas/textos.js';
 // Los casilleros de documentos y los nombres de las categorías son los del cotizador (un solo lugar).
 import { CATEGORIAS, DOCS, docsSinAdjuntar, dniDelCuit, evaluarControl, verificacionVieja } from '../solicitud.js?v=20261221a';
-import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261223d';
-import { faltanAsentimiento } from './asentimiento.js?v=20261223d';
+import { faltanFormularios, textoVencimientos, conDomicilioDelDeudor, montoDelContrato } from './prendaforms.js?v=20261224a';
+import { faltanAsentimiento } from './asentimiento.js?v=20261224a';
 import { faltanRecibo } from './recibo.js?v=20261218a';
 import { faltanFirmantes, firmantesDe } from './anexos.js?v=20261218a';
 import { cuentasInternas } from './interna.js?v=20261218a';
