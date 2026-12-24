@@ -1629,4 +1629,4 @@ renglones vecinos, sin el formulario en blanco: puede necesitar un ajuste de mil
 impresiones de la persona en el mismo papel oficial. Con el mismo tamaño de PDF, una salió 9,7 mm más a la derecha y 5,7 mm más abajo que la otra:
 **esa diferencia es de cómo se imprimió (programa, papel elegido o bandeja), no del PDF**. Las posiciones quedaron para la segunda (el PDF de prueba
 mandado por el chat). Si vuelve a salir todo corrido por igual, no tocar `F03`: primero ver cómo se imprimió, y para un corrimiento parejo usar `CAL.f03`
-y los sellos. Sello de la Mutual en letra 6, para que entre en el recuadro «F».
+y los sellos. Sello de la Mutual en letra 6, para que entre en el recuadro «F». **La persona la imprimió y confirmó: «salió perfecto» (24/12/2026).**
