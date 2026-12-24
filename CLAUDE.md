@@ -1625,7 +1625,8 @@ Pruebas: `acompanan-puro.test.mjs` (sin stack) y `panel-cargar-docs.test.mjs`. P
 el sello de la Mutual con el presidente (`mutual` en `SELLOS.f03`, `master/sellos.js`), el mismo que ya iba en el dorso de los contratos, con letra
 7,5. Los datos del presidente salen de `ajustes_agencias.firmantes`, nunca del código. La posición (centro en 86 × 211 mm) se calculó con los
 renglones vecinos, sin el formulario en blanco: puede necesitar un ajuste de milímetros.
-**Los tres sellos del margen del 03** (24/12/2026, pedido de la persona): corridos 1 cm hacia adentro (a la derecha), porque quedaban muy cerca del
-borde izquierdo. Los de los contratos no cambiaron.
-**Datos del 03, 5 mm a la derecha** (24/12/2026, impresión de la persona sobre el papel oficial): `ox` de `CAL.f03` pasó de −15,7 a −10,7. El alto
-calza justo y los sellos estaban bien: no se movieron (tienen su propia posición en mm). Reemplaza la esquina «píxel 83» de la calibración de arriba.
+**Calibración del Formulario 03** (24/12/2026; reemplaza todo lo anterior sobre las posiciones del 03 y de sus sellos): medida sobre una foto con dos
+impresiones de la persona en el mismo papel oficial. Con el mismo tamaño de PDF, una salió 9,7 mm más a la derecha y 5,7 mm más abajo que la otra:
+**esa diferencia es de cómo se imprimió (programa, papel elegido o bandeja), no del PDF**. Las posiciones quedaron para la segunda (el PDF de prueba
+mandado por el chat). Si vuelve a salir todo corrido por igual, no tocar `F03`: primero ver cómo se imprimió, y para un corrimiento parejo usar `CAL.f03`
+y los sellos. Sello de la Mutual en letra 6, para que entre en el recuadro «F».

@@ -14,7 +14,7 @@
 import { deptoDe } from '../cp.js?v=20261218a';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 import { depositoDeSolicitud } from './recibo.js?v=20261218a';
-import { sellar } from './sellos.js?v=20261224b';
+import { sellar } from './sellos.js?v=20261224c';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -29,7 +29,7 @@ const MM = 72 / 25.4;
 // del formulario en blanco, no imprimir esas sobre el papel oficial sin probar antes en una hoja común.
 const SW = 1240, SH = 1755;
 const HOJAS = { f03: [202, 305], a: [214, 328], b: [214, 328] }; // Formulario 03, contrato original, copia no negociable (la copia mide igual que el original: aviso de la persona del 24/11/2026)
-const CAL = { f03: [{ k: 0.189, ox: -10.7, oy: -5.0 }, null], // ox era -15,7: en el papel oficial los datos salían 5 mm a la izquierda (aviso de la persona, 24/12/2026); el alto calza justo
+const CAL = { f03: [{ k: 0.189, ox: -16.7, oy: -10.7 }, null], // medido el 24/12/2026 sobre la foto de dos impresiones en el papel oficial (ver CLAUDE.md)
   // contratos (edición «Ministerio de Educación y Justicia», medidos el 24/11/2026 sobre fotos enderezadas de las hojas en blanco)
   a: [{ kx: 0.2002, ky: 0.1966, ox: -16.7, oy: 1.8, xmax: 205 }, { k: 0.2, ox: 0, oy: 0, xmax: 205 }],
   b: [{ kx: 0.2002, ky: 0.1966, ox: -16.7, oy: 0.9, xmax: 205 }, { k: 0.2, ox: 0, oy: 0, xmax: 205 }] }; // por hoja: frente y dorso
@@ -91,7 +91,7 @@ export const nuevosDatos = () => ({
 // Formulario 03, hoja 1. Columna del acreedor (izquierda) y del deudor (derecha, a +404 px).
 const COL = { A: 317, D: 721 };
 const F03 = {
-  dia: { x: 360, y: 253, w: 24, tam: 8 }, mes: { x: 410, y: 253, w: 24, tam: 8 }, anio: { x: 444, y: 253, w: 24, tam: 8 }, // fecha: 5 mm a la derecha (pedido del 24/11/2026)
+  dia: { x: 356, y: 248, w: 24, tam: 8 }, mes: { x: 399, y: 247, w: 24, tam: 8 }, anio: { x: 445, y: 247, w: 24, tam: 8 }, // centrados en sus casilleros
   monto: { x: 322, y: 288, w: 185 }, dominio: { x: 548, y: 288, w: 228 },
   inscripcion: { x: 460, y: 379, w: 230 },
   nombre: [{ y: 421 }, { y: 462 }, { y: 491 }],
@@ -101,24 +101,24 @@ const F03 = {
   partido: { y: 663, w: 222 }, provincia: { dx: 240, y: 663, w: 132 },
   // personas físicas (deudor)
   docNro: { x: 725, y: 797, w: 130 }, autoridad: { x: 872, y: 797, w: 222 },
-  nac: { dia: { x: 724, y: 887, w: 26 }, mes: { x: 768, y: 887, w: 26 }, anio: { x: 808, y: 887, w: 36 } },
+  nac: { dia: { x: 718, y: 886, w: 26 }, mes: { x: 762, y: 886, w: 26 }, anio: { x: 807, y: 886, w: 26 } },
   conyuge: { x: 725, y: 926, w: 370 },
   // entes jurídicos (acreedor)
-  personeria: { x: 322, y: 977, w: 370 }, datosInsc: { x: 322, y: 1051, w: 222 },
-  finsc: { dia: { x: 553, y: 1051, w: 30 }, mes: { x: 598, y: 1051, w: 30 }, anio: { x: 664, y: 1051, w: 34 } }, // 5 mm a la izquierda (pedido del 24/11/2026)
+  personeria: { x: 319, y: 977, w: 364 }, datosInsc: { x: 318, y: 1049, w: 214 },
+  finsc: { dia: { x: 557, y: 1049, w: 30 }, mes: { x: 607, y: 1049, w: 30 }, anio: { x: 658, y: 1049, w: 30 } },
   // G: automotor
   g: {
-    dominio: { x: 512, y: 1264, w: 180 }, marca: { x: 382, y: 1301, w: 310 }, tipo: { x: 358, y: 1338, w: 334 },
-    modelo: { x: 388, y: 1375, w: 304 }, marcaMotor: { x: 428, y: 1412, w: 264 }, motor: { x: 420, y: 1449, w: 272 },
-    marcaChasis: { x: 452, y: 1486, w: 240 }, chasis: { x: 418, y: 1523, w: 274 },
+    dominio: { x: 504, y: 1262, w: 179 }, marca: { x: 374, y: 1299, w: 308 }, tipo: { x: 352, y: 1337, w: 329 },
+    modelo: { x: 377, y: 1374, w: 304 }, marcaMotor: { x: 416, y: 1412, w: 265 }, motor: { x: 410, y: 1450, w: 272 },
+    marcaChasis: { x: 444, y: 1487, w: 237 }, chasis: { x: 411, y: 1525, w: 269 },
   },
 };
 // Cajitas de la hoja 1: documento (1 DNI, 2 LE, 3 LC argentinos; 4 DNI, 5 CI, 6 pasaporte extranjeros), estado civil, concepto.
-const CAJA_DOC = { 1: [750, 748], 2: [807, 748], 3: [863, 748], 4: [953, 748], 5: [1010, 748], 6: [1064, 748] };
-const CAJA_EC = { soltero: [868, 877], casado: [923, 877], viudo: [980, 877], divorciado: [1036, 877] };
-const CAJA_CONCEPTO = { saldo: [985, 1490], prestamo: [1045, 1490] };
-const CAJA_CLAUSULA = { si: [985, 1425], no: [1045, 1425] };
-const CAJA_GRADO = { x: 783, y: 1450, w: 18 };
+const CAJA_DOC = { 1: [753, 754], 2: [807, 755], 3: [863, 754], 4: [954, 754], 5: [1008, 754], 6: [1064, 755] };
+const CAJA_EC = { soltero: [867, 880], casado: [922, 880], viudo: [977, 880], divorciado: [1033, 881] };
+const CAJA_CONCEPTO = { saldo: [979, 1496], prestamo: [1041, 1497] };
+const CAJA_CLAUSULA = { si: [979, 1428], no: [1040, 1429] };
+const CAJA_GRADO = { x: 774, y: 1455, w: 18 };
 
 // Contrato A (modelo «Ministerio de Educación y Justicia»), hoja 1 y 2. Las `y` son la línea de base de cada renglón
 // impreso (donde están los puntitos), medida con OCR sobre el escaneo.

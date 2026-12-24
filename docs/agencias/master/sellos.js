@@ -16,7 +16,7 @@ const MM = 72 / 25.4, PUNTOS = '..............................';
 
 /** Dónde va cada sello: [cuál, giro en grados (90 = se lee de abajo hacia arriba, en el margen izquierdo), x, y en mm, letra (opcional)]. */
 export const SELLOS = {
-  f03: [['constanza', 90, 29, 88], ['certifica', 90, 31, 150], ['malbran', 90, 31, 200], ['mutual', 0, 86, 211, 7.5]], // los tres del margen, 1 cm más adentro (pedido del 24/12/2026: quedaban muy cerca del borde izquierdo); el de la Mutual, en la firma del acreedor
+  f03: [['constanza', 90, 19.3, 82.5], ['certifica', 90, 21.3, 144.7], ['malbran', 90, 21.3, 194.8], ['mutual', 0, 77.0, 206.6, 6]], // medido el 24/12/2026 sobre el papel oficial: los del margen, 1 cm más adentro que en la primera impresión; el de la Mutual, dentro del recuadro «F»
   contrato: [['constanza', 90, 14, 46], ['certifica', 90, 15, 98], ['malbran', 90, 15, 148]],
   dorso: [['mutual', 0, 57, 159], ['malbran', 0, 31, 309], ['certifica', 0, 85, 309], ['constanza', 0, 177, 309]],
   asentimiento: [['malbran', 0, 59, 0], ['constanza', 0, 151, 0]], // la altura la da la raya de firma (ver armarAsentimiento)
