@@ -14,7 +14,7 @@
 import { deptoDe } from '../cp.js?v=20261218a';
 import { enLetras, cifra, dniOficio, partirDomicilio, partirVehiculo } from '../../oficio.js';
 import { depositoDeSolicitud } from './recibo.js?v=20261218a';
-import { sellar } from './sellos.js?v=20261224a';
+import { sellar } from './sellos.js?v=20261224b';
 
 let lib = null;
 const cargarLib = async () => (lib ||= await import('../../vendor/pdf-lib.js'));
@@ -29,7 +29,7 @@ const MM = 72 / 25.4;
 // del formulario en blanco, no imprimir esas sobre el papel oficial sin probar antes en una hoja común.
 const SW = 1240, SH = 1755;
 const HOJAS = { f03: [202, 305], a: [214, 328], b: [214, 328] }; // Formulario 03, contrato original, copia no negociable (la copia mide igual que el original: aviso de la persona del 24/11/2026)
-const CAL = { f03: [{ k: 0.189, ox: -15.7, oy: -5.0 }, null],
+const CAL = { f03: [{ k: 0.189, ox: -10.7, oy: -5.0 }, null], // ox era -15,7: en el papel oficial los datos salían 5 mm a la izquierda (aviso de la persona, 24/12/2026); el alto calza justo
   // contratos (edición «Ministerio de Educación y Justicia», medidos el 24/11/2026 sobre fotos enderezadas de las hojas en blanco)
   a: [{ kx: 0.2002, ky: 0.1966, ox: -16.7, oy: 1.8, xmax: 205 }, { k: 0.2, ox: 0, oy: 0, xmax: 205 }],
   b: [{ kx: 0.2002, ky: 0.1966, ox: -16.7, oy: 0.9, xmax: 205 }, { k: 0.2, ox: 0, oy: 0, xmax: 205 }] }; // por hoja: frente y dorso

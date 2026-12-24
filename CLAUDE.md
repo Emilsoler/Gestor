@@ -1627,3 +1627,5 @@ el sello de la Mutual con el presidente (`mutual` en `SELLOS.f03`, `master/sello
 renglones vecinos, sin el formulario en blanco: puede necesitar un ajuste de milímetros.
 **Los tres sellos del margen del 03** (24/12/2026, pedido de la persona): corridos 1 cm hacia adentro (a la derecha), porque quedaban muy cerca del
 borde izquierdo. Los de los contratos no cambiaron.
+**Datos del 03, 5 mm a la derecha** (24/12/2026, impresión de la persona sobre el papel oficial): `ox` de `CAL.f03` pasó de −15,7 a −10,7. El alto
+calza justo y los sellos estaban bien: no se movieron (tienen su propia posición en mm). Reemplaza la esquina «píxel 83» de la calibración de arriba.
